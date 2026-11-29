@@ -23,6 +23,13 @@ here and open a PR, unless triage says otherwise.
 ## Rules
 - Absolute paths in every Bash call (parallel calls race the cwd). Never `git stash`.
 - The machine is shared with the other workers. Keep runs narrow. Ask the lead before any full-suite run.
+- Run tests in the foreground with a timeout, never in the background: a worker waiting on a background result never wakes.
+- One heavy run (a full suite, a build, parallel test runners) at a time across all workers, and none while the load
+  average is above {{LOAD_CEILING}}. Take the lock with a plain `mkdir {{LOCK_DIR}}` (exists: try again later), then
+  write your issue number into `{{LOCK_DIR}}/owner`. Hold it only while the heavy command runs, release it with
+  `rm {{LOCK_DIR}}/owner && rmdir {{LOCK_DIR}}` as its own command, and never take it inside a Monitor loop.
+- GitHub's secondary rate limit trips with several workers on `gh`. Open the PR over REST
+  (`gh api repos/{{REPO}}/pulls -f title=… -f head=<branch> -f base={{BASE}} -F body=@body.md`) and leave the relabel to the lead.
 - Scope is the issue's acceptance criteria. Don't refactor neighbours.
 - Commits and PRs carry the change only: strip `Co-Authored-By` trailers (factory commits have them) and any tool byline.
 
@@ -59,8 +66,8 @@ here and open a PR, unless triage says otherwise.
    with one line why, ## How to revert"}}.
 4. **Stop touching the PR.** The babysit-prs session takes it from here: CI, review, merge. Don't watch CI and don't
    push again.
-5. **Relabel and note**, the relabel as its own command:
-   `gh issue edit <N> -R {{REPO}} --remove-label factory:stuck --add-label factory:pr-open`, then comment on the issue:
+5. **Note on the issue** (the lead relabels it to `factory:pr-open`), over REST
+   (`gh api repos/{{REPO}}/issues/<N>/comments -F body=@note.md`):
    "Built by hand in #<PR> after the factory's run {{CAUSE_SHORT}}. Don't set factory:ready: that starts a fresh run from
    base and duplicates the PR."
 6. **Clean up**: `git -C {{PRIMARY}} worktree remove --force <worktree>` (keep the branch), drop your test database, and delete
