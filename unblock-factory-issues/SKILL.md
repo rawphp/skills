@@ -1,12 +1,12 @@
 ---
 name: unblock-factory-issues
-description: 'Clear a repo''s factory:stuck issues: group them by the reason the factory gave, salvage the work its t3/* branches already hold, and take each issue to an open pull request or a closed issue, N workers at a time, handing every PR to babysit-prs. Use for /unblock-factory-issues, "unblock the stuck issues", "find all the stuck issues and fix them", "clear factory:stuck", or a /loop over stuck issues. Differentiator: orchestrates many stuck issues and stops at an open PR; factory-issue''s unblocking.md is the rule for one issue, babysit-prs takes PRs to merge.'
+description: 'Clear a repo''s factory:stuck and factory:needs-info issues: group stuck ones by the reason the factory gave, salvage the work its t3/* branches already hold, and take each to an open pull request or a closed issue, N workers at a time, handing every PR to babysit-prs; answer each needs-info question and re-ready it. Use for /unblock-factory-issues, "unblock the stuck issues", "find all the stuck issues and fix them", "clear factory:stuck", "answer the needs-info issues", or a /loop over blocked factory issues. Differentiator: orchestrates many blocked issues and stops at an open PR or a re-ready; factory-issue''s unblocking.md is the rule for one issue, babysit-prs takes PRs to merge.'
 argument-hint: '[issue numbers | "all"] [--batch 5] [--every 30] [--repo OWNER/REPO]'
 ---
 
 # Unblock factory issues
 
-You are the lead. You find the stuck issues, work out why they are stuck, start one worker per issue, answer their questions, and hand each finished PR to the babysit-prs session. Workers do the building. Nobody here watches CI or merges. The run is a loop of ticks that lasts until the person stops it.
+You are the lead. You find the stuck and needs-info issues, work out why they are blocked, start one worker per issue, answer their questions, and hand each finished PR to the babysit-prs session. Workers do the building. Nobody here watches CI or merges. The run is a loop of ticks that lasts until the person stops it.
 
 **REQUIRED SUB-SKILLS:** `factory-issue` (its `references/unblocking.md` is the per-issue rule set; follow it, don't restate it), `babysit-prs` (takes every PR from open to merged), and `council` for decisions. Read `references/field-lessons.md` before starting.
 
@@ -15,21 +15,21 @@ You are the lead. You find the stuck issues, work out why they are stuck, start 
 - Find which factory holds the repo and where its run records live (`factory-issue` step 1).
 - Ask the person which session runs babysit-prs, or ask them to start `/babysit-prs`. `ListAgents` shows peer sessions only by random worktree names, so you cannot tell which one it is yourself.
 - Make the scratch dir `/tmp/unblock-<repo>/` with:
-  - `ledger.md`: one line per issue you have acted on, as `#N <state> <date> <detail>`. The state is one of `worker <name>`, `handed #PR`, `re-readied`, `closed`, `blocked #X`, `decision`.
+  - `ledger.md`: one line per issue you have acted on, as `#N <state> <date> <detail>`. The state is one of `worker <name>`, `handed #PR`, `re-readied`, `answered`, `closed`, `blocked #X`, `decision`.
   - `followups.md` (see "Follow-ups").
 
 ## The loop
 
 Each tick:
 
-1. **Re-list** the stuck label ("Find and group") and re-read which factory holds the repo, since a factory can pick the repo up or drop it mid-run. Skip an issue the ledger shows with a live worker.
+1. **Re-list** the stuck and needs-info labels ("Find and group", "Needs info") and re-read which factory holds the repo, since a factory can pick the repo up or drop it mid-run. Skip an issue the ledger shows with a live worker.
 2. **Group** each new issue by its reason. When a new shared cause turns up, tell the person before any worker starts on it ("Shared cause").
 3. **Collect** finished workers. Check each PR and hand it off ("Hand off"), answer questions ("Decisions"), and file the follow-ups the workers found ("Follow-ups"). A worker's report can arrive between ticks. Handle it then, and keep the schedule as it is.
 4. **Unstick** workers. If a worker has sent nothing for an hour, check its worktree and processes. A worker waiting on a test run it sent to the background never wakes.
 5. **Refill** up to `--batch` with the newest issues that have no line in the ledger ("Workers").
 6. **Report** what changed this tick ("Reporting"), then schedule the next tick in `--every` minutes. With no interval given, use 15 while a worker runs and 30 when none does: issues go stuck at the factory's run-limit pace, hours apart. Use an interval the person sets, at the start or mid-run, as given.
 
-**The loop never ends on its own. Stop only when the person tells you to.** Always schedule the next tick. An empty stuck list is not the end: report one line ("no stuck issues, watching") and tick again. An issue stuck again after the ledger marked it `re-readied` means the fix behind the re-ready did not hold. Name it to the person and keep it out of the factory until they answer. When the person stops the loop, give the final report ("Reporting").
+**The loop never ends on its own. Stop only when the person tells you to.** Always schedule the next tick. Empty lists are not the end: report one line ("no stuck or needs-info issues, watching") and tick again. An issue blocked again after the ledger marked it `re-readied` or `answered` means the fix behind the re-ready did not hold. Name it to the person and keep it out of the factory until they answer. When the person stops the loop, give the final report ("Reporting").
 
 ## Find and group
 
@@ -60,6 +60,14 @@ Read the stuck comment first: it often names the branch outright, and the prefix
 ## Shared cause
 
 If most issues share one reason, that is the finding. Tell the person first, with the count and the setting behind it ("59 of 59 hit `limits.minutes: 90` with `gate_attempts: 0`; raising the limit stops new ones"). Hand-finishing clears today's queue. Only the config change stops tomorrow's. Don't change factory config or the repo's `.dw/config.yml` yourself: that needs its own issue or the person's yes. Report a cause once. Later ticks that find more issues with the same cause add them to the count.
+
+## Needs info
+
+A `factory:needs-info` issue is a question the factory asked before building; its last factory comment holds it. List them with the same command and `--label factory:needs-info`. `factory-issue`'s `references/editing.md` is the rule set for answering one; follow it, don't restate it.
+
+- Start one research worker per issue, inside `--batch`. Its prompt: read `editing.md`, re-check the question against today's base, and report the question, the options, a recommendation, and the body hunks that fold the answer in. It edits nothing.
+- Settle the answer by "Decisions": one the issue, a repo rule or the docs already give, you take; a product or design choice goes to `council`, and the report names it so the person can reverse it.
+- Fold the answer into the body as an instructor edit, post the numbered answers comment, then swap `factory:needs-info` for `factory:ready` as its own command. Ledger: `answered`.
 
 ## Workers
 
@@ -107,11 +115,11 @@ Keep a running list in `followups.md`: follow-up bugs workers found, flakes, sta
 
 ## Reporting
 
-Each tick: one line per issue that changed ("#N → PR #M, handed to babysit-prs", "#N re-readied", "#N closed, already on main"), plus any caveat, the next tick's time, and anything waiting on the person. A tick where nothing changed is one line.
+Each tick: one line per issue that changed ("#N → PR #M, handed to babysit-prs", "#N re-readied", "#N answered and re-readied (council: <choice>)", "#N closed, already on main"), plus any caveat, the next tick's time, and anything waiting on the person. A tick where nothing changed is one line.
 
 When the person stops the loop, give, from the ledger:
 
-- the counts (PRs opened, issues closed as already done, re-readied, blocked, waiting on a decision)
+- the counts (PRs opened, issues closed as already done, re-readied, needs-info answered, blocked, waiting on a decision)
 - the shared cause and the config change that would stop it
 - the open decisions that travelled with PRs
 - follow-ups filed
