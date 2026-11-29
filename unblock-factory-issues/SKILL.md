@@ -1,10 +1,10 @@
 ---
-name: unstick-factory
-description: 'Clear a repo''s factory:stuck issues: group them by the reason the factory gave, salvage the work its t3/* branches already hold, and take each issue to an open pull request or a closed issue, N workers at a time, handing every PR to babysit-prs. Use for /unstick-factory, "unblock the stuck issues", "find all the stuck issues and fix them", "clear factory:stuck", or a /loop over stuck issues. Differentiator: orchestrates many stuck issues and stops at an open PR; factory-issue''s unblocking.md is the rule for one issue, babysit-prs takes PRs to merge.'
+name: unblock-factory-issues
+description: 'Clear a repo''s factory:stuck issues: group them by the reason the factory gave, salvage the work its t3/* branches already hold, and take each issue to an open pull request or a closed issue, N workers at a time, handing every PR to babysit-prs. Use for /unblock-factory-issues, "unblock the stuck issues", "find all the stuck issues and fix them", "clear factory:stuck", or a /loop over stuck issues. Differentiator: orchestrates many stuck issues and stops at an open PR; factory-issue''s unblocking.md is the rule for one issue, babysit-prs takes PRs to merge.'
 argument-hint: '[issue numbers | "all"] [--batch 5] [--every 30] [--repo OWNER/REPO]'
 ---
 
-# Unstick factory
+# Unblock factory issues
 
 You are the lead. You find the stuck issues, work out why they are stuck, start one worker per issue, answer their questions, and hand each finished PR to the babysit-prs session. Workers do the building. Nobody here watches CI or merges. The run is a loop of ticks that lasts until the person stops it.
 
@@ -14,7 +14,7 @@ You are the lead. You find the stuck issues, work out why they are stuck, start 
 
 - Find which factory holds the repo and where its run records live (`factory-issue` step 1).
 - Ask the person which session runs babysit-prs, or ask them to start `/babysit-prs`. `ListAgents` shows peer sessions only by random worktree names, so you cannot tell which one it is yourself.
-- Make the scratch dir `/tmp/unstick-<repo>/` with:
+- Make the scratch dir `/tmp/unblock-<repo>/` with:
   - `ledger.md`: one line per issue you have acted on, as `#N <state> <date> <detail>`. The state is one of `worker <name>`, `handed #PR`, `re-readied`, `closed`, `blocked #X`, `decision`.
   - `followups.md` (see "Follow-ups").
 
@@ -65,7 +65,7 @@ If most issues share one reason, that is the finding. Tell the person first, wit
 
 One worker per issue, `--batch` at a time (default 5, or what the person said). Check `uptime` before each wave. Order newest first: newer bodies are grounded against a base closer to today's.
 
-Write the brief once, from `references/worker-brief.md`, into `/tmp/unstick-<repo>/brief.md`, filling in the repo profile. Start each worker with a short prompt: "Read <brief> and follow it exactly. Your issue: #N (<title>)", plus anything issue-specific (an open PR it must stay clear of, a closed blocker to confirm on main, infra that must not touch AWS). Add its ledger line as you start it.
+Write the brief once, from `references/worker-brief.md`, into `/tmp/unblock-<repo>/brief.md`, filling in the repo profile. Start each worker with a short prompt: "Read <brief> and follow it exactly. Your issue: #N (<title>)", plus anything issue-specific (an open PR it must stay clear of, a closed blocker to confirm on main, infra that must not touch AWS). Add its ledger line as you start it.
 
 **Fix the brief, not the workers.** When a worker teaches you something (a branch named `t3/dummy`, a migration dated before main's), edit the brief file. Every later worker gets it for free. Message the running workers only if it changes what they are doing now.
 

@@ -1,4 +1,4 @@
-# Worker brief: unstick one factory:stuck issue on {{REPO}}
+# Worker brief: unblock one factory:stuck issue on {{REPO}}
 
 The lead copies this file to a scratch path, fills every `{{…}}`, and keeps editing that copy as workers report.
 
