@@ -1,0 +1,36 @@
+#!/bin/bash
+# Login shell of the glmu user on foundry-w5: the only thing an SSH login as glmu can run.
+# The prompt arrives on stdin; the answer goes to stdout. Any command sent over SSH is ignored.
+# One IPv4 call to Venice, no tools, nothing kept. Anyone who can SSH in as glmu can also read the
+# key over SFTP; the tailnet policy that lets them in also lets them in as root, so this adds no reach.
+# The Venice key only accepts w5's IPv4 address, which is why the GLMu seat runs there.
+#
+# Setup on the host, as root (Tailscale SSH lets the tailnet log in as glmu; it ignores authorized_keys,
+# so this login shell is what limits the account):
+#   install -o root -g root -m 755 glmu-serve /usr/local/bin/glmu-serve
+#   grep -qx /usr/local/bin/glmu-serve /etc/shells || echo /usr/local/bin/glmu-serve >> /etc/shells
+#   useradd --system --home-dir /var/lib/glmu --create-home --shell /usr/local/bin/glmu-serve glmu
+#   chmod 700 /var/lib/glmu
+#   (umask 077; printf %s "$VENICE_API_KEY" > /var/lib/glmu/venice.key); chown glmu:glmu /var/lib/glmu/venice.key
+# Check: printf 'Reply with just: OK\n' | ssh glmu@foundry-w5
+set -uo pipefail
+model=z-ai-glm-5-3
+
+prompt="$(cat)"
+case "$prompt" in *[![:space:]]*) ;; *) echo "glmu: empty prompt" >&2; exit 2 ;; esac
+
+key_file=/var/lib/glmu/venice.key
+dir="$(mktemp -d)"; trap 'rm -rf "$dir"' EXIT
+tmp="$dir/request.json"
+printf '%s' "$prompt" | jq -Rs --arg m "$model" '{model: $m, messages: [{role: "user", content: .}],
+  venice_parameters: {include_venice_system_prompt: false}}' > "$tmp" || exit 1
+
+# The key goes to curl on stdin as a config line, never on its command line.
+code="$(printf 'header = "Authorization: Bearer %s"\n' "$(cat "$key_file")" \
+  | curl -4 -sS --max-time 1400 -K - -H 'Content-Type: application/json' \
+      --data-binary @"$tmp" -o "$dir/response.json" -w '%{http_code}' https://api.venice.ai/api/v1/chat/completions)" || exit 1
+if [ "$code" != 200 ]; then echo "glmu: Venice HTTP $code: $(head -c 300 "$dir/response.json")" >&2; exit 1; fi
+
+finish="$(jq -r '.choices[0].finish_reason // ""' "$dir/response.json")"
+jq -er '.choices[0].message.content // empty' "$dir/response.json" || { echo "glmu: no answer text (finish_reason=$finish)" >&2; exit 1; }
+if [ "$finish" = length ]; then echo "glmu: answer cut off at the token limit" >&2; exit 1; fi

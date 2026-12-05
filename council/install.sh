@@ -17,8 +17,3 @@ elif [ -e "$target" ]; then
 fi
 ln -s "$SOURCE_DIR" "$target"
 echo "Installed $SKILL_NAME -> $target (skills hub)"
-
-# The GLMu seat is a command on PATH, like the other seats.
-mkdir -p "$HOME/.local/bin"
-ln -sfn "$SOURCE_DIR/scripts/glmu" "$HOME/.local/bin/glmu"
-echo "Linked glmu -> $HOME/.local/bin/glmu"
