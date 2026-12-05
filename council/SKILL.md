@@ -22,7 +22,7 @@ Tom has cleared this skill to call Grok from Claude. That exception covers this 
 | sol | GPT-6.2 Sol | `codex exec`, read-only sandbox, no user config, MCP or apps |
 | glmu | GLM 5.3 via Venice | SSH to `glmu@foundry-w5`, whose login shell is `scripts/glmu-serve` |
 
-Every seat runs under a clean environment with flags that block file writes, shell commands and MCP. Each flag set was checked by asking the seat to write a file and run a command, then looking at the disk. Change a seat's flags only after repeating that check. Claude and Grok have read and web tools only. Gemini and Sol can still start subagents, which hit the same blocks. GLMu has no tools at all, so a brief has to paste any text GLMu needs rather than give file paths.
+Every seat runs under a clean environment with flags that block file writes, shell commands and MCP. Each flag set was checked by asking the seat to write a file and run a command, then looking at the disk. Change a seat's flags only after repeating that check. Claude and Grok have read and web tools only. Gemini and Sol can still start subagents, which hit the same blocks. Known gap: Gemini's `schedule` tool still works, and a scheduled task runs later as a background sidecar that may not carry this run's deny rules. Only the brief's "advise only" lines stop a seat from using it. GLMu has no tools at all, so a brief has to paste any text GLMu needs rather than give file paths.
 
 `scripts/ask.sh --seats` lists what is reachable. Run with every available seat. Sol is always a seat when it is listed: the global "Codex is unavailable" rule does not apply here. Fewer than two seats: stop and tell Tom, because one model is not a council.
 
