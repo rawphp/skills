@@ -80,7 +80,6 @@ Installer template: [`skills-hub/references/install-template.sh`](./skills-hub/r
 | Skill | Purpose |
 |-------|---------|
 | [`skills-hub`](./skills-hub/SKILL.md) | Source / hub / client layout, install, import from GitHub |
-| [`dw`](./dw/SKILL.md) | Dark-factory work loop: brief → worktree → TDD → review → PR |
 | [`factory-issue`](./factory-issue/SKILL.md) | File GitHub or Linear issues the software factory can build |
 | [`code-review`](./code-review/SKILL.md) | Maintainability review of a branch or PR (light / medium / deep) |
 | [`release-safe`](./release-safe/SKILL.md) | Release gate for breaking changes and client-visible risk |

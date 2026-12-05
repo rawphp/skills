@@ -1,6 +1,6 @@
 ---
 name: devils-advocate-loop
-description: 'Run an iterative critic↔builder loop on an architecture, API, or rollout plan with a durable objection log. Use for devil''s advocate, red-team this design, attack this architecture, stress-test this rollout, or critic pass before commit. Differentiator: multi-round fix-or-accept — not one-shot strategy-red-team.'
+description: 'Run an iterative critic↔builder loop on an architecture, API, or rollout plan with a durable objection log. Use for devil''s advocate, red-team this design, attack this architecture, stress-test this rollout, or critic pass before commit. Differentiator: multi-round fix-or-accept with a durable decision record, not a one-shot critique.'
 
 ---
 
@@ -204,9 +204,7 @@ accepted vs stalemate, and path to the log.
   — do not block the loop waiting for do-work.
 - No silent scope shrink: if the "fix" is really a smaller product, say so and
   re-attack the new shape.
-- Do not confuse this skill with `strategy-red-team` (one-shot assumption
-  attack) or `pre-mortem` (imagine launch already failed). This skill **closes
-  the loop** and leaves a durable decision record.
+- This skill **closes the loop** and leaves a durable decision record.
 
 ## Optional: subagent prompts
 

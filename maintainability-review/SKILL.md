@@ -1,6 +1,6 @@
 ---
-name: code-review
-description: 'Maintainability review of branch/PR changes at light, medium (default), or deep depth. Use for code quality audits, merge gates, spaghetti/file-size/abstraction checks. Invoke with light, medium, or deep.'
+name: maintainability-review
+description: 'Maintainability review of branch/PR changes at light, medium (default), or deep depth. Use for code quality audits, merge gates, spaghetti/file-size/abstraction checks. Invoke with light, medium, or deep. Differentiator: structure and clarity of the diff with behaviour held fixed; the built-in /code-review hunts correctness bugs.'
 disable-model-invocation: true
 
 ---

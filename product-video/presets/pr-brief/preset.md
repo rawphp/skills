@@ -21,7 +21,7 @@ A reviewer watches this before reading the diff: what the PR changes, why, where
 ## Inputs
 
 - The PR URL. `gh` uses the account already logged in for that host. When `gh` cannot resolve a private repo, the repo may belong to another logged-in account: `GH_TOKEN=$(gh auth token --user <login>) gh pr view …`.
-- The review on the PR (a `/dw review` comment or the body's Review section) and the gate numbers on the tip. With no review yet, say so and run one first: the video states the review outcome and must not invent it. Gate numbers unknown for the tip: run the gates or take them from the review comment, never estimate.
+- The review on the PR (a `review-gate` comment or the body's Review section) and the gate numbers on the tip. With no review yet, say so and run one first: the video states the review outcome and must not invent it. Gate numbers unknown for the tip: run the gates or take them from the review comment, never estimate.
 - Read the PR with `gh pr view N --json title,body,headRefName,baseRefName,headRefOid,comments` and `gh pr diff N --stat`. Note the stack position, each change area, the review counts (personas, cycles, fixes, blockers), the gate numbers, and what the body leaves to a deploy check. Copy the exact lines a code card will show from the files you opened.
 
 ## Project folder
