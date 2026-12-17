@@ -3,6 +3,9 @@
 
     send.py decisions.json --to someone@example.com [--profile mypick] [--images-dir DIR] [--only d1,d2] [--dry-run]
 
+Refuses a decision the decider could not place or picture: no `source`, an option with no picture and no
+`no_pictures` reason, or tracker numbers and pixel values in the card text with no `allow_jargon` reason.
+
 Prints "key: decision <id> is <status>" per decision. Safe to re-run: each decision keeps its request_id and
 upload ids in <decisions>.state.json, so a retry returns the decision that exists instead of making a second.
 """
@@ -10,6 +13,7 @@ upload ids in <decisions>.state.json, so a retry returns the decision that exist
 import argparse
 import base64
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -19,6 +23,30 @@ from pathlib import Path
 TITLE_MAX, CONTEXT_MAX, LABEL_MAX, DESCRIPTION_MAX = 200, 5000, 120, 1000
 OPTIONS_MAX, ATTACHMENTS_MAX, IMAGE_BYTES_MAX = 20, 10, 10 * 1024 * 1024
 PRIORITIES = {"low", "normal", "high", "urgent"}
+CONTEXT_AIM, REASON_MIN = 600, 15
+# Text only the sender can read: tracker numbers ("#2501", "issue 2501", "PR 2543") and pixel values ("x=256", "77px").
+JARGON = re.compile(r"#\d{2,}|\b(?:issue|ticket|pr|pull request)\s+#?\d+|\b\d+\s?px\b|\b[xy]=\d+", re.IGNORECASE)
+
+
+def title_of(decision):
+    """The title the decider sees: product and screen first, because it is the one line every option card repeats."""
+    place = " · ".join(part for part in (decision.get("source", ""), decision.get("screen", "")) if part)
+    return f"{place}: {decision.get('title', '')}" if place else decision.get("title", "")
+
+
+def context_of(decision):
+    """The context the decider sees, ending with why there are no pictures when there are none."""
+    parts = [decision.get("context") or ""]
+    if decision.get("no_pictures"):
+        parts.append(f"No pictures: {decision['no_pictures']}")
+    return "\n\n".join(part for part in parts if part)
+
+
+def card_text(decision):
+    texts = [title_of(decision), decision.get("context") or ""]
+    for option in decision.get("options", []):
+        texts += [option.get("label", ""), option.get("description") or ""]
+    return "\n".join(texts)
 
 
 def find(value, key):
@@ -61,9 +89,13 @@ def pictures_of(decision):
 
 def problems(decision, images):
     found = []
-    if not 1 <= len(decision.get("title", "")) <= TITLE_MAX:
-        found.append(f"title must be 1 to {TITLE_MAX} characters")
-    if len(decision.get("context") or "") > CONTEXT_MAX:
+    if not decision.get("source", "").strip():
+        found.append('needs "source": the product name the decider knows it by')
+    if not decision.get("title"):
+        found.append("needs a title")
+    elif len(title_of(decision)) > TITLE_MAX:
+        found.append(f"source, screen and title together are over {TITLE_MAX} characters")
+    if len(context_of(decision)) > CONTEXT_MAX:
         found.append(f"context is over {CONTEXT_MAX} characters")
     if decision.get("priority") and decision["priority"] not in PRIORITIES:
         found.append(f"priority must be one of {sorted(PRIORITIES)}")
@@ -77,6 +109,22 @@ def problems(decision, images):
         if len(option.get("description") or "") > DESCRIPTION_MAX:
             found.append(f"option {number} description is over {DESCRIPTION_MAX} characters")
         links += len(option.get("links", []))
+    unpictured = [str(number) for number, option in enumerate(options, 1) if not option.get("image")]
+    reason = decision.get("no_pictures")
+    if unpictured and decision.get("compare"):
+        found.append(f"no picture on option {', '.join(unpictured)}: a decision-level picture is a thumbnail and cannot stand in")
+    elif unpictured and reason is None:
+        found.append(f'no picture on option {", ".join(unpictured)}: add one per option, or "no_pictures" with the reason a picture would show nothing')
+    if reason is not None and len(str(reason).strip()) < REASON_MIN:
+        found.append(f'"no_pictures" must say why in at least {REASON_MIN} characters; the decider reads it')
+    if reason is not None and not unpictured:
+        found.append('"no_pictures" is set but every option has a picture: remove it')
+    jargon = sorted({match.group(0) for match in JARGON.finditer(card_text(decision))})
+    allowed = decision.get("allow_jargon")
+    if jargon and allowed is None:
+        found.append(f'only the sender can read {", ".join(jargon)}: say it in the decider\'s words and move the reference to a link, or add "allow_jargon" with the reason the decider needs it')
+    if allowed is not None and len(str(allowed).strip()) < REASON_MIN:
+        found.append(f'"allow_jargon" must say why in at least {REASON_MIN} characters')
     pictures = pictures_of(decision)
     if len(pictures) + links > ATTACHMENTS_MAX:
         found.append(f"{len(pictures)} pictures and {links} links is over {ATTACHMENTS_MAX} attachments")
@@ -112,8 +160,10 @@ def main():
     for decision in decisions:
         key = decision["key"]
         pictures = pictures_of(decision)
+        if len(decision.get("context") or "") > CONTEXT_AIM:
+            print(f"{key}: warning: context is over {CONTEXT_AIM} characters, more than a phone screen", file=sys.stderr)
         if args.dry_run:
-            print(f"{key}: {decision['title']} -> {args.to}, {len(decision['options'])} options, {len(pictures)} pictures")
+            print(f"{key}: {title_of(decision)} -> {args.to}, {len(decision['options'])} options, {len(pictures)} pictures")
             continue
         mine = state.setdefault(f"{args.to}:{key}", {"request_id": str(uuid.uuid4()), "uploads": {}})
 
@@ -127,7 +177,7 @@ def main():
 
         payload = {
             "recipient": args.to,
-            "title": decision["title"],
+            "title": title_of(decision),
             "request_id": mine["request_id"],
             "links": decision.get("links", []),
             "upload_ids": [mine["uploads"][decision["compare"]]] if decision.get("compare") else [],
@@ -141,7 +191,9 @@ def main():
                 for option in decision["options"]
             ],
         }
-        for field in ("context", "due_at", "send_at", "priority"):
+        if context_of(decision):
+            payload["context"] = context_of(decision)
+        for field in ("due_at", "send_at", "priority"):
             if decision.get(field):
                 payload[field] = decision[field]
         # A refused call is stored under its Idempotency-Key and replayed, so each attempt gets a new key.
