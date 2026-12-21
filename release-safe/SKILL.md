@@ -12,7 +12,7 @@ Related but different:
 
 | Skill | Concern |
 |-------|---------|
-| `code-review` | Maintainability / structure of the diff |
+| `maintainability-review` | Maintainability / structure of the diff |
 | `launch-readiness-audit` | Product/UX/path readiness for real users |
 | **release-safe** | Compatibility, wire contracts, upgrade safety, release docs |
 
@@ -90,136 +90,19 @@ For monorepos: run the checklist **per package** that has production changes; on
 
 For each candidate, record: **what changed**, **who breaks**, **mitigation present?** (changelog, migration, dual-write, deprecation window).
 
-
-### Public surface discovery
-
-Before inventorying breaks, **prove the public surface** for each changed package:
-
-1. Package manifest: `composer.json` / `package.json` exports / `go.mod` module path / published name.
-2. Explicit public markers: `export`, `pub`, public classes in PSR roots, OpenAPI/proto, CLI entrypoints.
-3. Facades, contracts, HTTP routes, MCP/tool schemas, event payload types.
-4. If unsure whether a symbol is public, treat it as **public** for libraries (fail closed).
-
-### What not to flag (project)
-
-Project non-blockers — do **not** flag as blocker for projects:
-
-- Internal service renames, private helpers, app-owned route renames
-- DB renames the app owns end-to-end with coordinated deploy
-- Pure refactors with no external client
-
-Still **always** flag for projects: secrets, destructive migrations without plan, broken deploy/rollback, external webhooks you don't own (treat those like library wire).
-
-### 4.1 Public code API (libraries — highest weight)
-
-Flag when **external callers** of the package can break:
-
-- Removed/renamed public class, function, method, export, constant, enum case  
-- Return type or parameter type change (including `T` → wrapper type)  
-- Constructor arity / required dependency change  
-- Interface / trait / protocol new required methods  
-- Visibility change (public → internal/protected)  
-- Exception types thrown for the same call path (throw → result type, or new throws)  
-- Semantic change with same signature (success path now fails, ignores vs checks results, different status machine)
-
-**Not issues (usually):** private/internal symbols; pure additive methods with defaults; new optional config with safe defaults.
-
-### 4.2 Wire contracts (libraries + any project with external clients)
-
-- Response JSON shape fields renamed/removed; new **required** request fields  
-- Status code meaning changes for the same URL/action  
-- Stub → real that changes body or error behavior clients already coded against  
-- Error `code` / envelope fields; idempotency headers; auth schemes  
-- CLI flags, exit codes, stdout machine formats  
-- Event / webhook / job payload fields  
-- MCP/tool schemas, agent tool names, catalog fields  
-
-### 4.3 Config, env, defaults
-
-- Renamed/removed env keys or config paths without alias  
-- Default value change that alters runtime (model IDs, TTLs, feature flags default on/off)  
-- Surface enabled/disabled default flips  
-
-### 4.4 Data & migrations
-
-- Editing an **already-shipped** migration instead of a new one  
-- Non-null columns without backfill; destructive drops; type narrowing  
-- New statuses/enums written to DB without dual-read  
-- Indexes/uniqueness that can fail on existing data  
-
-### 4.5 Runtime / ops semantics
-
-- No-op job → real side effects  
-- Fail-open → fail-closed (or reverse) on auth, tools, peers  
-- Queue timeout/tries changes; claim TTL coupling  
-- Peer package version constraints tightened  
-
-### 4.6 Behavioral "same API, different law"
-
-Highest client surprise when signature is stable but:
-
-- Results of side effects are now checked (was fire-and-forget success)  
-- Reject/accept/cancel allowed from more or fewer states  
-- Validation stricter (empty object, required fields, formats)  
-- Ordering, idempotency keys, or double-invoke protection changes outcomes  
-
-These count as **breaking** for libraries even without type errors.
-
----
-
-## 5. Other release-safe checks (always)
-
-Beyond API breaks, still scan for ship risk:
-
-| Area | Fail / flag when |
-|------|------------------|
-| **Secrets** | Secrets, tokens, private keys committed; `.env` not example-only |
-| **Changelog honesty** | Library release without CHANGELOG (or Unreleased) naming the breaks |
-| **Version story** | Tag/version claims stable while breaks undocumented; package version file vs tag mismatch |
-| **Install path** | Docs claim Packagist/stable while residual; consumers lack upgrade path |
-| **Tests as contract** | Critical public paths lack unit coverage of new fail/edge wire outcomes (library) |
-| **Peer matrix** | Enabled surface without required peer; adapter version drift |
-| **Feature flags** | Half-shipped surface registered when disabled should register nothing |
-| **Rollback** | One-way destructive migration with no note for project deploys |
-| **Multi-package monorepo** | Core break without coordinated sibling package notes |
-| **Binary/CLI** | Unsigned/missing release artifacts only if this release claims binary distribution |
-
-Project-only (do **not** block solely for API breaks):
-
-- Internal refactors, route renames with app-owned clients, DB renames the app owns  
-- Still **block** on secrets, data-loss migrations without plan, deploy/test red if those are part of "release"
+Read `references/breaking-surfaces.md` and work through it for every changed
+package: public-surface discovery, what not to flag for projects, the six
+break classes (code API, wire, config, data, runtime, same-API-different-law),
+and the other ship-risk checks (secrets, changelog, version, rollback).
 
 ---
 
 ## 6. Severity and open vs addressed
 
-| Severity | Meaning |
-|----------|---------|
-| **blocker** | Library: client break without adequate documentation/versioning/mitigation; data loss; secrets; wrong migration strategy. Project: ship would corrupt data, leak secrets, or leave no deploy path. |
-| **major** | Client-visible break or default flip that would surprise consumers **if undocumented**; ops behavior change; stub→real without integrator notes. |
-| **minor** | Residual open docs debt, low-risk tweak still missing an override note, tiny edge risk still unaddressed. |
-
-**Library approval rule:** any **blocker** → **Not approved**.  
-**Project approval rule:** only **blocker** ship-stoppers (not "we renamed an internal service").  
-**Monorepo:** any library package with a blocker → overall **Not approved**.
-
-### Issues vs inventory (mandatory)
-
-| Bucket | What goes here |
-|--------|----------------|
-| **Issues** | **Open** risks only — still need action before ship (missing CHANGELOG, incomplete mitigation, secrets, data-loss path, silent break). |
-| **Breaking inventory** | Full factual list of client-visible breaks in the change set (including already-mitigated ones). |
-| **Addressed (optional short)** | Breaks that were open candidates but are **already adequately mitigated** in this change set (named in CHANGELOG/upgrade notes with consumer impact, dual-write, deprecation, etc.). |
-
-**Addressed rule:** If mitigation is present and adequate (CHANGELOG / upgrade notes name the break + consumer impact for 0.x libraries; or equivalent migration/deprecation), that item is **recorded in inventory**, **not** listed under Issues, and must **not** be re-raised on later gate runs of the same change set unless:
-
-- the production diff or public surface **changes**, or  
-- mitigation was **removed/weakened**, or  
-- a **new** break appears.
-
-Do **not** pad Issues with “major but documented” items solely to look thorough. Approved + empty Issues is correct when every break is inventoried and already addressed.
-
-**Unlisted majors:** library / 0.x client-visible breaks **not** named in CHANGELOG/upgrade notes → treat as **open** (blocker if silent ship risk is high; else major open issue) → default **Not approved** until named. Optional path: draft release-note text and wait for user confirm to treat as addressed.
+Read `references/severity.md` before assigning severity: blocker / major /
+minor definitions, the per-kind approval rules, and the Issues vs inventory vs
+Addressed split. Issues are open risks only; a break already named in the
+CHANGELOG with consumer impact goes in the inventory, not Issues.
 
 ---
 
@@ -290,101 +173,8 @@ Rules:
 - If evidence is thin (no base branch, empty diff), say so and **Not approved** until reviewable.  
 - Re-runs of the same change set: if nothing material changed, same verdict; do not invent new Issues from previously addressed inventory.
 
----
-
-
----
-
-## Worked examples
-
-### Example: library Not approved
-
-```text
-Target: feature/drop-bar vs main
-Kind: library
-Packages reviewed: mesoprep-core
-
-## Verdict
-Not approved
-Library: public method MealPlan::computeMacros() removed with no CHANGELOG entry.
-
-## Issues
-1. [blocker] [mesoprep-core] Removed MealPlan::computeMacros()
-   What: Public method deleted from published Composer package.
-   Client impact: Host apps calling computeMacros() fail at compile/runtime.
-   Mitigation present: no — CHANGELOG only says "internal cleanup".
-
-## Breaking inventory (libraries / mixed)
-- Removed public method MealPlan::computeMacros()
-
-## Release notes draft (if Not approved or majors exist)
-- BREAKING: Removed MealPlan::computeMacros(); migrate to MacroCalculator::forPlan().
-```
-
-### Example: project Approved (internal renames only)
-
-```text
-Target: feature/admin-routes vs main
-Kind: project
-Packages reviewed: n/a
-
-## Verdict
-Approved
-Project: internal route/service renames only; no secrets, no destructive migration, deploy path intact.
-
-## Issues
-(none)
-
-## Breaking inventory (libraries / mixed)
-- none
-
-## Safe / additive (optional, short)
-- Admin route renames with app-owned clients
-```
-
-### Example: library Approved (0.x breaks already documented)
-
-```text
-Target: fix/cli-ux vs main
-Kind: monorepo-mixed
-Packages reviewed: packages/capabilities-cli
-
-## Verdict
-Approved
-CLI 0.x contract changes are named in CHANGELOG Unreleased with consumer impact; no open ship risks.
-
-## Issues
-(none)
-
-## Breaking inventory (libraries / mixed)
-- Bare CLI exit 0 (was 2)
-- MCP error.data wire keys (snake_case, not Go field names)
-- --human stderr short summary only
-
-## Addressed
-- Exit / MCP / --human breaks → CHANGELOG [Unreleased] “Changed (0.x agent/script contract)” + agents.md
-
-## Safe / additive (optional, short)
-- auth status --json; catalog --include-schemas
-```
-
-### Example: monorepo-mixed Not approved
-
-```text
-Target: feature/webhook-v2 vs main
-Kind: monorepo-mixed
-Packages reviewed: packages/sdk (library), apps/web (project)
-
-## Verdict
-Not approved
-Monorepo: packages/sdk removed webhook field client_id without deprecation or CHANGELOG.
-
-## Issues
-1. [blocker] [packages/sdk] Removed webhook payload field client_id
-   What: Required JSON field removed from published webhook contract.
-   Client impact: Integrators parsing client_id break.
-   Mitigation present: no
-```
+Worked examples (library, project, documented 0.x, monorepo-mixed):
+`references/examples.md`.
 
 ## 8. Workflow summary
 
@@ -392,7 +182,7 @@ Monorepo: packages/sdk removed webhook field client_id without deprecation or CH
 2. Diff vs base; focus production public/wire/config/migration/ops.  
 3. Build **breaking inventory** with client impact.  
 4. Split **open Issues** vs **addressed** (mitigation adequate → inventory only).  
-5. Run **other release-safe** table.  
+5. Run the **other release-safe** checks (`references/breaking-surfaces.md`).  
 6. Assign severity; apply kind-specific approval bar.  
 7. Emit strict output; stop — do not re-raise addressed items on re-runs unless the change set changes.
 

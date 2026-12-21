@@ -1,0 +1,71 @@
+# Ship base and PR
+
+Read at step 5 of `SKILL.md`, before push or `gh pr create`.
+
+**Ship base** (do this before push/`gh pr create`):
+
+- Confirm the chosen base exists under `remotes/origin/` (`git branch -a`).
+- Check `git reflog` for merges or pulls this run did not make: another session
+  can pull into a shared checkout mid-round. Rebase onto `origin/<base>` and
+  confirm the tree is unchanged.
+- Resolve a rebase conflict in a generated file (analyser baseline, schema
+  export) by taking upstream's file and regenerating this branch's change, not
+  by merging hunks by hand. Reinstall dependencies before the final checks.
+- If work landed on a long **integration branch** and a PR from that head would
+  dump the whole stack: keep those commits on the integration branch, then
+  cherry-pick the step SHAs onto `refactor/<slug>` from `origin/<base>`. If the
+  tree is dirty, stop and say what is dirty; never stash it.
+- User says **stay on this branch**: commit steps there; do **not** auto-open a
+  PR or push. At ship time, surface the trade-off (a PR from this head dumps the
+  stack) and the options: (a) leave commits / push when they choose, or (b)
+  cherry-pick step SHAs onto `refactor/<slug>` off `origin/<integration>`. Get
+  their call before any push.
+- If the integration branch is **local-only** and `main` is behind: pushing it
+  establishes remote history. Ask first, then `git push -u origin <integration>`
+  and PR `--base <integration>`. If they decline, leave the feature branch
+  pushed only if they allowed that, and hand them the exact `gh pr create`
+  command; finish the progress log either way.
+
+```bash
+git push -u origin HEAD
+gh pr create --title "refactor: <design goal in ~6 words>" --body "$(cat <<'EOF'
+## Summary
+- Architecture refactor toward: <happiness criteria, short>
+- Dimensions addressed: <domains, contracts, integrations, …>
+- Project: `<project>`
+- Progress log: `/tmp/refactor-<project>.md` (session artifact; key points below)
+
+## Architecture gaps closed
+- …
+
+## Criteria
+- [x] / [ ] ...
+
+## Steps landed
+| Step | Dimension | Commit | Live-test | Review |
+|------|-----------|--------|-----------|--------|
+| ... | contract | `sha` | pass | clean/fixed |
+
+## Deferred / remaining
+- ...
+
+## Testing
+- Live-test: `<commands>` (pass)
+- Autoreview: always-on + selected lenses (fan-out workers|in-session) after each step
+- Stop re-score: `<verify commands + pass/fail>`
+
+## Risk: n/5
+<0 = no runtime effect, 5 = cannot be taken back; one line why>
+
+## How to revert
+`git revert <sha range>` (or the squash commit once merged), then any step a revert does not undo.
+
+## Notes
+- Behavior intended: preserved (or list intentional breaks)
+- Do not merge without human skim of criteria checklist
+EOF
+)"
+```
+
+If `gh`/push fails: leave commits on the branch, print exact push/PR commands,
+and still finish the progress file.

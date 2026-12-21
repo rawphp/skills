@@ -81,6 +81,6 @@ echo "merged: PR $pr at $(gh pr view "$pr" --json mergeCommit --jq .mergeCommit.
 if [ -n "$worktree" ] && [ -d "$worktree" ]; then
   git worktree remove --force "$worktree" && echo "removed worktree $worktree"
 fi
-inbox="${BABYSIT_INBOX:-/tmp/babysit-prs}"
+inbox="${BABYSIT_INBOX:-$HOME/.cache/babysit-prs}"
 rm -f "$inbox/pr$pr.md" "$inbox/answers/pr$pr.md"
 exit 0

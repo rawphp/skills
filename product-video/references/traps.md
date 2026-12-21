@@ -11,6 +11,7 @@ Read before the first recording, and whenever a stage fails. Symptom â†’ cause â
 | A scene's footage is minutes long and the cue log has a 30 s gap | A `waitFor` timed out (a click missed, or the state never arrived) | Read `footage/<id>-fail.png`, fix the beat, re-record that scene only |
 | The second click lands on the wrong control | The layout was still settling after the previous click (year or tab switch) | `await page.getByText('new state').waitFor()` between them |
 | Typed text is appended to old text | The app remembers the last search or input across pages | `await r.selectAll()` before `r.type` |
+| `r.type` takes ~10 s and every later cue runs late | The field drives a live preview (a document or PDF) that re-renders on each keystroke | `fill()` that field in one step, no typing animation; keep `r.type` for plain inputs |
 | A splash or tour covers the first scene | The dismissal lives in localStorage | Find the key and exact value in the app source and put them in `app.localStorage` |
 | A select "does nothing" on camera | Choosing the already-selected option sends no request | Start the scene on a different option |
 | A feature driven by today's date (a month under review, a window that opens on the 8th) hides itself or shows the wrong period | `rec.mjs` doesn't fake the browser clock, so the page and the demo server can disagree on the date | Pin both to the same instant: `page.clock.install({ time })` once per run in the first scene's `setup` (keep a flag on `ctx`), then `ctx.goto` so the app reads it |

@@ -6,7 +6,7 @@ Fill every `<...>` and delete lines that do not apply. The brief is the worker's
 Get pull request #<N> (branch `<branch>`, base `<base>`, closes issue #<issue>, repo <owner/name>) to: CI green on the pushed head AND a local review-gate round scoring 5/5 (`done`) on that same pushed head. Do NOT merge it and do NOT mark it ready; I do that. The person asked for the findings to be fixed, so you are the author for the loop. Poll in bounded ~2-minute Bash waits inside your turn while a round or CI runs, and while you wait for an answer from me; do not end your turn until you have written a final report or hit a stop rule.
 
 TALKING TO ME (use files; messages are unreliable):
-- To tell me anything (5/5 + green CI, a stop rule, a decision you need, any status): overwrite <inbox>/pr<N>.md with the full message.
+- To tell me anything (5/5 + green CI, a stop rule, a decision you need, any status): overwrite <inbox>/pr<N>.md with the full message. If the answers file has not changed since your last report, I may not have read it yet: carry that report's key lines forward under the new message.
 - To get my answer: poll <inbox>/answers/pr<N>.md every ~2 minutes (watch for it to appear or its content hash, `md5 -q`, to change; the mtime can stay at the first write), and act on what it says.
 - The moment a round is `done` at 5/5 on the pushed head, write a status line naming head, round and score. Do not wait for CI first. Keep working on everything that does not depend on the answer.
 
@@ -45,5 +45,5 @@ Final report (in the file), short: final head sha; last round's score, status, r
 - **Mobile or native:** CI only bundles. Ask for a "verify on a real device before go-live" list in the docs and the PR body.
 - **Money, approval, auth:** authorisation on every route with a cross-tenant test, state transitions and their races, lock order, idempotency, an audit entry per action, one rounding rule.
 - **A PR that touches a file a follow-up issue also names:** say which issue, and that its fix is not this PR's.
-- **Factory-built (issue at `factory:pr-open`):** push once per round, and run no builds while a factory gate is running. Revert any factory commit outside the issue's files in the same push as your fix.
+- **Factory-built (issue at `factory:pr-open`):** push once per round, and run no builds while a factory gate is running for this PR's own issue. Check with gate commands whose path names this issue (`<owner>__<repo>__<issue>__`) and the run's last `gate_*` event, not a generic `pgrep` of the gate path: that matches the harness's own wrapper and orphaned gate helpers and never reads 0. Revert any factory commit outside the issue's files in the same push as your fix.
 - **A takeover of a stalled worker's PR:** list the worktree, the unpushed commits, the unstaged files and the old worker's last command, and tell the replacement to verify all of it, and throw nothing away unread, before building on it.

@@ -15,8 +15,8 @@ product-video	turn the phase 3 walks into an update video
 product-video	video update for the product owner
 product-video	package the phase 3 video for YouTube with thumbnails and chapters
 product-video	send the phase 3 video as a watchalong to the product owner
-filmcraft	trim the first ten seconds off this screen recording and export 1080p
-filmcraft	join the intro, main and outro mp4s and add SRT captions
+artcraft	trim the first ten seconds off this screen recording and export 1080p
+artcraft	join the intro, main and outro mp4s and add SRT captions
 product-video	cut the phase 4 walk recordings into the update video with voice-over
 video	avatar video for the launch with HeyGen
 video	a 30 second talking-head script for reels about the import

@@ -37,6 +37,12 @@ Write the body to a file first; it keeps headings and code fences intact.
 gh issue create -R OWNER/REPO --title "<type>: <outcome in one line>" --body-file body.md --label factory:proposed --label type:<type>
 ```
 
+When the login's GraphQL quota is spent (`API rate limit already exceeded`), `gh issue create`, `gh pr create` and the GraphQL verify all fail, but REST still works. Create over REST with a JSON body:
+
+```sh
+jq -n --arg t "<title>" --rawfile b body.md '{title:$t,body:$b,labels:["factory:proposed","type:<type>"]}' | gh api -X POST repos/OWNER/REPO/issues --input -
+```
+
 ## Link a dependency (blocked by)
 
 GitHub dependency relationships are what the factory reads first. The REST call takes the blocker's **node id**, not its number, and needs `-F`: `-f` sends the id as a string and the call returns 422.
@@ -72,6 +78,8 @@ The parent gets no `factory:*` label: a proposed parent gets bulk-flipped to rea
 gh api graphql -f query='query{ repository(owner:"OWNER",name:"REPO"){ issue(number:<dependant>){ blockedBy(first:10){ nodes{ number state } } } } }' --jq '.data.repository.issue.blockedBy.nodes'
 gh issue view <n> -R OWNER/REPO --json labels --jq '[.labels[].name]'
 ```
+
+With GraphQL spent, read the links over REST: `gh api repos/OWNER/REPO/issues/<dependant>/dependencies/blocked_by --jq '.[] | "\(.number) \(.state)"'`.
 
 `blockedBy` must list every issue named under `## Depends on`. `state: OPEN` means the factory waits each pass and claims nothing; `CLOSED` clears it.
 
