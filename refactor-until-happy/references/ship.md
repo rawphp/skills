@@ -8,6 +8,9 @@ Read at step 5 of `SKILL.md`, before push or `gh pr create`.
 - Check `git reflog` for merges or pulls this run did not make: another session
   can pull into a shared checkout mid-round. Rebase onto `origin/<base>` and
   confirm the tree is unchanged.
+- Resolve a rebase conflict in a generated file (analyser baseline, schema
+  export) by taking upstream's file and regenerating this branch's change, not
+  by merging hunks by hand. Reinstall dependencies before the final checks.
 - If work landed on a long **integration branch** and a PR from that head would
   dump the whole stack: keep those commits on the integration branch, then
   cherry-pick the step SHAs onto `refactor/<slug>` from `origin/<base>`. If the

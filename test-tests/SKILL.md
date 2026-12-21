@@ -42,6 +42,8 @@ Reading catches most lies. Running catches the rest. For every test you suspect,
 3. Revert. Then do a harmless edit the test should survive: rename a private symbol, reorder two independent lines. **Red means structure-sensitive.**
 4. Revert.
 
+Before trusting any green probe, run one control sabotage that must go red (break an obviously tested line) to prove the runner loads the tree you are editing. In a worktree, copy dependency directories (`vendor`, `node_modules`) rather than symlinking them from another checkout: autoloaders resolve the real path and run that checkout's code, so every sabotage stays green while `cmp` says it landed.
+
 Keep the probes to the tests under review. Run each against the narrowest, fastest-building target (for example `cargo test --lib <name>` before a `tests/*.rs` binary), and batch probes that share a build.
 
 The strongest probe is the missing test: a scratch test that passes on the original and fails on the sabotage, which is also the first test of the fix. When you rewrite a lying test, run it on the real code before assuming the code is right; lies often sit over production bugs.

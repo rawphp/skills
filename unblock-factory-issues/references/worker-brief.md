@@ -29,7 +29,7 @@ here and open a PR, unless triage says otherwise.
   write your issue number into `{{LOCK_DIR}}/owner`. Hold it only while the heavy command runs, release it with
   `rm {{LOCK_DIR}}/owner && rmdir {{LOCK_DIR}}` as its own command, and never take it inside a Monitor loop.
 - GitHub's secondary rate limit trips with several workers on `gh`. Open the PR over REST
-  (`gh api repos/{{REPO}}/pulls -f title=… -f head=<branch> -f base={{BASE}} -F body=@body.md`) and leave the relabel to the lead.
+  (`gh api repos/{{REPO}}/pulls -f title=… -f head=<branch> -f base={{BASE}} -F body=@body.md`) and leave the labels alone.
 - Scope is the issue's acceptance criteria. Don't refactor neighbours.
 - Commits and PRs carry the change only: strip `Co-Authored-By` trailers (factory commits have them) and any tool byline.
 
@@ -46,6 +46,8 @@ here and open a PR, unless triage says otherwise.
    - Re-date any migration that now sorts before a migration already on base.
    - Run the static checks the factory never reached (PHPStan, typecheck). Its gate never ran, so a type error is the
      likeliest gap.
+   - Run the branch's tests before trusting it: a run that died in its review round can leave a last commit that adds
+     the review tests and none of the fixes.
    - Prove the new tests fail without the fix (revert the fix file, run, restore).
    - Never apply a two-dot diff of the old branch (`git diff origin/{{BASE}} origin/t3/<x>`) or check out its tree. That
      diff reverts everything base gained since the branch was cut, and one salvage quietly undid a merged 32-file PR this
@@ -55,6 +57,8 @@ here and open a PR, unless triage says otherwise.
    - A blocker under `## Depends on` or blockedBy still open: stop, report "blocked by #X".
    - Already done on base (grep for the symbols, tests or behaviour the criteria name; `gh pr list --state all --search`):
      comment with the evidence (PR or sha, file:line), `gh issue close <N> --reason completed`, report it.
+     For a test that fails only in the gate, the evidence is a pass of the gate's own command (the full parallel run,
+     after asking the lead), not the one file run alone.
    - An open PR already covers it: report it, don't build.
    - The premise is wrong on today's base, or the criteria need a product call the code and docs don't settle: stop and
      report the question, the options and your recommendation.
@@ -66,7 +70,7 @@ here and open a PR, unless triage says otherwise.
    with one line why, ## How to revert"}}.
 4. **Stop touching the PR.** The babysit-prs session takes it from here: CI, review, merge. Don't watch CI and don't
    push again.
-5. **Note on the issue** (the lead relabels it to `factory:pr-open`), over REST
+5. **Note on the issue** (labels stay as they are: the issue keeps `factory:stuck` until the PR merges), over REST
    (`gh api repos/{{REPO}}/issues/<N>/comments -F body=@note.md`):
    "Built by hand in #<PR> after the factory's run {{CAUSE_SHORT}}. Don't set factory:ready: that starts a fresh run from
    base and duplicates the PR."

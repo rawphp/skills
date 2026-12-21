@@ -83,7 +83,9 @@ review, make each guard hold:
 - **Self-test.** A fixture list of the removed shape plus its other spellings
   (positive form, other quote style, aliases, grouped imports, dynamic imports)
   and one legitimate read that must pass. Assert the scanned set is non-empty
-  and that any exempt file exists. Name these shapes in the guard worker's
+  and that any exempt file exists. Give fixtures a path no exemption or owner
+  covers: a fixture at an exempt path reports 0 errors while the real tree
+  still fires. Name these shapes in the guard worker's
   brief too, because first reviews keep finding them: the inverse side of a
   relation (`$parent->children()->attach`), a constructor call with no
   arguments, a later call in the same statement exempting an earlier one
@@ -95,7 +97,10 @@ review, make each guard hold:
 - **Exemptions.** Exempt the one file that owns the value (plus a defaults or
   debug-fixture file if needed), never a folder or a token on the line. A
   line-content exemption such as the owner's argument label passes every call
-  site, and a folder exemption hides a second owner inside it. Add the
+  site, and a folder exemption hides a second owner inside it. When other
+  files only send or document the name, point them at an owner constant
+  instead of exempting them, and match every spelling the framework
+  normalises to the same name (case, `_`/`-`, a server-key prefix). Add the
   call-site shape to the self-test fixtures. Reviewers attack the exemption
   first: before spawning the guard worker, grep each exemption's literal across
   the app and list the hits in its brief.
@@ -128,7 +133,9 @@ review, make each guard hold:
   edge A -> B is seen: the cycle check alone holds only while A imports B.
 - **Scanned set.** Derive the targets from the owning layer (e.g. the modules
   it imports), not a file-name prefix or folder pattern, which misses an
-  odd-named member of the class.
+  odd-named member of the class. Read test-only exemptions from the module
+  tree's own declarations, not a hand list, and assert every source file is
+  either scanned or exempt.
 - **Reach rules.** Write "file X may not reach Y" as an allowlist from the
   start: pin the names X may import and call, resolve each through its import
   lines, and fail any other qualified name, class-shaped string, container key,
@@ -140,9 +147,11 @@ review, make each guard hold:
   (TypeScript: the compiler API with the script kind picked from the file
   extension), and fail the file on any parse diagnostic. Cover type-position
   imports, re-exports, `require` and mock calls. A regex comment stripper
-  hides live imports. A frontend rule goes in the frontend's own lint (a
-  script in `npm run lint` using the parser), not a backend architecture test,
-  which path-filtered CI skips on frontend-only PRs. Group literals by their
+  hides live imports. Build this scanner before the baseline map and take the
+  map's import graph from it: a grep over raw source counts doc-comment links
+  as imports. A frontend rule goes in the frontend's own lint (a script in
+  `npm run lint` using the parser), not a backend architecture test, which
+  path-filtered CI skips on frontend-only PRs. Group literals by their
   holder node (an array, one run of fall-through cases, a chain of one
   operator), not by a regex over brackets.
 - **Pin behaviour, not a marker.** A count of a status word does not pin the
@@ -167,13 +176,20 @@ review, make each guard hold:
   pin only the transitions the round fixes; a census of every enum is noise.
   For a one-writer rule on a name, ban any string piece holding the name's
   distinctive part and require the one allowed hit to be a call argument.
+  In the same step, close writes that never name it (take the column out of
+  mass-assignable fields).
 - **Allowlists.** When the guard allowlists known writers, assert each listed
   file holds exactly its count (a missing file may count 0), since "at most N"
   leaves spare budget for a bypass. Give each entry a reason, and self-test the
-  shapes where the payload is built away from the write call. Sort both sides
+  shapes where the payload is built away from the write call. Pin remaining
+  copies by file and name, not by count alone: a count lets a copy be swapped
+  for a new one inside a pinned file. Sort both sides
   of an exact path map before comparing, since directory order differs between
   macOS and Linux. When main moves under an open pin, re-run the guard on the
-  merge.
+  merge. When a step closes an entry, grep the guard's self-test for it: it
+  may be the self-test's stale fixture. Leave copies in files an open PR edits:
+  pin them by exact count with the PR number as the reason, and convert them
+  before shipping if that PR has merged.
 - **"X renders the same as Y" rules.** The guard runs both real surfaces and
   asserts their outputs are equal, asserting too that the shared output holds
   the inputs that could drift. A test that re-composes the output is a third

@@ -4,11 +4,11 @@
 set -uo pipefail
 
 if [ "$#" -eq 0 ] || [ "$1" = "--help" ]; then
-  echo "usage: tick.sh <PR> [<PR> ...]   (env BABYSIT_INBOX, default /tmp/babysit-prs)"
+  echo "usage: tick.sh <PR> [<PR> ...]   (env BABYSIT_INBOX, default ~/.cache/babysit-prs)"
   exit 2
 fi
 
-INBOX="${BABYSIT_INBOX:-/tmp/babysit-prs}"
+INBOX="${BABYSIT_INBOX:-$HOME/.cache/babysit-prs}"
 common="$(git rev-parse --git-common-dir 2>/dev/null)" || { echo "not in a git repository"; exit 2; }
 review_dir="$(cd "$common" && pwd)/review"
 

@@ -22,6 +22,10 @@ If `/tmp/refactor-{project}.md` exists:
    the whole guard folder. Also list each existing guard's scanned set and
    compare it with the real members of the class it names. Where they differ,
    derive the set from the owning layer and keep the old pattern as a floor.
+   When a pinned cycle-pairs allowlist exists, mine it before planning: pins
+   whose source is the shared module itself, the strongly connected groups of
+   the pins, and for each pinned class which domains use it. A class only the
+   other side uses moves in one file.
 7. Continue from **Next step** with the same gate sequence (unless round N+1
    re-baselined a new backlog), including lens autoreview and stop re-score.
 8. Do not re-litigate completed steps unless live-test or re-score now fails.

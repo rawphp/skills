@@ -125,8 +125,9 @@ are façade vs internals, consumer deep-imports, and raw mutators bypassing help
 
 When imports and folders already match the docs, look for one rule decided in
 several places. Grep each rule's distinctive expression (the range check, the
-column it writes, the route literal) across modules. A copy that has already
-diverged is a product question for the confirm stop, not a refactor criterion.
+column it writes, the route literal) across modules. A census of production
+string literals found in 3+ files (env names, URL shapes) lists candidates
+fast. A copy that has already diverged is a product question for the confirm stop, not a refactor criterion.
 Before offering outcomes for it, trace what each copy actually returns (how the
 pipeline maps the thrown exception to a response), not the exception class, so
 every option on offer exists.
@@ -270,8 +271,10 @@ Run the real system path that would catch this change failing:
    queue worker, or documented smoke script). Prefer automated smoke; manual
    browser only if no better option — then record exact steps + result.
 3. Run tests that lock the **dimension** (import/architecture guards, dual-path
-   absence) — including the guard this step added. If 2+ independent test
-   commands neither needs the other's result, fan them out; otherwise focused
+   absence) — including the guard this step added. Run the repo's whole guard
+   folder (usually fast and DB-free), not only the guards you know: existing
+   guards may recognise a rule only in its inline spelling, or pin every file
+   that names a column. If 2+ independent test commands neither needs the other's result, fan them out; otherwise focused
    tests then smoke. Next to a running suite, fan out only DB-free checks, and
    re-run any collision failures (missing tables) alone before calling them real.
 4. Apply `references/step-gotchas.md` § Live-test when the step touches a
@@ -334,9 +337,10 @@ paths (`git restore --staged …`). Prefer an empty index, then add only this
 step's paths. If a bad commit already landed and is local-only: soft-reset,
 re-stage only step paths, recommit.
 
-Run the gate, read its result, then commit in a separate call. Never chain
-`git commit` after a piped test command: the pipeline's exit status is the
-last command's, so `test | grep … && git commit` commits on red.
+Run each gate command bare (or under `set -o pipefail`), read its own exit,
+then commit in a separate call. A pipeline's exit status is the last
+command's: `test | tail` reads OK on red, and `test | grep … && git commit`
+commits on red.
 
 ```bash
 git add <paths for this step only>
@@ -349,6 +353,10 @@ EOF
 ```
 
 No co-author trailers unless the repo requires them. No `--no-verify`.
+
+Check `git config user.email` before the first step commit. If none is set,
+the identity is the user's call; pass it per command (`git -c user.name=… -c
+user.email=…` on `commit` and `rebase`), never into the clone's shared config.
 
 #### 3f. Log progress
 

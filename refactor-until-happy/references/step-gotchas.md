@@ -18,6 +18,17 @@ Tested traps from earlier runs. `SKILL.md` points here at the confirm stop
 - When closing a dual path needs an import onto a cycle, check first whether
   the caller lives in the wrong feature by the backend's domain order. Moving
   it may make the direct import legal with no new port.
+- Before locking "client types derive from the generated contract", check
+  each field's generated type is as narrow as the hand-written one (not
+  `string`, `unknown`, or an untyped array item). If not, the backend schema
+  comes first. If the framework validates responses against the schema at
+  runtime, a new enum turns any off-enum value into a 500: trace every source
+  of the field first.
+- Before locking "unify the copies", diff the copies' comment-stripped bodies:
+  the same name is not the same function. Lock the identical ones and pin the
+  diverged ones by exact count. Converge those only if the user scopes it, in
+  their own commit, with a test per copy that is red on the previous commit's
+  files and green on the new.
 
 ## Implement
 
@@ -32,11 +43,14 @@ Tested traps from earlier runs. `SKILL.md` points here at the confirm stop
   step) proves nothing until it passes on the previous commit. Run it there:
   `git worktree add --detach /tmp/x <prev-sha>`, install dependencies, copy in
   only the test files, run, remove the worktree. Green on both sides is the
-  proof; green only after is a snapshot.
+  proof; green only after is a snapshot. Prove a new guard's red the same way,
+  with only the guard file copied in: a guard that reads source at run time
+  goes green against your half-edited tree.
 - When the repo can host an import/boundary/guard test, **add or extend it in
   this step** so the success check stays fail-closed (`architecture-lenses.md`).
 - When the step removes or renames a public symbol, grep the whole backend root
-  (routes, config, database, tests), not only the scope paths.
+  (routes, config, database, tests) and the docs (`*.md`), not only the scope
+  paths. Land doc fixes as their own commit.
 - When moved code trips the static analyser's baseline, fix the types at the
   source (e.g. a generic `@return` on the relation the code walks) and prune
   the entries that no longer match. Do not baseline the new file. Prune only
@@ -47,9 +61,22 @@ Tested traps from earlier runs. `SKILL.md` points here at the confirm stop
   Before committing a move, grep the baseline and `tests/` for the moved-from
   path and move each entry with the code, with a reason.
 - Before choosing the folder moved code lands in, list the guards that scan
-  that folder. A move can turn a pre-existing gap red there, and fixing it
-  changes behaviour: pick an owner outside that scope and list the gap, or
+  that folder and run them with the file copied there. A move can turn a
+  pre-existing gap red there, and fixing it changes behaviour: pick an owner outside that scope and list the gap, or
   plan the fix at the confirm stop.
+- When moving a rule out of its callers, put it inside the owner's public
+  verbs, preferably an owner the framework already understands (a named policy
+  ability) so existing guards and doc generators keep seeing it. A public check
+  the caller still invokes leaves the caller deciding which checks run, even
+  when a guard goes green.
+- When swapping hand-written types for derived ones, a passing compile proves
+  assignability, not equality. Assert `Eq<Derived, Old>` per swapped alias in
+  a throwaway file, with one deliberately false assertion as the negative
+  control, then delete it.
+- Keep the order of refusals and rules when moving them: a lookup that 404s
+  before validation 422s, and validation rule key order (the first error
+  message and the error-bag order follow it). Reordering changes what one bad
+  request gets back.
 - A port from a lower module to a higher one's rule (a prop, an interface)
   takes the raw input, not the higher module's intermediate value. Before the
   first review, ask which member exists only to feed another, and drop it.
@@ -90,10 +117,15 @@ Tested traps from earlier runs. `SKILL.md` points here at the confirm stop
    that makes a shared module read a new import at load: grep tests for
    whole-module mocks of that import (no `importOriginal`) and run the full
    unit suite.
-   When the step moves throws or validation rules off the route or controller
-   (a refusal helper, a `never` method, rule lists on another class), run the
-   API doc export (Scramble, OpenAPI) in that step: generators infer error codes
-   and request bodies from inline code and drop them silently.
+   When the step moves code out of a route or controller (lookups, throws,
+   validation rules, request reads), run the API doc export (Scramble, OpenAPI)
+   in that step: generators infer statuses, parameters and response shapes from
+   inline code and change them silently. Compare the export with HEAD's per
+   operation by script (`$ref`s resolved, descriptions ignored), not by eye.
+   Fix inference at the source: inject services instead of container lookups,
+   give a narrowing helper a typed return, add `@throws` for a status that
+   moved off the action, assign request reads to locals. A schema that gets
+   more accurate is a docs change; say so on the PR.
 2. Boot the app (any framework CLI or test run) after removing or renaming a
    symbol: boot-time files outside the scope still reference it when focused
    tests are green.
@@ -106,3 +138,7 @@ Tested traps from earlier runs. `SKILL.md` points here at the confirm stop
    (field-keyed JSON), not only the success path. If the new authority swallows
    the exception type into a generic message, remap in the thin adapter so the
    field contract does not change.
+5. Run long suites (the stop-time full suite) in the background with progress
+   output and no `timeout` wrapper: a killed end-only reporter leaves an empty
+   log. On a large suite a full parallel run can finish before a long serial
+   focused list.

@@ -16,6 +16,7 @@ capabilities --profile=mypick --json run list-people --input='{}'    # data.send
 ```
 
 - **MCP:** if tools for a `mypick` server are connected, call the same capability names there with the same input. Otherwise use the CLI. Pictures go by CLI either way (a model cannot emit megabytes of base64).
+- **Check fails with 401:** try each other profile `capabilities auth list` shows for mypick.cloud (pass it as `--profile`) before asking the user to log in again.
 - **No profile:** ask the user to run `capabilities auth login --base-url=https://mypick.cloud/api --profile=mypick --token=<token>`. The token comes from MyPick Settings, Agent access. Never ask for it in chat and never print it.
 - **Recipient not in `send_to`:** a token can only send to itself or to someone who has accepted it as a sender. The **recipient** signs in and invites the sender on their People page. An invite from the sender's side makes the link the wrong way round (it shows under `decide_for`) and does not count.
 
@@ -91,6 +92,8 @@ capabilities --profile=mypick --json run submit-decision --input-file=one.json
 ```
 
 `capabilities describe submit-decision` gives the full schema; `capabilities catalog --flat` lists every capability.
+
+**Rewriting a sent decision.** `send.py` only submits. Run the new copy through `send.py`'s `problems`, `title_of` and `context_of` (import them), upload new pictures with `upload-image`, then call `edit-decision` with the `id` and `version` from `get-decision`: keep each stored option's `id`, list the `attachment_ids` to keep (an option or picture not listed is removed) and put new pictures in `upload_ids`. `capabilities describe edit-decision` gives the schema.
 
 ## 5. Verify, then read answers
 

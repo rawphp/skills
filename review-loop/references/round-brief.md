@@ -14,7 +14,7 @@ You are running one review round of the review-gate-v2 CLI on a branch and repor
 - review-gate-v2 checkout: <$REVIEW_GATE_V2_HOME or checkout path> (use as PYTHONPATH on every python call).
 - GitHub token: put `GITHUB_TOKEN="$(gh auth token<-u account, when setup needed one>)"` on the same command as every python call. The CLI reads GITHUB_TOKEN, not GH_TOKEN.
 - Base ref: <remote>/<pr base branch> (the PR's base; already fetched).
-- PR: <N> in <owner/name>. The round script reads title and body from `gh pr view` itself.
+- PR: <N> in <owner/name>. The round script reads title and body from the PR itself.
 - Previous round state: <scratch>/state.json (pass `--state-file`). <or: none; omit the flag> <or: pass `--full`; the base was merged since the last saved round>
 - Scratch dir: <scratch>. Output dir: <scratch>/round<R>.
 - Do NOT add `--maker-model`; the lead puts it in the round script only when the PR's maker is not opus.
