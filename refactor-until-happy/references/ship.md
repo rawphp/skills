@@ -49,10 +49,16 @@ gh pr create --title "refactor: <design goal in ~6 words>" --body "$(cat <<'EOF'
 ## Deferred / remaining
 - ...
 
-## How verified
-- Live-test: `<commands>`
+## Testing
+- Live-test: `<commands>` (pass)
 - Autoreview: always-on + selected lenses (fan-out workers|in-session) after each step
 - Stop re-score: `<verify commands + pass/fail>`
+
+## Risk: n/5
+<0 = no runtime effect, 5 = cannot be taken back; one line why>
+
+## How to revert
+`git revert <sha range>` (or the squash commit once merged), then any step a revert does not undo.
 
 ## Notes
 - Behavior intended: preserved (or list intentional breaks)

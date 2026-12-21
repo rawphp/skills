@@ -78,6 +78,9 @@ review:
 
 If `project` is unset, derive from git root basename (lowercase, hyphens).
 
+`--dry-run`: run steps 0 and 1, write the plan and progress file, then stop before
+any code edit, commit, push or PR. Report the planned steps.
+
 ## Workflow
 
 ### 0. Preconditions
@@ -352,7 +355,7 @@ EOF
 )"
 ```
 
-No co-author trailers unless the repo requires them. No `--no-verify`.
+Commits carry no co-author trailers. No `--no-verify`.
 
 Check `git config user.email` before the first step commit. If none is set,
 the identity is the user's call; pass it per command (`git -c user.name=… -c

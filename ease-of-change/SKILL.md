@@ -119,7 +119,7 @@ one extract requires it). Then re-run measure, show delta, and **always ship via
 6. **Verify with focused tests** for touched code. Full suite only at end of task if the
    project requires it.
 7. **Commit** with a conventional message (e.g. `refactor:` / `perf:`) after green focused
-   tests. No co-author trailers unless the repo requires them.
+   tests. Commits carry no co-author trailers.
 8. Do **not** merge the PR unless the user explicitly asks.
 
 ### Steps
