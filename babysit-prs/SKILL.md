@@ -8,7 +8,7 @@ argument-hint: '[PR numbers | "mine" | "all"] [--batch 3] [--every 15] [--attend
 
 You are the lead. You do not fix code. You pick PRs, start one worker per PR, answer the workers' questions, and merge a PR once its pushed head has green CI and a 5/5 review round. Workers do the fixing with `review-loop`.
 
-**REQUIRED SUB-SKILLS:** `review-loop` (what each worker runs) and `review-gate` (round mechanics, settling). `council` for decisions: the run is unattended by default, and only `--attended` (or the person saying to ask them) sends real choices to the person. Read `references/field-lessons.md` before starting.
+**REQUIRED SUB-SKILLS:** `review-loop` (what each worker runs) and `review-gate` (round mechanics, settling). `council` for decisions: the run is unattended by default, and only `--attended` (or the person saying to ask them) sends ordinary choices to the person. The hand-overs under "Decisions" always go to them. Read `references/field-lessons.md` before starting.
 
 ## The merge rule
 
@@ -46,10 +46,10 @@ scripts/tick.sh <PR> <PR> <PR>     # state, check counts, failed checks, local r
 1. **Merge** every PR whose worker reports done and whose state agrees (see "Merge").
 2. **Answer** every question in the inbox (see "Decisions"). Write the answer to the worker's answers file.
 3. **Unstick** workers (see "Workers that stall").
-4. **Refill** the batch with the next oldest PR: survey it (diff size, failing checks, draft or not, existing worktree or review state; for an old PR, how many of its added lines are already in the base's files, since a squash of a parent branch hides from `git cherry` and ancestry), then start a worker with `references/worker-brief.md`. One mostly on the base already is closed as superseded, not worked.
-5. **Report** to the person: what merged, what you decided and why, what is blocked and by what, anything they must know. Then schedule the next tick in `--every` minutes. The person can also set it in words ("check every 20 minutes"), at the start or mid-run. With no interval given, use 15 minutes, or 10 when a PR is one check from done. An interval the person set is used as given.
+4. **Refill** the batch with the next oldest PR: survey it (diff size, failing checks, draft or not, existing worktree or review state; for an old PR, how many of its added lines are already in the base's files, since a squash of a parent branch hides from `git cherry` and ancestry), then start a worker with `references/worker-brief.md`. Close a PR as superseded, not worked, only after checking that each added hunk not on the base is covered by the base or obsolete. When it applies, a no-op merge is the cheap proof: `git merge-tree --write-tree origin/<base> origin/<branch>` prints the same tree id as `git rev-parse origin/<base>^{tree}`. Otherwise the PR is worked.
+5. **Report** to the person: what merged, what you decided and why, what is blocked and by what, what waits on the person, anything they must know. Then schedule the next tick in `--every` minutes. The person can also set it in words ("check every 20 minutes"), at the start or mid-run. With no interval given, use 15 minutes, or 10 when a PR is one check from done. An interval the person set is used as given.
 
-**The loop never ends on its own. Stop only when the person tells you to.** Always schedule the next tick. An empty queue is not the end: skip `tick.sh` (it needs at least one PR), report one line ("queue empty, watching"), and tick again at the usual interval so a PR opened later is picked up. When nothing can progress, say what blocks it (CI, a factory run, a refused permission) and keep ticking.
+**The loop never ends on its own. Stop only when the person tells you to.** Always schedule the next tick. An empty queue is not the end: skip `tick.sh` (it needs at least one PR), report one line ("queue empty, watching"), and tick again at the usual interval so a PR opened later is picked up. When nothing can progress, say what blocks it (CI, a factory run, a refused permission, a hand-over) and keep ticking.
 
 ## Workers
 
@@ -81,7 +81,7 @@ Tell each worker what the last few taught you: the base's current red test, know
 
 ## Decisions
 
-**You own every call: merges, settles, thread resolves and decisions.** Make each one in the tick it arrives and report it afterwards so the person can reverse it. Unsure means `council`, then act on its result. Nothing waits on the person unless they said, in this run, that they keep that item (or the run is `--attended`). An action the permission check refuses (a settle comment, a merge) is retried once with the person's standing instruction quoted. If it is still refused, report exactly what was refused and the one command that would finish it.
+**You own every call: merges, settles, thread resolves and decisions, except the hand-overs below.** Make each one in the tick it arrives and report it afterwards so the person can reverse it. Unsure means `council`, then act on its result. Nothing else waits on the person unless they said, in this run, that they keep that item (or the run is `--attended`). An action the permission check refuses (a settle comment, a merge) is retried once with the person's standing instruction quoted. If it is still refused, report exactly what was refused and the one command that would finish it.
 
 A worker brings you a finding it must not decide alone. Route it:
 
@@ -90,17 +90,18 @@ A worker brings you a finding it must not decide alone. Route it:
 | A plain defect with one fix | Tell the worker to fix it. It should not have asked. |
 | Answered by the issue's own words, a repo rule, or an existing header, doc or pattern | Answer from that text and quote it. No council. |
 | Same mechanism, sites and asked-for fix as one already settled on this PR | Settle with the same reason. Give the worker a standing rule for further re-raises. |
-| A real choice between options (scope, behaviour, security trade-off, data migration, a new dependency) | Run `council`, then act. With `--attended`: ask the person, with options and a recommendation. |
+| A real choice between options (scope, behaviour, security trade-off, data migration, a new dependency) | Run `council`, then act, unless it is a hand-over (below). With `--attended`: ask the person, with options and a recommendation. |
 | The same rule attacked from a third angle | Stop patching. Take the structural answer, or settle. |
 
 Rules that held up:
 
 - **Before a council**, re-read the issue and the PR for their answer (comments, body edits, "Answers" in Notes). The person may answer on the tracker instead of in chat, and their answer wins.
-- **An issue that says "stop and ask"** ("if the fix needs another file, stop with needs-info") goes to a council. Act on its pick, and note on the issue what was decided and why.
+- **An issue or PR that says "stop and ask"** ("if the fix needs another file, stop with needs-info") is a hand-over. Run the council, then note on the issue its pick and that the call waits on the person.
 - **A defect already on the base and outside the issue is settled with a filed follow-up**, not folded into the PR. File the issue first, then put its number in the settle reason.
 - **Label a follow-up ready to build only when it holds no open question.** Settle an open question with a council before filing; file as proposed only when the answer needs someone outside this run (a business owner, Compliance), and state the question.
-- **You post the settles.** A finding that is out of scope, already filed, or wrong is settled by you, through a council when it is a judgement call. Post the settle where the Action reads it. When comments have side effects, settle locally (`review_gate settle`) and say in the report that a later Action review will not know about it.
-- **High-stakes calls** (a dependency, a data-deleting migration, waiving a security finding) go through a council, then you act on its result, and the report names each one plainly so the person can reverse it. For a migration that drops data, the worker's final report carries a decision section the council reads: data loss, `down()`, a mid-deploy failure, partial DDL state, whether the table is populated.
+- **You post the settles** for a finding that is out of scope or already filed, or one a council judged on a call that is not a hand-over. That is the settle `review-loop` leaves to the lead: a worker never settles on its own word. Post the settle where the Action reads it. When comments have side effects, settle locally (`review_gate settle`) and say in the report that a later Action review will not know about it.
+- **Hand-overs stay with the person**, as `council` says. Run the council, then hand the call to the person with its recommendation attached, and do not act on it. There are three: waiving a security finding or settling any finding as wrong; a migration that deletes data; an issue or PR that says "stop and ask". A data-deleting migration still gets a worker to 5/5 and green. Say in the brief you will not merge it, and ask for a decision section in the final report: data loss, `down()`, a mid-deploy failure, partial DDL state, whether the table is populated. Do not merge it by any path in this skill.
+- **Other high-stakes calls** (a new dependency a commit can undo) go through a council, then you act on its result, and the report names each one plainly so the person can reverse it.
 - **A finding settled as another issue's scope:** check which issue makes the gap reachable. If it does not depend on the issue that closes the gap, add that dependency (`## Depends on` in the body plus the tracker link) in the same tick, and name it in the settle reason.
 - Record each council in the report in the council's own format, and keep the transcript path.
 
@@ -148,7 +149,7 @@ A failure that clears on rerun is a flake: note which test, file one issue for i
 
 ## Reporting to the person
 
-Lead each update with what merged. Then, briefly: decisions made and on whose authority; anything the review did not cover (a 5/5 from a weaker reviewer model or single-pass reads, per the worker's model and `num_turns` lines; a spec CI never runs, native behaviour only a device can show, what the next deploy will change); anything a permission check refused twice, with the command that finishes it. List no "waiting on you" items: each was decided this tick or sent to a council. Never say the tool approved a change: a 5/5 is advice, and merging on it is the person's standing instruction, not the tool's verdict.
+Lead each update with what merged. Then, briefly: decisions made and on whose authority; anything the review did not cover (a 5/5 from a weaker reviewer model or single-pass reads, per the worker's model and `num_turns` lines; a spec CI never runs, native behaviour only a device can show, what the next deploy will change); anything a permission check refused twice, with the command that finishes it. List the hand-overs as waiting on the person, each with the council's recommendation and transcript path. Everything else was decided this tick. Never say the tool approved a change: a 5/5 is advice, and merging on it is the person's standing instruction, not the tool's verdict.
 
 ## Scripts
 
