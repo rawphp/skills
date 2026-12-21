@@ -13,6 +13,7 @@ upload ids in <decisions>.state.json, so a retry returns the decision that exist
 import argparse
 import base64
 import json
+import os
 import re
 import subprocess
 import sys
@@ -84,7 +85,14 @@ def run(profile, name, payload, key):
 
 
 def pictures_of(decision):
-    return ([decision["compare"]] if decision.get("compare") else []) + [o["image"] for o in decision["options"] if o.get("image")]
+    return ([decision["compare"]] if decision.get("compare") else []) + [o["image"] for o in decision.get("options", []) if o.get("image")]
+
+
+def save(state_file, state):
+    """Write the state file whole or not at all, so a crash never leaves half a file."""
+    temp = state_file.with_name(state_file.name + ".tmp")
+    temp.write_text(json.dumps(state, indent=2))
+    os.replace(temp, state_file)
 
 
 def problems(decision, images):
@@ -153,6 +161,10 @@ def main():
     only = [key for key in args.only.split(",") if key]
     decisions = [d for d in json.loads(args.file.read_text()) if not only or d["key"] in only]
 
+    keys = [d["key"] for d in decisions]
+    repeated = sorted({key for key in keys if keys.count(key) > 1})
+    if repeated:
+        sys.exit("\n".join(f"{key}: key is used by more than one decision: each needs its own, because they share one state entry" for key in repeated))
     bad = {d["key"]: found for d in decisions if (found := problems(d, images))}
     if bad:
         sys.exit("\n".join(f"{key}: {problem}" for key, found in bad.items() for problem in found))
@@ -166,6 +178,7 @@ def main():
             print(f"{key}: {title_of(decision)} -> {args.to}, {len(decision['options'])} options, {len(pictures)} pictures")
             continue
         mine = state.setdefault(f"{args.to}:{key}", {"request_id": str(uuid.uuid4()), "uploads": {}})
+        save(state_file, state)  # before any network call, so a lost response never costs the request_id
 
         for picture in pictures:
             if picture in mine["uploads"]:
@@ -173,7 +186,7 @@ def main():
             image = base64.b64encode((images / picture).read_bytes()).decode()
             envelope = run(args.profile, "upload-image", {"image": image}, f"{mine['request_id']}:{picture}")
             mine["uploads"][picture] = find(envelope, "upload_id")
-            state_file.write_text(json.dumps(state, indent=2))
+            save(state_file, state)
 
         payload = {
             "recipient": args.to,
@@ -201,7 +214,7 @@ def main():
         envelope = run(args.profile, "submit-decision", payload, str(uuid.uuid4()))
         mine["decision_id"] = find(envelope, "id")
         mine["status"] = find(envelope, "status")
-        state_file.write_text(json.dumps(state, indent=2))
+        save(state_file, state)
         print(f"{key}: decision {mine['decision_id']} is {mine['status']}")
 
 
