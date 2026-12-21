@@ -1,6 +1,6 @@
 ---
 name: review-loop
-description: Use when a pull request has review-gate findings to fix, from the GitHub Action's comment or a local round, and the person wants them fixed, pushed and re-reviewed until the pushed head scores 5/5. Triggers: /review-loop, "fix the review issues on PR N and re-review", "loop review-gate until clean", "fix issues from review then run review-gate". Needs a repo gated by review-gate-v2. Not for a read-only review (review-gate) or for implementing new work (dw).
+description: Use when a pull request has review-gate findings to fix, from the GitHub Action's comment or a local round, and the person wants them fixed, pushed and re-reviewed until the pushed head scores 5/5. Triggers: /review-loop, "fix the review issues on PR N and re-review", "loop review-gate until clean", "fix issues from review then run review-gate". Needs a repo gated by review-gate-v2. Not for a read-only review (review-gate) or for implementing new work (factory-build).
 argument-hint: <pr-url | N> [--base <ref>]
 ---
 
