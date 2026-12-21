@@ -78,8 +78,8 @@ review:
 
 If `project` is unset, derive from git root basename (lowercase, hyphens).
 
-`--dry-run`: run steps 0 and 1, write the plan and progress file, then stop before
-any code edit, commit, push or PR. Report the planned steps.
+`--dry-run`: run steps 0 and 1, skipping 1d so an existing progress file is untouched,
+then stop before any code edit, commit, push or PR. Report the plan in chat.
 
 ## Workflow
 
