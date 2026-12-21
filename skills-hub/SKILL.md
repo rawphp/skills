@@ -1,6 +1,6 @@
 ---
 name: skills-hub
-description: 'Operate the skills hub layout (source repo → hub → client symlinks), install or import skills, and wire agents to the hub. Use for skills hub, install skill, import from GitHub, wire Claude/Codex/Grok skills, or skill install.sh. Differentiator: machine layout and install path, not skill-writing craft.'
+description: 'Operate the skills hub (source, then the ~/.agents/skills hub, then client symlinks): install or import skills and wire Claude/Codex/Grok to the hub. Use for install skill, import from GitHub, or install.sh. Writing skills is effective-agent-skills.'
 ---
 
 # Skills Hub

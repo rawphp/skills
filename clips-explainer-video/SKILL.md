@@ -1,6 +1,6 @@
 ---
 name: clips-explainer-video
-description: 'Plan and build a long-form YouTube clips explainer: a face-cam narrator stitches 10-20 interview clips of famous people into one argument, with 3D bridges between clips. Use for clips compilation, narrated interview supercut, or the David Carbutt 3D-bridge format. Differentiator: talking-head clips plus 3D bridges; product-video makes narrated product videos.'
+description: 'Plan and build a long-form YouTube clips explainer: a face-cam narrator stitches 10-20 interview clips into one argument with 3D bridges. Use for clips compilation, interview supercut, or the David Carbutt format. Product videos go to product-video.'
 ---
 
 If the request is to make a narrated product video (a phase update, build summary, spec approval, how-to, PR brief, demo or walkthrough of an app), stop and invoke the `product-video` skill; it calls this skill's tools by path when a stage needs them. Carry on here only for this skill's own output.

@@ -1,7 +1,6 @@
 ---
 name: devils-advocate-loop
-description: 'Run an iterative critic↔builder loop on an architecture, API, or rollout plan with a durable objection log. Use for devil''s advocate, red-team this design, attack this architecture, stress-test this rollout, or critic pass before commit. Differentiator: multi-round fix-or-accept with a durable decision record, not a one-shot critique.'
-
+description: 'Run a multi-round critic-builder loop on an architecture, API or rollout plan, fixing or accepting each objection in a durable log. Use for devil''s advocate, red-team this design, or stress-test a rollout. Not a one-shot critique.'
 ---
 
 # Devil's Advocate Loop

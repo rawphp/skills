@@ -1,6 +1,6 @@
 ---
 name: branch-ship-loop
-description: 'Make a branch ship-ready by looping maintainability-review and release-safe until both pass, fixing findings on the branch. Use for "make this branch shippable", pre-merge gate, review-and-release-safe, or /branch-ship-loop. Differentiator: fix loops on the branch, not observe-only review or product launch audit.'
+description: 'Make a branch ship-ready: loop maintainability-review and release-safe, fixing simple findings and filing the rest, until both pass. Use for "make this branch shippable" or /branch-ship-loop. review-loop fixes review-gate findings on a PR.'
 ---
 
 # Branch ship loop
