@@ -21,7 +21,8 @@ export function fail(message) {
 export function parseArgs(argv, usage) {
   const rest = [], flags = {}
   for (let i = 0; i < argv.length; i++) {
-    if (argv[i].startsWith('--')) flags[argv[i].slice(2)] = argv[++i]
+    if (/^--(done|send)$/.test(argv[i])) flags[argv[i].slice(2)] = true
+    else if (argv[i].startsWith('--')) flags[argv[i].slice(2)] = argv[++i]
     else rest.push(argv[i])
   }
   if (!rest.length || 'help' in flags) { console.error(usage); process.exit(2) }
@@ -43,8 +44,21 @@ export function parseLog(text) {
     const sha = body.match(/\bCommit:?\s*`?([0-9a-f]{7,40})\b/i)?.[1] ?? null
     const screens = body.match(/\b(?:Screens|Pages|Parts|Views)(?: touched)?:\s*(.+)/)?.[1].replace(/\s*\bShots:.*$/, '') ?? ''
     const what = body.split('\n').filter((l) => !/^\W*(Commit|Screens|Pages|Parts|Views|Shots)\b[^.]*?:?/i.test(l)).join('\n').trim()
-    return { n: +h[1], title: h[2].trim(), sha, screens, what, loose: loose.join('\n').trim() }
+    return { n: +h[1], title: h[2].trim(), sha, screens, what, loose: loose.join('\n').trim(), told: tellShots(body) }
   })
+}
+
+// "Shots: `round-01-after.png` (what it shows), ..." -> { after: 'What it shows' }
+function tellShots(text) {
+  const told = {}
+  for (const m of text.matchAll(/round-?0*\d+[-_]([\w.-]+?)\.(?:png|jpe?g|webp|mp4|webm)`?\s*\(/gi)) {
+    let depth = 1, end = m.index + m[0].length
+    const from = end
+    for (; end < text.length && depth; end++) depth += { '(': 1, ')': -1 }[text[end]] ?? 0
+    const says = text.slice(from, end - 1).trim()
+    if (!depth && says) told[m[1].toLowerCase()] ??= says.replace(/^`?\p{Ll}/u, (c) => (c[0] === '`' ? c : c.toUpperCase()))
+  }
+  return told
 }
 
 // Old runs have no views.mjs: find the repo that knows a commit the log names.
@@ -87,14 +101,20 @@ export async function loadRun(loop, flags = {}) {
   const tip = git(repo, 'rev-parse', `${branch ?? lastSha ?? fail('no branch and no round commit found; pass --branch')}^{commit}`)
   const base = git(repo, 'rev-parse', `${flags.base ?? config?.base ?? `${known[0].sha}^1`}^{commit}`)
 
-  return { loop, config, repo, branch: branch ?? tip.slice(0, 9), tip, base, rounds, title: logText.match(/^# (.+)$/m)?.[1] ?? basename(loop), steps: readSteps(repo, base, tip, rounds) }
+  // The branch the loop itself worked on, when another one is asked for.
+  const home = config?.branch ?? (flags.branch && lastSha ? inferBranch(repo, notes, lastSha) : branch)
+
+  return { loop, config, repo, home, branch: branch ?? tip.slice(0, 9), tip, base, rounds, title: logText.match(/^# (.+)$/m)?.[1] ?? basename(loop), steps: readSteps(repo, base, tip, rounds) }
 }
+
+// A commit's own message as paragraphs: its fixed line breaks joined, its trailers left out.
+const tidy = (body) => body.split(/\n\s*\n/).map((p) => p.split('\n').filter((l) => !/^([A-Z][\w-]+-by: |This (changes|reverts) commit )/i.test(l)).join('\n').replace(/\n(?!\s*(?:[-*•]|\d+[.)]))\s*/g, ' ').trim()).filter(Boolean).join('\n')
 
 function readSteps(repo, base, tip, rounds) {
   const read = (...range) => git(repo, 'log', '--first-parent', '--format=%H%x1f%P%x1f%aI%x1f%s%x1f%b%x1e', ...range)
     .split('\x1e').map((r) => r.trim()).filter(Boolean).map((r) => {
       const [sha, parents, date, subject, body] = r.split('\x1f')
-      return { sha, date, subject, merge: parents.includes(' '), reverts: body?.match(/This reverts commit ([0-9a-f]{40})/)?.[1] ?? null }
+      return { sha, date, subject, merge: parents.includes(' '), body: tidy(body ?? ''), reverts: body?.match(/This reverts commit ([0-9a-f]{40})/)?.[1] ?? null, changes: [...(body ?? '').matchAll(/This changes commit ([0-9a-f]{7,40})/g)].map((m) => m[1]) }
     })
   const commits = base === tip ? [] : read('--reverse', `${base}..${tip}`)
   const unmatched = new Map(rounds.map((r) => [r.n, r]))

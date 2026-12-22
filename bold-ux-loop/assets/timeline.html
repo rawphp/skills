@@ -2,397 +2,50 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <title>UX timeline</title>
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#17181a);--ink:light-dark(#17181a,#f1f1ef);--soft:light-dark(#5d6068,#a6a9b0);--line:light-dark(#dcdde1,#33353a);--stage:light-dark(#d5d7dc,#0c0d0e);--on:light-dark(#1f4fd8,#8fb0ff);--on-ink:light-dark(#fff,#10131c);--drop:light-dark(#b3261e,#ff9a90);--bar:92px}
-*{box-sizing:border-box;min-width:0}
-[hidden]{display:none!important}
-html{scrollbar-width:none}html::-webkit-scrollbar{display:none}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
-#app{position:fixed;inset:0;display:grid;grid-template:"top top" auto "stage side" minmax(0,1fr) "bar bar" auto / minmax(0,1fr) 360px}
-button,select{font:inherit;color:inherit}
-button{cursor:pointer;background:none;border:1px solid var(--line);border-radius:8px;padding:6px 12px;min-height:36px}
-button:hover{border-color:var(--soft)}
-:focus-visible{outline:2px solid var(--on);outline-offset:2px}
-button[aria-pressed=true]{background:var(--on);border-color:var(--on);color:var(--on-ink)}
-a{color:var(--on)}
-code,.sha{font-family:ui-monospace,Menlo,monospace;font-size:.9em;overflow-wrap:anywhere}
-
-header{grid-area:top;display:flex;align-items:center;gap:8px 20px;padding:10px 16px;border-bottom:1px solid var(--line)}
-header h1{font-size:15px;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;max-width:30ch}
-#views{display:flex;gap:6px;overflow-x:auto;flex:1;padding:3px;scrollbar-width:thin}
-#views button{flex:none}
-#views small{opacity:.75;font-size:13px;margin-left:4px;font-variant-numeric:tabular-nums}
-
-#stage{grid-area:stage;background:var(--stage);display:flex;gap:16px;padding:16px;overflow:hidden;position:relative}
-figure{margin:0;flex:1;display:flex;flex-direction:column;gap:8px;height:100%}
-figcaption{font-size:13px;text-align:center;flex:none}
-figure .pic{flex:1;min-height:0;display:flex;align-items:flex-start;justify-content:center;border:0;padding:0;background:none;cursor:zoom-in;border-radius:0}
-figure img{max-width:100%;max-height:100%;object-fit:contain;display:block;box-shadow:0 2px 14px #0003}
-.none{margin:auto;color:var(--soft);max-width:34ch;text-align:center}
-
-aside{grid-area:side;border-left:1px solid var(--line);overflow-y:auto;overscroll-behavior:contain;padding:18px 18px 28px}
-aside h2{font-size:21px;line-height:1.2;margin:2px 0 12px;text-wrap:balance;overflow-wrap:anywhere}
-.kind{color:var(--soft);font-size:14px}
-.commit{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
-.commit .sha{font-size:15px}
-.commit button{min-height:28px;padding:2px 8px;font-size:13px}
-.meta{color:var(--soft);font-size:13px;margin:4px 0 14px}
-#pick{display:flex;gap:6px;margin:0 0 8px}
-#pick button{flex:1}
-#pick #drop[aria-pressed=true]{background:var(--drop);border-color:var(--drop)}
-.note{font-size:13px;color:var(--soft);margin:0 0 16px}
-.prose{white-space:pre-line;overflow-wrap:anywhere;margin:0 0 14px}
-details{border-top:1px solid var(--line);padding:10px 0}
-summary{cursor:pointer}
-#shots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0}
-#shots button{padding:0;border-radius:4px;overflow:hidden;font-size:13px;color:var(--soft);min-height:0;text-align:left}
-#shots img,#shots video{width:100%;height:64px;object-fit:cover;object-position:top;display:block;background:var(--stage)}
-#shots span{display:block;padding:3px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-
-footer{grid-area:bar;border-top:1px solid var(--line);padding:10px 16px max(10px,env(safe-area-inset-bottom))}
-.controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-#where{font-variant-numeric:tabular-nums;min-width:9ch;text-align:center}
-.grow{flex:1}
-.check{display:flex;align-items:center;gap:6px;font-size:14px;cursor:pointer}
-select{background:var(--bg);border:1px solid var(--line);border-radius:8px;min-height:36px;padding:4px 8px}
-#scrub{position:relative;height:44px;margin-top:4px}
-#ticks{position:absolute;inset:0 12px;pointer-events:none}
-#ticks::before{content:"";position:absolute;left:0;right:0;top:15px;height:2px;background:var(--line)}
-#ticks i{position:absolute;top:16px;width:8px;height:8px;border-radius:50%;transform:translate(-50%,-50%);background:var(--bg);border:2px solid var(--soft)}
-#ticks i.hit{background:var(--soft);width:12px;height:12px}
-#ticks i.dropped{border-color:var(--drop);background:var(--bg);border-radius:0;height:3px;width:14px;background:var(--drop)}
-#ticks i.now{border-radius:50%;background:var(--on);border-color:var(--on);width:20px;height:20px;box-shadow:0 0 0 3px var(--bg)}
-#ticks i.now.dropped{background:var(--drop);border-color:var(--drop)}
-#ticks b{position:absolute;top:27px;transform:translateX(-50%);font-weight:400;font-size:13px;color:var(--soft);white-space:nowrap;font-variant-numeric:tabular-nums}
-#range{position:absolute;inset:0;width:100%;height:32px;margin:0;opacity:0;cursor:ew-resize}
-#range::-webkit-slider-thumb{width:24px;height:32px}
-#scrub:focus-within #ticks i.now{outline:2px solid var(--on);outline-offset:4px}
-#peek{position:absolute;bottom:44px;width:220px;transform:translateX(-50%);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px;font-size:13px;box-shadow:0 6px 24px #0004;pointer-events:none;z-index:2}
-#peek img{width:100%;height:120px;object-fit:cover;object-position:top;display:block;margin-bottom:4px}
-#dropbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}
-#dropbar strong{color:var(--drop);font-weight:600}
-
-dialog{border:0;padding:0;width:100vw;height:100vh;max-width:none;max-height:none;background:var(--stage);color:inherit}
-dialog .big{height:100%;overflow:auto;padding:56px 16px 16px;overscroll-behavior:contain}
-dialog img,dialog video{display:block;margin:auto;max-width:none}
-dialog.fit img,dialog video{max-width:100%}
-dialog form{position:fixed;top:10px;right:16px;display:flex;gap:8px}
-dialog form button{background:var(--bg)}
-#say{position:fixed;inset:auto 0 0;opacity:0;pointer-events:none}
-textarea{width:100%;height:120px;font:13px ui-monospace,monospace}
-
-@media(max-width:900px){
- #app{grid-template:"top" auto "stage" minmax(0,1fr) "side" minmax(0,34vh) "bar" auto / minmax(0,1fr)}
- aside{border-left:0;border-top:1px solid var(--line);padding-top:12px}
- header{flex-wrap:wrap}header h1{max-width:100%}#views{flex-basis:100%}
- #stage{padding:10px}
- #hint{display:none}
-}
-</style>
+/*timeline.css*/</style>
 </head>
 <body>
+<a id="skip" href="#keep">Go to Keep and Drop</a>
 <div id="track"></div>
 <div id="app">
   <header>
     <h1 id="title"></h1>
-    <nav id="views" aria-label="Views"></nav>
+    <select id="views" aria-label="Screens"></select>
+    <button type="button" id="play"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="go-on" d="M4 2.5v11l9-5.5z"/><path class="wait" d="M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z"/></svg><span>Play</span></button>
+    <button id="whole" title="Back to the start and now, and every round by name (Home)">Whole run</button>
+    <button id="opener" popovertarget="options">Options</button>
   </header>
+  <nav id="set" aria-label="Pictures of this step"></nav>
   <main id="stage" aria-label="Screenshot"></main>
   <aside id="side"></aside>
+  <section id="review" aria-label="Keep or drop">
+    <div id="live" hidden></div>
+    <div id="tell"><textarea id="words" rows="1" placeholder="Say what to change, or why it goes" aria-label="Say what to change, or why it goes" title="Say what to change, or why it goes (C)" enterkeyhint="done"></textarea>
+      <div id="where" hidden><span class="note"></span><button type="button" id="unmark">Unmark</button><button type="button" id="told">Done</button></div></div>
+    <div id="pick"><button id="keep" title="Keep it and go to the next one (K)"><span>Keep <kbd>K</kbd></span><span id="but" hidden>and change it</span></button><button id="drop" title="Drop it and go to the next one (D)"><span>Drop <kbd>D</kbd></span><span id="ease"></span></button><span class="note" id="nothing">Nothing to decide at this step</span></div>
+    <div id="sum"><div><span id="dropsum"></span><span class="note" id="didsay"></span></div><button id="undo" title="Undo (U)">Undo</button><button id="todo" class="go" title="Go to the next one you have not decided (N)">Next to decide</button><button id="done">Finish</button></div>
+  </section>
   <footer>
-    <div class="controls">
-      <button id="prev" aria-label="Back one step">←</button>
-      <span id="where"></span>
-      <button id="next" aria-label="Forward one step">→</button>
-      <button id="play">Play</button>
-      <span class="note" id="hint" style="margin:0">Scroll, drag the line, or use the arrow keys</span>
-      <span class="grow"></span>
-      <label class="check"><input type="checkbox" id="only"> Only steps that change this view</label>
-      <select id="mode" aria-label="Compare">
-        <option value="one">This step</option>
-        <option value="before">Before and after</option>
-        <option value="start">Start and now</option>
-      </select>
-    </div>
+    <button id="prev" aria-label="Back one step">←</button>
     <div id="scrub">
-      <div id="ticks"></div>
+      <div id="ticks" aria-hidden="true"></div>
       <input type="range" id="range" min="0" step="1" aria-label="Step">
       <div id="peek" hidden></div>
     </div>
-    <div id="dropbar" hidden>
-      <span id="dropsum"></span><span class="grow"></span>
-      <button id="reset">Keep everything</button>
-      <button id="copy" aria-pressed="true">Copy drop request</button>
-      <textarea id="plain" hidden readonly aria-label="Drop request"></textarea>
-    </div>
+    <button id="next" aria-label="Forward one step">→</button>
   </footer>
 </div>
-<dialog id="zoom"><form method="dialog"><button type="button" id="size">Fit width</button><button>Close</button></form><div class="big"></div></dialog>
+<div id="options" popover>
+  <label class="check"><input type="checkbox" id="mark" checked> Outline changes</label>
+  <dl><dt>Space</dt><dd>Read on: before, after, the other pictures, the notes, the next round. With Shift: back</dd><dt>← →</dt><dd>Back, next, or scroll</dd><dt>Enter</dt><dd>Open the picture close up</dd><dt>B</dt><dd>Before or after</dd><dt>V</dt><dd>Next picture</dd><dt>K, D</dt><dd>Keep, Drop</dd><dt>C</dt><dd>Say what to change</dd><dt>+ −</dt><dd>Closer or further, in a picture you opened</dd><dt>U</dt><dd>Undo</dd><dt>N</dt><dd>Next to decide</dd><dt>Home</dt><dd>Whole run</dd><dt>?</dt><dd>This list</dd></dl>
+</div>
+<dialog id="zoom" aria-label="Picture close up"><div class="big" tabindex="0"></div><form method="dialog"><span id="bigswap"></span><button type="button" id="size">Fit width</button><button>Close</button></form></dialog>
+<dialog id="finish"><div></div></dialog>
 <div id="say" role="status"></div>
 <script>
-{
-const run = /*DATA*/null
-const $ = (id) => document.getElementById(id)
-const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter((k) => k != null)); return e }
-const STEP = 170 // px of scroll per step: one wheel notch or a short swipe
-const KEY = 'bold-ux-loop:' + run.loop + ':' + run.branch
-const steps = run.steps
-
-let dropped = new Set()
-try { dropped = new Set(JSON.parse(localStorage.getItem(KEY)) ?? []) } catch {}
-const canDrop = (s) => !!s.sha && (s.kind === 'round' || s.kind === 'extra') && s.gone < 0
-dropped = new Set([...dropped].filter((sha) => steps.some((s) => s.sha === sha && canDrop(s))))
-
-const label = (s) => s.kind === 'start' ? 'Start' : s.kind === 'round' ? 'Round ' + s.n : s.kind === 'merge' ? 'Merge' : s.kind === 'revert' ? 'Taken out' : 'Extra commit'
-
-// Per view: which step's picture is on screen at each step, and which steps changed it.
-for (const v of run.views) {
-  let last = -1
-  v.at = v.frames.map((f, i) => {
-    const hit = !!f && (last < 0 || f.hash !== v.frames[last].hash)
-    if (f) { v.prev ??= []; v.prev[i] = last; last = hit ? i : last }
-    return last
-  })
-  v.hits = v.frames.map((f, i) => !!f && v.at[i] === i)
-  v.count = v.hits.filter((h, i) => h && i > 0).length
-}
-
-let view = run.views[0]
-let order = steps.map((_, i) => i)
-let pos = 0
-let timer = null
-const cur = () => order[pos]
-
-// Decoded pictures are kept, so a swap is instant and the eye catches the change.
-const cache = new Map()
-const image = (src) => {
-  if (!cache.has(src)) { const i = new Image(); i.src = src; i.alt = ''; i.draggable = false; cache.set(src, i) }
-  return cache.get(src)
-}
-
-function figure(frame, caption, alt) {
-  const img = image(frame.src)
-  img.alt = alt
-  const b = el('button', { className: 'pic', title: 'Open full size' }, img)
-  b.onclick = () => zoom(frame.src)
-  return el('figure', {}, b, el('figcaption', { textContent: caption }))
-}
-
-function drawStage() {
-  const i = cur(), shown = view.at[i], stage = $('stage')
-  if (shown < 0) return stage.replaceChildren(el('p', { className: 'none', textContent: 'No screenshot of this view yet at this step. It starts at ' + label(steps[view.at.findIndex((x) => x >= 0)]).toLowerCase() + '.' }))
-  const frame = view.frames[shown], name = view.name + ', '
-  const caption = shown === i ? label(steps[i]) + (view.own && i > 0 ? ', its own screenshot. Rounds may show different screens.' : '')
-    : view.frames[i] ? label(steps[i]) + ': same as ' + label(steps[shown]).toLowerCase()
-    : 'No screenshot at this step. Showing ' + label(steps[shown]).toLowerCase() + '.'
-  const now = figure(frame, caption, name + label(steps[shown]))
-  let left = null, leftCaption
-  if ($('mode').value === 'before') {
-    const own = view.before?.[shown]
-    const p = view.prev[shown]
-    if (own) { left = own; leftCaption = 'Before ' + label(steps[shown]).toLowerCase() }
-    else if (p >= 0) { left = view.frames[p]; leftCaption = 'Before: ' + label(steps[p]).toLowerCase() }
-  } else if ($('mode').value === 'start') {
-    const f = view.frames.findIndex(Boolean)
-    if (f !== shown) { left = view.frames[f]; leftCaption = 'First: ' + label(steps[f]).toLowerCase() }
-  }
-  // The same picture on both sides would move one <img>; nothing to compare then anyway.
-  stage.replaceChildren(...(left && left.src !== frame.src ? [figure(left, leftCaption, name + leftCaption)] : []), now)
-  for (const d of [1, -1, 2]) { const n = view.at[order[pos + d]]; if (n >= 0) image(view.frames[n].src) }
-}
-
-function prose(text) {
-  const p = el('p', { className: 'prose' })
-  text.replaceAll('**', '').split(/`([^`\n]+)`/).forEach((t, i) => p.append(i % 2 ? el('code', { textContent: t }) : t))
-  return p
-}
-const names = (list) => list.map((j) => steps[j].kind === 'round' ? 'round ' + steps[j].n : steps[j].kind === 'merge' ? 'merge ' + steps[j].sha.slice(0, 7) : steps[j].sha.slice(0, 7)).join(', ')
-
-function drawSide() {
-  const s = steps[cur()], out = []
-  out.push(el('div', { className: 'kind', textContent: label(s) + (s.date ? ', ' + new Date(s.date).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '') }))
-  out.push(el('h2', { textContent: s.kind === 'start' ? 'Before the loop' : s.title }))
-  const sha = s.sha ?? s.loggedSha
-  if (sha) {
-    const short = sha.slice(0, 9)
-    const copy = el('button', { textContent: 'Copy hash' })
-    copy.onclick = async () => { copy.textContent = await toClipboard(sha) ? 'Copied' : 'Copy failed' }
-    out.push(el('div', { className: 'commit' },
-      s.url ? el('a', { className: 'sha', href: s.url, target: '_blank', rel: 'noopener', textContent: short }) : el('span', { className: 'sha', textContent: short }),
-      s.url ? el('a', { href: s.url, target: '_blank', rel: 'noopener', textContent: 'Open on GitHub' }) : null, copy))
-  }
-  const meta = []
-  if (s.fileCount) meta.push(s.fileCount + (s.fileCount === 1 ? ' file' : ' files') + ', +' + s.added + ' −' + s.removed)
-  if (!s.sha) meta.push('This commit is not on ' + run.branch)
-  else if (s.url && !s.pushed) meta.push('Not on a remote branch here, so the GitHub link may not open')
-  if (s.screens) meta.push('Screens: ' + s.screens.replaceAll('`', ''))
-  out.push(el('p', { className: 'meta prose', textContent: meta.join('\n') }))
-
-  if (canDrop(s)) {
-    const off = dropped.has(s.sha)
-    const keep = el('button', { id: 'keep', textContent: 'Keep' }), drop = el('button', { id: 'drop', textContent: 'Drop' })
-    keep.setAttribute('aria-pressed', !off); drop.setAttribute('aria-pressed', off)
-    keep.onclick = () => setDrop(s, false); drop.onclick = () => setDrop(s, true)
-    out.push(el('div', { id: 'pick' }, keep, drop))
-    const open = s.blockers.filter((j) => !dropped.has(steps[j].sha))
-    const clean = !s.clash.length ? 'Comes out cleanly.'
-      : open.length ? 'Needs a hand merge: later work changed the same lines or files.'
-      : 'Should come out cleanly, since you are dropping the later work it clashed with.'
-    out.push(el('p', { className: 'note', textContent: clean + (off ? ' Later screenshots still show this change, because they were taken with it in.' : '') }))
-    if (s.clash.length && open.length) out.push(el('details', {}, el('summary', { textContent: 'What it clashes with' }),
-      el('p', { className: 'prose', textContent: s.clash.join('\n') }), el('p', { className: 'prose', textContent: 'Changed later by ' + names(open) + '.' })))
-  } else if (s.gone >= 0) out.push(el('p', { className: 'note', textContent: 'Taken out later in this branch.' }))
-
-  if (s.what) out.push(prose(s.what))
-  if (s.shots.length) {
-    const grid = el('div', { id: 'shots' })
-    for (const shot of s.shots) {
-      const b = el('button', { title: shot.label }, shot.video ? el('video', { src: shot.src, muted: true, preload: 'metadata' }) : el('img', { src: shot.src, alt: '', loading: 'lazy' }), el('span', { textContent: shot.label }))
-      b.onclick = () => zoom(shot.src, shot.video)
-      grid.append(b)
-    }
-    out.push(el('details', { open: true }, el('summary', { textContent: "This round's own shots (" + s.shots.length + ')' }), grid))
-  }
-  if (s.loose) out.push(el('details', {}, el('summary', { textContent: 'Loose ends' }), prose(s.loose)))
-  $('side').replaceChildren(...out)
-  $('side').scrollTop = 0
-}
-
-const x = (p) => (order.length > 1 ? p / (order.length - 1) * 100 : 0) + '%'
-function drawTicks() {
-  const box = $('ticks'), gap = box.clientWidth / Math.max(1, order.length - 1)
-  let free = 0 // the next position whose label would not touch the last one
-  box.replaceChildren(...order.flatMap((i, p) => {
-    const s = steps[i], t = el('i', { className: [view.hits[i] && 'hit', (dropped.has(s.sha) || s.gone >= 0) && 'dropped', p === pos && 'now'].filter(Boolean).join(' ') })
-    t.style.left = x(p)
-    const text = s.kind === 'start' ? 'Start' : s.kind === 'round' ? s.n : ''
-    if (text === '' || p * gap < free) return [t]
-    free = p * gap + (p ? 26 : 38)
-    const b = el('b', { textContent: text }); b.style.left = x(p)
-    return [t, b]
-  }))
-  $('range').max = order.length - 1
-  $('range').value = pos
-  $('range').setAttribute('aria-valuetext', label(steps[cur()]) + ', ' + steps[cur()].title)
-}
-
-function drawViews() {
-  $('views').replaceChildren(...run.views.map((v) => {
-    const b = el('button', { title: v.count + ' steps changed this view' }, v.name, el('small', { textContent: v.count }))
-    b.setAttribute('aria-pressed', v === view)
-    b.onclick = () => { view = v; reorder(); drawViews() }
-    return b
-  }))
-}
-
-function drawDrops() {
-  const list = steps.filter((s) => dropped.has(s.sha)), total = steps.filter(canDrop).length
-  $('dropbar').hidden = !list.length
-  $('dropsum').replaceChildren(el('strong', { textContent: 'Dropping ' + list.length }), ' of ' + total + ': ' + list.map((s) => s.kind === 'round' ? 'round ' + s.n : s.sha.slice(0, 7)).join(', '))
-  $('plain').hidden = true
-  $('copy').textContent = 'Copy drop request'
-}
-const request = () => {
-  const list = steps.filter((s) => dropped.has(s.sha)), q = (t) => "'" + t.replaceAll("'", "'\\''") + "'"
-  return ['Use the bold-ux-loop skill to drop these changes from ' + run.branch + ' and keep the rest (its "Drop changes" steps):',
-    ...list.map((s) => '- ' + label(s) + ': ' + s.title + ' (' + s.sha.slice(0, 9) + ')'), '',
-    'node ' + q(run.dropScript) + ' ' + q(run.loop) + ' ' + list.map((s) => s.sha.slice(0, 12)).join(' ') + ' --branch ' + q(run.branch)].join('\n')
-}
-
-async function toClipboard(text) {
-  try { await navigator.clipboard.writeText(text); return true } catch { return false }
-}
-function setDrop(s, off) {
-  off ? dropped.add(s.sha) : dropped.delete(s.sha)
-  try { localStorage.setItem(KEY, JSON.stringify([...dropped])) } catch {}
-  const focus = document.activeElement?.id
-  drawSide(); drawTicks(); drawDrops()
-  if (focus === 'keep' || focus === 'drop') $(off ? 'drop' : 'keep').focus()
-}
-
-function draw() {
-  $('where').textContent = pos + ' of ' + (order.length - 1)
-  $('prev').disabled = pos === 0
-  $('next').disabled = pos === order.length - 1
-  drawStage(); drawSide(); drawTicks()
-}
-// The page's real scroll position is the time axis, so wheel, trackpad and touch all feel native.
-const jump = (p) => {
-  pos = Math.max(0, Math.min(order.length - 1, p))
-  scrollTo(0, pos * STEP)
-  draw()
-}
-function reorder() {
-  const keep = cur()
-  order = $('only').checked ? steps.map((_, i) => i).filter((i) => i === 0 || view.hits[i]) : steps.map((_, i) => i)
-  $('track').style.height = 'calc(100vh + ' + (order.length - 1) * STEP + 'px)'
-  jump(Math.max(0, order.findLastIndex((i) => i <= keep)))
-}
-function play(on) {
-  clearInterval(timer)
-  timer = null
-  $('play').textContent = on ? 'Pause' : 'Play'
-  if (!on) return
-  if (pos === order.length - 1) jump(0)
-  timer = setInterval(() => { jump(pos + 1); if (pos === order.length - 1) play(false) }, 1100)
-}
-function zoom(src, video) {
-  play(false)
-  $('zoom').querySelector('.big').replaceChildren(video ? el('video', { src, controls: true, autoplay: true, loop: true }) : el('img', { src, alt: 'Full size screenshot' }))
-  $('size').hidden = !!video
-  $('zoom').showModal()
-}
-const fit = (on) => { $('zoom').classList.toggle('fit', on); $('size').textContent = on ? 'Actual size' : 'Fit width' }
-
-addEventListener('scroll', () => {
-  const p = Math.max(0, Math.min(order.length - 1, Math.round(scrollY / STEP)))
-  if (p !== pos) { pos = p; draw() }
-}, { passive: true })
-for (const kind of ['wheel', 'touchstart']) addEventListener(kind, () => timer && play(false), { passive: true })
-addEventListener('keydown', (e) => {
-  if (e.metaKey || e.ctrlKey || e.altKey || $('zoom').open || /^(SELECT|TEXTAREA)$/.test(e.target.tagName)) return
-  const s = steps[cur()], go = { ArrowRight: 1, ArrowDown: 1, PageDown: 1, ArrowLeft: -1, ArrowUp: -1, PageUp: -1 }[e.key]
-  if (go) { play(false); jump(pos + go) }
-  else if (e.key === 'Home') jump(0)
-  else if (e.key === 'End') jump(order.length - 1)
-  else if (e.key === ' ' && !/^(BUTTON|INPUT|SUMMARY|A)$/.test(e.target.tagName)) play(!timer)
-  else if (e.key.toLowerCase() === 'd' && canDrop(s)) setDrop(s, !dropped.has(s.sha))
-  else return
-  e.preventDefault()
-})
-$('prev').onclick = () => { play(false); jump(pos - 1) }
-$('next').onclick = () => { play(false); jump(pos + 1) }
-$('play').onclick = () => play(!timer)
-$('range').oninput = (e) => { play(false); jump(+e.target.value) }
-$('only').onchange = reorder
-$('mode').onchange = drawStage
-$('size').onclick = () => fit(!$('zoom').classList.contains('fit'))
-$('zoom').onclose = () => $('zoom').querySelector('.big').replaceChildren()
-$('reset').onclick = () => { dropped.clear(); try { localStorage.removeItem(KEY) } catch {}; drawSide(); drawTicks(); drawDrops() }
-$('copy').onclick = async () => {
-  const text = request()
-  if (await toClipboard(text)) { $('copy').textContent = 'Copied. Paste it to Claude'; $('say').textContent = 'Copied' }
-  else { $('plain').hidden = false; $('plain').value = text; $('plain').select() }
-}
-$('range').onpointermove = (e) => {
-  if (e.pointerType === 'touch') return
-  const r = $('ticks').getBoundingClientRect(), p = Math.max(0, Math.min(order.length - 1, Math.round((e.clientX - r.left) / r.width * (order.length - 1))))
-  const i = order[p], f = view.at[i]
-  $('peek').replaceChildren(...(f >= 0 ? [el('img', { src: view.frames[f].src, alt: '' })] : []), label(steps[i]) + (steps[i].kind === 'start' ? '' : ': ' + steps[i].title))
-  $('peek').style.left = Math.max(110, Math.min(r.width - 86, p / Math.max(1, order.length - 1) * r.width + 12)) + 'px'
-  $('peek').hidden = false
-}
-$('range').onpointerleave = () => { $('peek').hidden = true }
-addEventListener('resize', drawTicks)
-history.scrollRestoration = 'manual'
-
-document.title = run.title
-$('title').textContent = run.title
-$('title').title = run.title + ' (' + run.branch + ')'
-drawViews(); drawDrops(); reorder()
-}
-</script>
+/*timeline.js*/</script>
 </body>
 </html>

@@ -1,36 +1,18 @@
 // node --test tests/   (capture test needs PLAYWRIGHT_DIR=<folder whose node_modules has playwright>)
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { execFileSync, spawnSync } from 'node:child_process'
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
-import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parseLog } from '../scripts/run.mjs'
-
-const script = (name) => new URL(`../scripts/${name}`, import.meta.url).pathname
-const node = (name, ...args) => spawnSync('node', [script(name), ...args], { encoding: 'utf8' })
-const page = (title, rows) => `<!doctype html><title>x</title><h1>${title}</h1>\n<!-- a -->\n<!-- b -->\n<!-- c -->\n<!-- d -->\n<p>${rows}</p>\n`
-
-function makeRun() {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), 'bold-')))
-  const repo = join(root, 'app'), loop = join(root, 'loop')
-  mkdirSync(repo); mkdirSync(join(repo, 'docs')); mkdirSync(join(loop, 'shots'), { recursive: true })
-  const git = (...a) => execFileSync('git', ['-C', repo, ...a], { encoding: 'utf8' }).trim()
-  git('init', '-q', '-b', 'main'); git('config', 'user.email', 't@example.test'); git('config', 'user.name', 'T')
-  git('remote', 'add', 'origin', 'git@github.com:acme/app.git')
-  const commit = (file, text, message) => { writeFileSync(join(repo, file), text); git('add', '.'); git('commit', '-qm', message); return git('rev-parse', 'HEAD') }
-  const base = commit('index.html', page('Old', 'one'), 'base')
-  git('switch', '-qc', 'ux/bold-loop')
-  return { root, repo, loop, git, commit, base }
-}
-const data = (loop) => JSON.parse(readFileSync(join(loop, 'timeline.html'), 'utf8').match(/^const run = (.*)$/m)[1])
+import { data, makeRun, node, page, png, script } from './made-up.mjs'
 
 test('parseLog reads the wordings past runs used', () => {
-  const [a, b] = parseLog('# T\n\n## 1: First\nCommit `abc1234`. Screens: Home, `x.ts`. Shots: s.png\nWhy it changed.\nLoose ends from 1:\n- one\n\n## 2: Second\nCommit def5678.\nBody.\n')
-  assert.deepEqual(a, { n: 1, title: 'First', sha: 'abc1234', screens: 'Home, `x.ts`.', what: 'Why it changed.', loose: '- one' })
+  const [a, b] = parseLog('# T\n\n## 1: First\nCommit `abc1234`. Screens: Home, `x.ts`. Shots: s.png\nWhy it changed.\nLoose ends from 1:\n- one\n\n## 2: Second\nCommit def5678.\nBody.\nShots: `round-02-before.png` (`Total` (old) off screen), `round-02-after-phone.png` (same, at 390).\n')
+  assert.deepEqual(a, { n: 1, title: 'First', sha: 'abc1234', screens: 'Home, `x.ts`.', what: 'Why it changed.', loose: '- one', told: {} })
   assert.equal(b.sha, 'def5678')
   assert.equal(b.what, 'Body.')
+  assert.deepEqual(b.told, { before: '`Total` (old) off screen', 'after-phone': 'Same, at 390' })
 })
 
 test('an old run: repo and branch inferred, own shots used, drop makes a branch', () => {
@@ -54,7 +36,7 @@ test('an old run: repo and branch inferred, own shots used, drop makes a branch'
   assert.deepEqual(d.views[0].frames.map((f) => f?.src), ['shots/round-01-before.png', 'shots/round-01-after.png', 'shots/round-02-after.png', undefined, 'shots/round-03-zz.png'])
   assert.deepEqual(d.steps[2].clash, [])
   assert.deepEqual(d.steps[1].clash, ['index.html'])
-  assert.deepEqual(d.steps[1].blockers, [3, 4])
+  assert.deepEqual([d.steps[1].blockers, d.steps[1].along, d.steps[1].places], [[4], [4], 1], 'the fix is in the same file but on another line, so it is not in the way')
 
   const clash = node('drop.mjs', loop, one.slice(0, 9))
   assert.equal(clash.status, 1)
@@ -90,6 +72,46 @@ test('a loop folder inside the repo still names files from the repo root', () =>
   assert.deepEqual(steps[1].clash, ['docs/a.txt'])
   assert.deepEqual(steps[1].blockers, [2])
   assert.equal(git('status', '--porcelain'), '')
+})
+
+test('the build says where a picture changed, and reuses its answers', () => {
+  const { loop, git, commit, base } = makeRun()
+  const shots = [[base, png(960, 600)], [commit('a.txt', 'a', 'one'), png(960, 600, [480, 300, 120, 60, 0])], [commit('b.txt', 'b', 'two'), png(960, 600, [480, 300, 120, 60, 4])], [commit('c.txt', 'c', 'three'), png(960, 800, [480, 300, 120, 60, 4])]]
+  writeFileSync(join(loop, 'LOG.md'), `# Loop\n\n## 1: One\nCommit ${shots[1][0]}.\nA.\n`)
+  for (const [sha, picture] of shots) { mkdirSync(join(loop, 'frames', sha), { recursive: true }); writeFileSync(join(loop, 'frames', sha, 'home.png'), picture) }
+  const build = () => { const r = node('timeline.mjs', loop, '--repo', join(loop, '../app'), '--branch', 'ux/bold-loop', '--base', base); assert.equal(r.status, 0, r.stderr); return data(loop) }
+  const d = build(), f = d.views[0].frames, between = (a, b) => d.changes[`${f[a].hash} ${f[b].hash}`]
+  assert.deepEqual(between(0, 1), { area: 0.0125, boxes: [[0.5, 0.5, 0.125, 0.1]], gone: [], was: [], moved: [] })
+  assert.deepEqual(between(1, 2).boxes, [], 'a shade nobody can see is not a change')
+  assert.deepEqual(between(2, 3).boxes, [[0, 0.75, 1, 0.25]], 'the page grew at the bottom')
+
+  // An answer from the last build is kept, so only new pictures cost time.
+  const file = join(loop, 'timeline.html')
+  writeFileSync(file, readFileSync(file, 'utf8').replace('"area":0.0125', '"area":0.77'))
+  assert.equal(Object.values(build().changes)[0].area, 0.77)
+})
+
+test('the build says how big a hand merge is, and what else to drop so that none is needed', () => {
+  const { repo, loop, git, commit } = makeRun()
+  const rows = (o) => Array.from({ length: 40 }, (_, i) => o[i] ?? `row ${i}`).join('\n') + '\n'
+  commit('a.txt', rows({}), 'list')
+  const start = commit('b.txt', 'b\n', 'more')
+  const edits = [{ 5: 'one', 30: 'one' }, { 5: 'two', 30: 'one' }, { 5: 'two', 30: 'one', 18: 'three' }, { 5: 'two', 30: 'four', 18: 'three' }]
+  const sha = edits.map((o, i) => commit('a.txt', rows(o), `round ${i + 1}`))
+  git('switch', '-qc', 'side'); commit('a.txt', rows({ ...edits[3], 18: 'side' }), 'on the side')
+  git('switch', '-q', 'ux/bold-loop'); git('merge', '-q', '--no-ff', '-m', 'merge side', 'side')
+  writeFileSync(join(loop, 'LOG.md'), '# Loop\n\n' + sha.map((s, i) => `## ${i + 1}: R${i + 1}\nCommit ${s}.\nWhat.\n`).join('\n'))
+  writeFileSync(join(loop, 'shots', 'round-01-after.png'), 'x')
+  const r = node('timeline.mjs', loop, '--repo', repo, '--branch', 'ux/bold-loop', '--base', start)
+  assert.equal(r.status, 0, r.stderr)
+  const [, one, two, three, four] = data(loop).steps
+  assert.deepEqual([one.places, one.blockers, one.along], [2, [2, 4], [2, 4]], 'round 3 is in the same file, not in the way')
+  assert.deepEqual([two.places, two.along], [0, []])
+  assert.deepEqual([three.places, three.blockers, three.along], [1, [5], null], 'a merge cannot be dropped, so nothing makes it come out cleanly')
+  assert.deepEqual(four.along, [])
+  assert.equal(node('drop.mjs', loop, sha[0], '--repo', repo, '--branch', 'ux/bold-loop').status, 1)
+  const drop = node('drop.mjs', loop, sha[0], sha[1], sha[3], '--repo', repo, '--branch', 'ux/bold-loop', '--as', 'three')
+  assert.equal(drop.status, 0, 'what the page promises is what drop.mjs does: ' + drop.stderr)
 })
 
 test('a rebased round is matched by subject', () => {

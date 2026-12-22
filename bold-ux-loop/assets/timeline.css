@@ -1,0 +1,276 @@
+/* The look: one grey surface without a tint, so the app's own colours are seen as they are, and one sheet on it for the words and the choice.
+   No lines or boxes around things. Colour has three meanings only: kept, dropped, changed here. All else is ink.
+   Type: 13 for asides, 15 to read, 16 and 20 for titles, 26 for the last word. */
+:root{color-scheme:light dark;--stage:light-dark(#e6e6e5,#0e0e0f);--bg:light-dark(#fff,#1c1c1e);--ink:light-dark(#18181a,#f2f2f0);--soft:light-dark(#55565b,#a9aaaf);--line:light-dark(#18181a1f,#f2f2f024);--fill:light-dark(#18181a12,#f2f2f01a);--raised:light-dark(#fff,#4a4a4e);--drop:light-dark(#a8231b,#ff9f95);--keep:light-dark(#17693a,#78d696);--mark:#e6007a;--edge:0 0 0 1px light-dark(#00000014,#ffffff1f)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{scrollbar-width:none}html:is(.writing,:has(#finish[open])){overflow:hidden}html::-webkit-scrollbar{display:none}
+body{margin:0;background:var(--stage);color:var(--ink);font:.9375rem/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+#app{position:fixed;inset:0;display:grid;grid-template:"top top top" auto "set stage side" minmax(0,1fr) "set stage review" auto "bar bar bar" auto / auto minmax(0,1fr) 20.5rem}
+button,select{font:inherit;color:inherit}
+button{cursor:pointer;background:var(--fill);border:0;border-radius:8px;padding:6px 14px;min-height:36px}
+button:hover{background:color-mix(in srgb,var(--ink) 15%,transparent)}button:disabled{opacity:.35;cursor:default}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.go,.go:hover{background:var(--ink);color:var(--bg);font-weight:600}
+a{color:inherit;text-underline-offset:3px;text-decoration-color:var(--soft)}
+input{accent-color:var(--ink)}
+/* A list is a word with a small arrow. */
+select{appearance:none;border:0;border-radius:8px;min-height:36px;padding:4px 30px 4px 12px;cursor:pointer;background:linear-gradient(45deg,transparent 50%,var(--soft) 50%) right 17px top 16px/5px 5px no-repeat,linear-gradient(-45deg,transparent 50%,var(--soft) 50%) right 12px top 16px/5px 5px no-repeat,var(--fill)}
+option,optgroup{background:var(--bg);color:var(--ink)}
+/* Pressed choices: the one of two that shows lies on top; Keep and Drop take their colour. */
+.swap{display:flex;padding:3px;border-radius:10px;background:var(--fill);flex:none}
+.swap button{background:none;color:var(--soft);border-radius:7px}.swap button:hover{color:var(--ink)}
+.swap [aria-pressed=true]{background:var(--raised);color:var(--ink);font-weight:600;box-shadow:0 1px 3px #0003}
+.swap button::after{content:attr(value);display:block;height:0;overflow:hidden;visibility:hidden;font-weight:600;text-transform:capitalize}
+:is([value=keep],#keep,[value=drop],#drop)[aria-pressed=true]{color:var(--is);background:color-mix(in srgb,var(--is) 14%,var(--bg));box-shadow:inset 0 0 0 2px var(--is);font-weight:600}
+[value=keep],#keep{--is:var(--keep)}[value=drop],#drop{--is:var(--drop)}
+code,.sha{font-family:ui-monospace,Menlo,monospace;font-size:.9em;overflow-wrap:anywhere}
+
+header{grid-area:top;display:flex;align-items:center;gap:8px;padding:10px 16px}
+header h1{font-size:.9375rem;font-weight:600;margin:0 8px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;max-width:40ch}
+header button{flex:none}
+#views{max-width:44ch;text-overflow:ellipsis}#whole,#whole[hidden]+#opener{margin-left:auto}
+
+#play{display:flex;align-items:center;gap:8px}#play svg{width:14px;height:14px;fill:currentColor}
+body:not(.playing) .wait,.playing .go-on{display:none}.playing .areas svg{animation:none}
+
+#stage{grid-area:stage;display:flex;gap:24px;padding:4px 16px 0;overflow:hidden;position:relative}
+figure{margin:0;flex:1;display:flex;flex-direction:column;gap:8px;height:100%}
+figcaption{font-size:.875rem;line-height:1.35;color:var(--soft);display:flex;align-items:center;justify-content:center;gap:4px 14px;min-height:42px;flex:none;text-align:center}
+/* The words end at Before and After, which stay in the middle from step to step. */
+figcaption:has(.swap){display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}figcaption:has(.swap)>:first-child{text-align:right;text-wrap:balance}
+/* Two pictures meet in the middle, with their captions in one row so that they are the same size. */
+#stage:has(figure+figure){display:grid;grid-template:minmax(0,1fr) auto/1fr 1fr}
+#stage:has(figure+figure) figure{display:grid;grid-row:1/3;grid-template-rows:subgrid;grid-template-columns:minmax(0,1fr)}
+figure:has(+figure) :is(.room,.pic,figcaption){justify-content:flex-end}figure+figure :is(.room,.pic,figcaption){justify-content:flex-start}
+/* Before, Both and After stay in the middle, between the two captions. */
+#stage:has(>.swap) figure{grid-column:1}#stage:has(>.swap) figure+figure{grid-column:2}#stage>.swap{grid-area:2/1/3/3;place-self:center}#stage:has(>.swap) figcaption{padding:0 130px 0 0}#stage:has(>.swap) figure+figure figcaption{padding:0 0 0 130px}
+.room{flex:1;min-height:0;display:flex;align-items:flex-start;justify-content:center;container-type:size}
+figure .pic{display:flex;align-items:flex-start;justify-content:center;width:100%;height:100%;border:0;padding:0;background:none;cursor:zoom-in;border-radius:0}
+figure img{max-width:100%;max-height:100%;object-fit:contain;display:block;box-shadow:var(--edge)}
+.shot{position:relative;display:block;flex:none;box-shadow:var(--edge);aspect-ratio:var(--w)/var(--h);--cut:0}
+.room .shot{width:min(100cqw,100cqh*var(--w)/var(--h),var(--w)*1px)}
+figure .shot img{width:100%;max-height:none;box-shadow:none}
+/* The picture from before lies on top, cut off at --cut: 0 shows after, 1 shows before. */
+.old{position:absolute;inset:0;background:var(--stage);clip-path:inset(0 calc(100% - var(--cut)*100%) 0 0)}
+.divided{touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.divider{position:absolute;inset:0 auto 0 calc(var(--cut)*100%);width:0;cursor:ew-resize;outline:0}
+.divider::before{content:"";position:absolute;inset:0 -2px;background:#fff;box-shadow:0 0 0 1px #0009}
+.divider>span{position:absolute;bottom:10px;left:0;transform:translateX(-50%);width:max-content;display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;height:36px;padding:0 14px;border-radius:18px;background:var(--bg);font-size:.875rem;white-space:nowrap;box-shadow:0 2px 10px #0005}
+.divider>span :first-child{text-align:right}
+.divider:focus-visible>span{outline:2px solid var(--ink);outline-offset:2px}
+.areas{position:absolute;inset:0;bottom:auto;height:100%;pointer-events:none}
+.areas svg{position:absolute;inset:0;width:100%;height:100%;opacity:0;animation:hush 1.8s ease-out}
+.areas i{position:absolute;border-radius:3px;outline:2px solid var(--mark);outline-offset:3px;filter:drop-shadow(0 0 1px #fff);animation:land .35s ease-out}
+/* Each side of the cut shows its own outlines: new on the after side, dashed for changed or gone on the before side. */
+.areas:is(.new,.slid){clip-path:inset(-9px -9px -9px calc(var(--cut)*(100% + 9px) - 9px))}
+.old~.past{clip-path:inset(-9px calc((1 - var(--cut))*(100% + 9px) - 9px) -9px -9px)}
+.past i{outline-style:dashed}.slid i{outline-style:dotted}
+.glide{position:absolute;inset:0;bottom:auto;overflow:hidden;pointer-events:none}.glide span{position:absolute}
+body.plain .areas{display:none}.gliding .areas{visibility:hidden}
+@keyframes hush{0%{opacity:0}15%,60%{opacity:.72}100%{opacity:0}}
+@keyframes land{from{transform:scale(1.12);opacity:0}}
+@media(prefers-reduced-motion:reduce){.areas *{animation:none!important}}
+/* What a log says about its shots takes the place of the caption, up to three lines; the words from before go with their picture. */
+.says-both{display:grid}.says-both p{grid-area:1/1;align-self:center;margin:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;overflow-wrap:anywhere}
+#stage.was .says-now:not(:only-child),#stage:not(.was) .says-was{visibility:hidden}
+.room video{max-width:100%;max-height:100%;box-shadow:var(--edge)}
+.none button{color:var(--ink)}.none{margin:auto;color:var(--soft);max-width:34ch;text-align:center}
+.lost{max-width:46ch}.lost strong{font-size:1rem;font-weight:600;color:var(--ink)}.lost p{margin:8px 0 0;text-wrap:balance}
+
+/* The pictures of a step, beside the one on show. The column stays when a step has only one, so that nothing jumps. */
+#set{grid-area:set;position:relative;width:98px;margin-top:4px;padding:4px 4px 4px 12px;display:flex;flex-direction:column;gap:8px;overflow:hidden auto;scrollbar-width:none}
+#set button{flex:none;background:none;padding:0;border-radius:6px;font-size:.8125rem;line-height:1.125rem;color:var(--soft);text-align:left}#set button:hover{color:var(--ink)}#set button:focus-visible{outline-offset:-2px}
+@media(min-width:56.26em){#set:not([hidden])+#stage{padding-left:12px}}
+.thumb{position:relative;display:block;height:52px;margin:0 4px;border-radius:4px;overflow:hidden;background:var(--bg);box-shadow:var(--edge)}
+.thumb :is(canvas,video){display:block;width:100%;height:100%;object-fit:cover;object-position:top}
+.four{display:grid;grid-template:1fr 1fr/1fr 1fr;gap:2px;height:100%}
+.clip::after{content:"";position:absolute;inset:0;margin:auto;width:24px;height:24px;border-radius:50%;background:var(--bg)}.clip::before{content:"";position:absolute;z-index:1;inset:0;margin:auto;left:3px;width:9px;height:11px;background:var(--ink);clip-path:polygon(0 0,100% 50%,0 100%)}
+.name{display:block;margin-top:5px;padding:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#set .name{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}
+#set [aria-current=true]{color:var(--ink);font-weight:600}#set [aria-current=true] .thumb{box-shadow:0 0 0 2px var(--stage),0 0 0 4px var(--ink)}
+
+/* Every round in one picture. */
+.wall{display:grid;margin:auto;--cut:0}
+.wall button{background:none;padding:0;border-radius:6px;font-size:.8125rem;line-height:1.125rem;color:var(--soft);text-align:left}.wall button:hover{color:var(--ink)}
+.wall .close{border-radius:6px;box-shadow:var(--edge)}.wall button:hover .close{box-shadow:0 0 0 2px var(--ink)}
+.wall canvas{position:absolute;inset:0;width:100%;height:100%}.wall .old{transition:clip-path .4s cubic-bezier(.4,0,.2,1)}
+.wall .name{margin-top:4px;padding:0 2px}.wall b{color:var(--ink);font-weight:600;margin-right:6px}.wall strong{font-weight:400}
+.wall .off .name{text-decoration:line-through;text-decoration-color:var(--drop)}.wall .off .close>*{opacity:.35}
+/* The commits no picture shows, listed where the picture would be. */
+.rest{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:4px 0 24px}.rest>*{max-width:760px;margin-inline:auto}
+.rest h3{font-size:.8125rem;font-weight:600;color:var(--soft);margin-block:20px 4px;padding:0 14px}.rest h3:first-child{margin-top:8px}.rest ul{list-style:none;padding:0;margin-block:0}
+.rest li button{display:flex;align-items:baseline;gap:14px;width:100%;padding:9px 14px;background:none;text-align:left;line-height:1.4}.rest li button:hover{background:var(--fill)}.rest li button[aria-current=true]{background:var(--bg)}.rest li button:focus-visible{outline-offset:-2px}
+.rest li button>:first-child{flex:1}.rest strong{font-weight:400;overflow-wrap:anywhere}.rest .note{display:block;margin:1px 0 0}.rest .keep .says{color:var(--keep)}.rest .drop .says{color:var(--drop)}.rest .drop strong{text-decoration:line-through;text-decoration-color:var(--drop)}
+/* With the biggest first, the others by their pictures. */
+.rest>:is(.top,.wall){max-width:none}.rest .top{display:flex;align-items:center;gap:14px;margin-bottom:10px}.rest .top h3{flex:1;margin:0;padding:0}
+.rest .wall button{align-self:start}.rest .wall{grid-template-columns:repeat(auto-fill,minmax(min(158px,30%),1fr));gap:14px;padding:2px}.rest .wall .name{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}.rest .wall .says{margin-left:6px;font-weight:600}
+#all{margin:-4px 0 12px}
+/* The sheet: the notes, and under them the choice. */
+aside,#review{background:var(--bg);margin-right:16px}
+aside{grid-area:side;margin-top:4px;border-radius:14px 14px 0 0;overflow-y:auto;overscroll-behavior:contain;padding:18px 18px 24px}
+aside h2{font-size:1.25rem;font-weight:600;line-height:1.25;letter-spacing:-.01em;margin:4px 0 12px;text-wrap:balance;overflow-wrap:anywhere;outline:0}
+/* It holds the focus while you go through the run, and is nothing to press. */
+aside h2:focus-visible{outline:0}
+/* A commit's subject can be a whole sentence: that is read, not shouted. */
+aside h2.long{font-size:1rem;line-height:1.4;letter-spacing:0;text-wrap:pretty}
+.kind,.meta,.note{color:var(--soft);font-size:.8125rem}
+.commit{display:flex;align-items:center;gap:2px 8px;font-size:.8125rem;margin-top:16px}.commit .sha{font-size:.8125rem}
+.commit button{background:none;color:var(--soft);padding:6px 8px}.commit button:hover{color:var(--ink)}
+.meta{margin:0}.note{margin:0 0 16px}
+.prose{white-space:pre-line;overflow-wrap:anywhere;margin:0 0 14px}
+aside h3{font-size:.8125rem;font-weight:600;margin:18px 0 4px}aside h3+div{color:var(--soft)}aside h3+.note{margin-bottom:8px}#details{margin-top:12px}#details summary{color:var(--soft)}#details>h3:first-of-type{margin-top:4px}
+aside div>.prose{margin:0 0 8px}
+summary{cursor:pointer;min-height:36px;padding:7px 0}summary::marker{color:var(--soft);font-size:.8em}
+.tied{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:4px 0 10px}
+.tied button{background:none;padding:0;border-radius:6px;font-size:.8125rem;color:var(--soft);text-align:left}.tied button:hover{color:var(--ink)}
+.tied .close{width:100%;border-radius:6px;box-shadow:var(--edge)}
+.tied button>span:last-child{display:block;padding:3px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* The start step: every round by name, and what landed since the last visit. */
+.story{list-style:none;margin:0 -8px 14px;padding:0}
+.told-round{display:grid;grid-template-columns:2.2ch minmax(0,1fr) auto;gap:0 10px;align-items:baseline;width:100%;background:none;padding:7px 8px;text-align:left;line-height:1.35}
+#rest{width:100%;margin-bottom:14px}.told-round:hover{background:var(--fill)}
+.told-round strong{font-weight:400;overflow-wrap:anywhere}.told-round .n,.says{color:var(--soft);font-variant-numeric:tabular-nums;font-size:.8125rem}.told-round .n{text-align:right}
+.told-round.new :is(strong,.says){color:var(--ink);font-weight:600}.told-round.keep .says{color:var(--keep)}.told-round.drop .says{color:var(--drop)}
+/* After a review: each request, in the words it was made in, with the place as it is now. */
+.answers{list-style:none;margin:0 -8px 14px;padding:0}
+.done{display:flex;align-items:flex-start;gap:12px;width:100%;background:none;padding:8px;text-align:left;line-height:1.35}
+.done:hover,.done[aria-current=true]{background:var(--fill)}
+.done .close{flex:none;width:96px;margin-top:2px;border-radius:6px;box-shadow:var(--edge)}
+.done :is(.kind,strong,.note){display:block;margin:0;overflow-wrap:anywhere}.done strong{font-weight:600}
+#landed,#resumed{margin:0 0 16px;padding:10px 12px;border-radius:10px;background:var(--fill);line-height:1.4}
+#landed{display:flex;align-items:center;gap:10px}#landed p{flex:1;margin:0}#landed button{flex:none}
+html.empty aside{border-radius:14px;margin-bottom:16px}
+html.empty :is(footer,#opener,#play,#whole){display:none}
+
+/* A close-up of the place a step changed. */
+.close{display:block;position:relative;aspect-ratio:16/10;overflow:hidden;background:var(--stage)}
+.close img{position:absolute;display:block;max-width:none}
+
+footer{grid-area:bar;padding:4px 16px max(6px,env(safe-area-inset-bottom));display:flex;align-items:center;gap:12px}
+#scrub{position:relative;height:calc(72px + 1rem);flex:1;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none}
+#options{inset:54px 12px auto auto;margin:0;width:270px;max-height:calc(100dvh - 70px);overflow-y:auto;padding:12px 16px;background:var(--bg);color:inherit;border:0;border-radius:14px;box-shadow:var(--edge),0 12px 40px #0004}
+.check{display:flex;align-items:center;gap:10px;min-height:40px;cursor:pointer}.check input{width:18px;height:18px;margin:0}
+#options dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:14px 0 4px;font-size:.8125rem}#options dt{font-weight:600}@media(hover:none){#options dl{display:none}}#options dd{margin:0;color:var(--soft)}
+
+/* The film. Each frame is cut to the middle of what its step changed; the one on show opens to its full width. */
+#ticks{position:absolute;inset:0;overflow-x:clip;pointer-events:none}
+.frame{position:absolute;top:16px;height:var(--tall);transition:left .22s ease-out,width .22s ease-out}
+.cell{position:absolute;inset:0 1px;overflow:hidden;border-radius:3px;background:var(--bg);box-shadow:var(--edge);transition:transform .25s ease-in,opacity .25s}
+.cell canvas{position:absolute;top:0;left:clamp(100% - var(--wide),50% - var(--at,.5)*var(--wide),0px);width:var(--wide);height:var(--tall)}
+/* No picture of its own: a dot, filled when there is still something to decide. */
+.stub .cell{inset:calc(50% - 4px) calc(50% - 4px);border-radius:4px;background:none;box-shadow:inset 0 0 0 1.5px var(--soft)}.stub.own .cell{background:var(--soft)}
+.frame::after{position:absolute;left:1px;right:1px;height:4px;border-radius:2px}
+.kept::after{content:"";top:calc(100% + 3px);background:var(--keep)}
+/* A dropped frame sinks out of the film, struck through. */
+.dropped .cell{transform:translateY(7px);opacity:.4}.dropped::after{content:"";top:calc(50% + 5px);background:var(--drop)}
+.now{z-index:1}.now .cell{box-shadow:0 0 0 2px var(--stage),0 0 0 4px var(--ink)}.now.stub .cell{left:calc(50% - 14px);right:calc(50% - 14px);background:var(--ink)}
+.frame b{position:absolute;top:calc(100% + 9px);left:50%;transform:translateX(-50%);font-weight:400;font-size:.8125rem;line-height:1rem;color:var(--soft);white-space:nowrap;font-variant-numeric:tabular-nums}
+.frame:is(.now,.new) b{color:var(--ink);font-weight:600}
+/* From the step on show to each later one that changed the same lines. */
+.tie{position:absolute;top:1px;height:11px;border:1.5px solid var(--soft);border-bottom:0;border-radius:7px 7px 0 0}
+.tie::after{content:"";position:absolute;right:-5px;bottom:-1px;border:4px solid transparent;border-top:6px solid var(--soft);border-bottom:0}
+#range{position:absolute;inset:0;width:100%;margin:0;opacity:0;pointer-events:none}
+#scrub:has(:focus-visible) .now .cell{outline:2px solid var(--soft);outline-offset:6px}
+@media(prefers-reduced-motion:reduce){.frame,.cell,.wall .old{transition:none}}
+/* The picture just decided on, on its way into the film. */
+.flight{position:fixed;z-index:4;pointer-events:none;will-change:transform;box-shadow:0 0 0 5px var(--is,transparent),0 8px 40px #0004}.flight.keep{--is:var(--keep)}.flight.drop{--is:var(--drop)}.flight.drop img{filter:grayscale(1)}.flight img{display:block;width:100%;height:100%}
+#peek{position:absolute;bottom:82px;width:220px;transform:translateX(-50%);background:var(--bg);border-radius:10px;padding:6px;font-size:.8125rem;box-shadow:var(--edge),0 6px 24px #0003;pointer-events:none;z-index:2}
+#peek span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+#peek img{width:100%;height:120px;object-fit:cover;object-position:top;display:block;margin-bottom:4px;border-radius:5px}
+
+/* The choice sits at the bottom of the panel and grows upwards, so Keep and Drop stay in one place from round to round. */
+#review{grid-area:review;border-radius:0 0 14px 14px;border-top:1px solid var(--line);padding:12px 18px 14px;display:grid;gap:8px}
+:is(#pick,#sum) .note{margin:0}
+/* What has landed since, or that you are up to date: the first row, so that it moves nothing you press. */
+#live{order:-1;display:flex;align-items:center;gap:10px;padding-bottom:4px;line-height:1.35}#live p{flex:1;margin:0}#live strong{font-weight:600}#live .note{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;margin:0}#live button{flex:none}.writing #live{display:none}
+.tied button{cursor:zoom-in}
+.along{line-height:1.3;padding:7px 12px;text-align:left}.along .note{display:block;margin:0}#details .along{width:100%}
+/* Your own words: a quiet line above the choice they go with, until you write on it. Then the picture takes a mark. */
+#words{display:block;width:100%;min-height:36px;max-height:112px;margin:0;padding:7px 12px;border:0;border-radius:8px;background:var(--fill);color:inherit;font:inherit;line-height:1.375rem;resize:none;scrollbar-width:none}
+#review #words{width:calc(100% + 20px);margin:0 -10px;padding-inline:10px;outline-offset:-2px}#words:placeholder-shown:not(:hover,:focus){background:none}#words::placeholder{color:var(--soft);opacity:1}
+#where{gap:6px;padding-top:6px}#where .note{flex:1;margin:0;line-height:1.3}
+.writing .shot *{cursor:crosshair}
+.spot{position:absolute;inset:0 0 auto;pointer-events:none;clip-path:inset(-14px -14px -14px calc(var(--cut,0)*(100% + 14px) - 14px))}
+.spot.past{clip-path:inset(-14px calc((1 - var(--cut))*(100% + 14px) - 14px) -14px -14px)}
+.close .spot{inset:0;clip-path:none}
+.spot i{position:absolute;width:16px;height:16px;margin:-8px;border-radius:50%;background:var(--ink);box-shadow:0 0 0 3px var(--bg),0 1px 8px 3px #0006}
+#sum,#pick,#where,.row,.send{display:flex;align-items:center;gap:8px}
+#sum{min-height:40px}#sum>div{flex:1}#sum>div>span{display:block;line-height:1.35}#dropsum{font-variant-numeric:tabular-nums}#dropsum strong{font-weight:600}#didsay:empty{display:none!important}
+#pick{min-height:52px}#pick>button{align-self:stretch;flex:1;padding:4px 8px;font-weight:600;line-height:1.3}#pick>:is(#prev,#next){flex:0 0 44px}
+#ease,#but{display:block;font-size:.8125rem;font-weight:400}#pick .note{flex:1;text-align:center}
+kbd{font:.8125rem ui-monospace,Menlo,monospace;margin-left:6px;opacity:.8}
+/* At the start there is nothing to keep or drop, only a way in. */
+.start{#pick{display:none}#sum{flex-wrap:wrap}#sum>div{flex:1 0 100%}#todo{flex:1}}
+/* Where a choice was changed, Undo and the way to the next one take the place of the count. */
+#todo{padding:6px 10px}#review:not(.start) #undo:not([hidden])~#todo:not([hidden]){flex:1}
+#review:not(.start) #sum:has(#undo:not([hidden])~#todo:not([hidden]))>div{display:none}
+#sum button{flex:none}
+
+dialog{border:0;padding:0;width:100vw;height:100vh;max-width:none;max-height:none;background:var(--stage);color:inherit}
+/* A picture close up: it moves and grows under the fingers, and what goes with it lies under it. */
+#zoom[open]{height:100dvh;display:flex;flex-direction:column}
+.big{flex:1;min-height:0;display:flex;overflow:auto;overscroll-behavior:contain;scrollbar-width:none;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.big:active{cursor:grabbing}.big:focus-visible{outline-offset:-2px}
+.big .shot{margin:auto;width:calc(var(--w)*var(--scale,1)*1px)}.big img{display:block;width:100%}
+#zoom form{flex:none;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;padding:8px max(12px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));background:var(--bg)}
+#zoom #tell{flex:1 1 300px;max-width:560px}#size{min-width:96px}
+/* The keyboard of a phone lies over the page: what you write on and what you point at stay above it. */
+.keys :is(#app,#zoom){top:var(--top);bottom:auto;height:var(--high)}
+#finish{margin:auto;width:min(720px,100vw - 24px);height:fit-content;max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain;border-radius:18px;background:var(--bg);box-shadow:var(--edge),0 12px 60px #0005}
+#finish::backdrop{background:#0008}
+#finish>div{padding:28px 28px 0}
+#finish h2{font-size:1.625rem;font-weight:600;letter-spacing:-.015em;line-height:1.2;margin:0 0 8px;outline:0}#finish h3{font-size:1rem;font-weight:600;margin:28px 0 4px}#finish p{margin:0 0 14px;max-width:60ch;overflow-wrap:anywhere}
+#finish ul{list-style:none;margin:0;padding:0}
+.out{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 12px;padding:8px 0}.out .along{grid-column:1/3;justify-self:start;margin-left:164px}
+#finish .open{background:none;padding:0;text-align:left;display:flex;align-items:center;gap:14px;border-radius:8px}
+#finish .close{flex:none;width:150px;border-radius:8px;box-shadow:var(--edge)}
+.about{flex:1}#finish .open :is(.kind,strong){display:block}#finish .open strong{font-size:1rem;font-weight:600;line-height:1.35;overflow-wrap:anywhere}#finish .open .note{display:block;margin:2px 0 0}.words{display:block;margin:2px 0;white-space:pre-line;overflow-wrap:anywhere}
+.send{flex-wrap:wrap;margin:14px 0 20px}.send .note{margin:0}.send .go{min-height:44px;font-weight:600}
+.row.end{margin-top:12px;position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:12px 0 16px;justify-content:flex-end}
+#reset{margin-right:auto}
+#say{position:fixed;inset:auto 0 0;opacity:0;pointer-events:none}
+#plain{width:100%;height:120px;font:.8125rem ui-monospace,monospace}
+
+#skip{position:fixed;z-index:3;right:34px;bottom:150px;padding:8px 14px;border-radius:8px;background:var(--ink);color:var(--bg)}#skip:not(:focus){opacity:0;pointer-events:none}
+/* The person's own few colours take the place of ours: what a fill or a shadow said needs a line, and what a colour said a filled bar. */
+@media(forced-colors:active){
+ button,select,textarea{border:1px solid ButtonText}button:disabled{border-color:GrayText;opacity:1}:is(.told-round,.done,.rest button,#set button,.wall button,.tied button,#finish .open,figure .pic){border-color:Canvas}
+ [aria-pressed=true],#set [aria-current=true],[aria-current=true]:is(.done,.rest button),.go{forced-color-adjust:none;background:Highlight!important;color:HighlightText!important;box-shadow:none!important}.go .note,[aria-pressed=true] span{color:inherit}
+ .cell{outline:1px solid GrayText;outline-offset:-1px}.now .cell{outline:3px solid Highlight;outline-offset:1px}.stub .cell{outline-width:2px}.stub.own .cell{forced-color-adjust:none;background:CanvasText}
+ .kept::after,.dropped::after,.spot i,.divider::before{forced-color-adjust:none;background:Highlight}.dropped::after{height:0;background:none;border-top:4px dashed CanvasText}
+ aside,#review,#options,dialog,.divider>span,.shot,#peek{border:1px solid CanvasText}.shot{border:0;outline:1px solid CanvasText}.areas i{outline-color:Highlight}
+}
+@media(max-width:56.25em),(max-height:31.25em){
+ /* The picture takes the page's width and the height it needs; what is left goes to the notes. */
+ #app{grid-template:"top" auto "stage" minmax(0,calc(100vw*var(--tall,.6) + 60px)) "set" auto "side" minmax(min(136px,20vh),1fr) "review" auto "bar" auto / minmax(0,1fr)}
+ .listing#app{grid-template-rows:auto minmax(0,1fr) auto fit-content(34dvh) auto auto}
+ /* While you write, the picture you point at goes before the notes. */
+ .writing #app{grid-template-rows:0 minmax(0,1fr) auto 0}.writing :is(header,aside,footer,#sum){display:none}.writing #stage{padding-top:6px}
+ #opener{display:none}header{padding:8px 6px}#play span{display:none}#play{padding:6px 12px}.swap button{padding:6px 10px}#stage>.swap{justify-self:end}#stage:has(>.swap) figure figcaption{visibility:hidden;font-size:0;padding:0}header h1{display:none}#views{flex:1;max-width:none}
+ #stage{padding:0 6px 8px;gap:8px}figure{gap:4px}.divider>span{bottom:4px;transform:translateX(calc(var(--cut)*-100%))}
+ aside,html.empty aside,#review{margin:0;border-radius:0}aside{padding:12px 16px}aside h2{font-size:1.125rem;margin-bottom:6px}
+ #words{font-size:1rem}
+ #review{padding:8px 12px 6px;gap:6px}.start{#sum{flex-wrap:nowrap}#sum>div{flex:1}#todo{flex:none}#sum:has(#undo:not([hidden])~#todo:not([hidden]))>div{display:none}}#pick #drop{padding:4px 0}#pick kbd{display:none}
+ figcaption{gap:4px 8px}.says-both p{-webkit-line-clamp:2}
+ #set{width:auto;margin:0;padding:0 6px 8px;flex-direction:row;gap:6px;overflow:auto hidden;touch-action:pan-x}
+ #set button{display:flex;align-items:center;min-height:36px;padding:0 10px 0 4px;background:var(--fill);border-radius:8px}#set .thumb{width:40px;height:28px;margin:0;flex:none}
+ #set .name{display:block;white-space:nowrap;margin:0;padding:0 0 0 8px}#set [aria-current=true]{background:var(--raised)}#set [aria-current=true] .thumb{box-shadow:var(--edge)}#set .clip::after{width:18px;height:18px}
+ /* The words and the buttons share a row, so that the picture gets the height. */
+ figcaption{min-height:44px}figcaption:has(.swap){display:flex;padding-left:6px}figcaption:has(.swap)>:first-child{flex:1;text-align:left;text-wrap:pretty}
+ #scrub{height:calc(62px + 1rem)}
+ footer{gap:0;padding:0 4px max(4px,env(safe-area-inset-bottom))}
+ #finish>div{padding:18px 16px 0}#finish .close{width:96px}#finish .open{gap:10px}
+ .out .along{margin-left:106px}
+}
+/* Held sideways, or a small wide window: the picture gets the whole height, and the rest is one column under the right thumb. */
+@media(min-width:35em) and (max-height:31.25em),(min-width:35em) and (max-width:56.25em) and (min-aspect-ratio:1){
+ #app,.writing #app{grid-template:"set stage top" auto "set stage side" minmax(0,1fr) "set stage review" auto "set stage bar" auto / auto minmax(0,1fr) clamp(280px,38vw,21.25rem);padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+ #stage{padding:6px 8px 0}header{padding:6px 6px 6px 0}header button{padding:6px 10px}
+ aside,html.empty aside{padding:10px 14px;border-radius:14px 14px 0 0}
+ #review{padding:6px 10px;gap:4px;border-radius:0 0 14px 14px}#pick{min-height:44px;gap:6px}#pick>:is(#prev,#next){flex-basis:40px}#pick #drop{flex-grow:1.5}#sum{min-height:36px}
+ footer{padding:0 4px 0 0}#scrub{height:44px}.frame{top:4px}.frame b,.tie{display:none}
+ /* The small pictures stand beside the big one, without their names. */
+ #set{width:58px;padding:6px 0 6px 8px;flex-direction:column;overflow:hidden auto;touch-action:pan-y}
+ #set button{padding:4px;justify-content:center}#set .name{position:absolute;opacity:0;pointer-events:none;width:1px}
+}
