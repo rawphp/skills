@@ -9,7 +9,8 @@ const pictureOf = (i) => { const v = follow ? changed[i][0] ?? (i ? null : leads
 function layFilm() {
   const width = $('ticks').clientWidth - 8, tall = narrow.matches ? 36 : 46, wide = Math.round(tall * 1.6), rest = Math.max(1, order.length - 1)
   const fits = Math.min(wide, (width - wide) / rest), pitch = Math.max(narrow.matches ? 22 : 16, fits), over = wide + pitch * rest - width
-  const from = 4 - Math.max(0, Math.min(over, pos * pitch + wide / 2 - width / 2))
+  // A run shorter than the film lies in the middle, under its picture.
+  const from = 4 + Math.max(0, -over / 2) - Math.max(0, Math.min(over, pos * pitch + wide / 2 - width / 2))
   const left = (p) => from + p * pitch + (p > pos ? wide - pitch : 0), size = (p) => p === pos ? wide : pitch
   return { tall, wide, pitch, slides: over > 1, left, size, middle: (p) => left(p) + size(p) / 2 }
 }

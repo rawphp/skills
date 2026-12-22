@@ -120,7 +120,7 @@ test('before and after share one full-width picture with a divider to drag', { s
   const at = +await divider.getAttribute('aria-valuenow')
   await page.keyboard.press('ArrowRight')
   assert.ok(+await divider.getAttribute('aria-valuenow') > at)
-  assert.match(await page.locator('#where').textContent(), /^1 of/, 'arrows on the divider do not change the step')
+  assert.match(await page.locator('#range').inputValue(), /^1$/, 'arrows on the divider do not change the step')
 
   await page.setViewportSize({ width: 1280, height: 420 })
   await page.waitForFunction(() => document.querySelectorAll('#stage figure').length === 2) // side by side when that costs no size
@@ -145,7 +145,7 @@ test('on a phone the picture fills the width, with the decision and the way on u
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.locator('#mode').selectOption('one')
   await page.locator('#prev').click()
-  assert.match(await page.locator('#where').textContent(), /^1 of/)
+  assert.match(await page.locator('#range').inputValue(), /^1$/)
 })
 
 test('the whole run shows a close-up of every change, and drops from there', { skip }, async () => {

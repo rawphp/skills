@@ -1,30 +1,50 @@
-:root{color-scheme:light dark;--bg:light-dark(#fff,#17181a);--ink:light-dark(#17181a,#f1f1ef);--soft:light-dark(#5d6068,#a6a9b0);--line:light-dark(#dcdde1,#33353a);--stage:light-dark(#d5d7dc,#0c0d0e);--on:light-dark(#1f4fd8,#8fb0ff);--on-ink:light-dark(#fff,#10131c);--drop:light-dark(#b3261e,#ff9a90);--keep:light-dark(#1b7a3a,#74d592);--mark:#e6007a}
+/* The look: one grey surface without a tint, so the app's own colours are seen as they are, and one sheet on it for the words and the choice.
+   No lines or boxes around things. Colour has three meanings only: kept, dropped, changed here. All else is ink.
+   Type: 13 for asides, 15 to read, 16 and 20 for titles, 26 for the last word. */
+:root{color-scheme:light dark;--stage:light-dark(#e6e6e5,#0e0e0f);--bg:light-dark(#fff,#1c1c1e);--ink:light-dark(#18181a,#f2f2f0);--soft:light-dark(#55565b,#a9aaaf);--line:light-dark(#18181a1f,#f2f2f024);--fill:light-dark(#18181a12,#f2f2f01a);--raised:light-dark(#fff,#4a4a4e);--drop:light-dark(#a8231b,#ff9f95);--keep:light-dark(#17693a,#78d696);--mark:#e6007a;--edge:0 0 0 1px light-dark(#00000014,#ffffff1f)}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html{scrollbar-width:none}html.whole{overflow:hidden}html.whole footer{display:none}html:has(#finish[open]){overflow:hidden}html::-webkit-scrollbar{display:none}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
-#app{position:fixed;inset:0;display:grid;grid-template:"top top" auto "stage side" minmax(0,1fr) "stage review" auto "bar bar" auto / minmax(0,1fr) 320px}
+body{margin:0;background:var(--stage);color:var(--ink);font:15px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+#app{position:fixed;inset:0;display:grid;grid-template:"top top" auto "stage side" minmax(0,1fr) "stage review" auto "bar bar" auto / minmax(0,1fr) 328px}
 button,select{font:inherit;color:inherit}
-button{cursor:pointer;background:none;border:1px solid var(--line);border-radius:8px;padding:6px 12px;min-height:36px}
-button:hover{border-color:var(--soft)}
-:focus-visible{outline:2px solid var(--on);outline-offset:2px}
-button[aria-pressed=true]{background:var(--on);border-color:var(--on);color:var(--on-ink)}
-a{color:var(--on)}
+button{cursor:pointer;background:var(--fill);border:0;border-radius:8px;padding:6px 14px;min-height:36px}
+button:hover{background:color-mix(in srgb,var(--ink) 15%,transparent)}button:disabled{opacity:.35;cursor:default}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.go,.go:hover{background:var(--ink);color:var(--bg);font-weight:600}
+a{color:inherit;text-underline-offset:3px;text-decoration-color:var(--soft)}
+input{accent-color:var(--ink)}
+/* A list is a word with a small arrow. */
+select{appearance:none;border:0;border-radius:8px;min-height:36px;padding:4px 30px 4px 12px;cursor:pointer;background:linear-gradient(45deg,transparent 50%,var(--soft) 50%) right 17px top 16px/5px 5px no-repeat,linear-gradient(-45deg,transparent 50%,var(--soft) 50%) right 12px top 16px/5px 5px no-repeat,var(--fill)}
+option,optgroup{background:var(--bg);color:var(--ink)}
+/* Pressed choices: the one of two that shows lies on top; Keep and Drop take their colour. */
+.swap{display:flex;padding:3px;border-radius:10px;background:var(--fill);flex:none}
+.swap button{background:none;color:var(--soft);border-radius:7px}.swap button:hover{color:var(--ink)}
+.swap [aria-pressed=true]{background:var(--raised);color:var(--ink);font-weight:600;box-shadow:0 1px 3px #0003}
+.swap button::after{content:attr(value);display:block;height:0;overflow:hidden;visibility:hidden;font-weight:600;text-transform:capitalize}
+:is([value=keep],#keep,[value=drop],#drop)[aria-pressed=true]{color:var(--is);background:color-mix(in srgb,var(--is) 14%,var(--bg));box-shadow:inset 0 0 0 2px var(--is);font-weight:600}
+[value=keep],#keep{--is:var(--keep)}[value=drop],#drop{--is:var(--drop)}
 code,.sha{font-family:ui-monospace,Menlo,monospace;font-size:.9em;overflow-wrap:anywhere}
 
-header{grid-area:top;display:flex;align-items:center;gap:8px 12px;padding:8px 16px;border-bottom:1px solid var(--line)}
-header h1{font-size:15px;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;max-width:40ch}
+header{grid-area:top;display:flex;align-items:center;gap:8px;padding:10px 16px}
+header h1{font-size:15px;font-weight:600;margin:0 8px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;max-width:40ch}
 header button{flex:none}
-#views{margin-right:auto;max-width:44ch;text-overflow:ellipsis}
+#views{max-width:44ch;text-overflow:ellipsis}#whole{margin-left:auto}
 
-#stage{grid-area:stage;background:var(--stage);display:flex;gap:16px;padding:16px 16px 4px;overflow:hidden;position:relative}
+#stage{grid-area:stage;display:flex;gap:24px;padding:4px 16px 0;overflow:hidden;position:relative}
 figure{margin:0;flex:1;display:flex;flex-direction:column;gap:8px;height:100%}
-figcaption{font-size:14px;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 12px;min-height:36px;flex:none;text-align:center}
-figcaption button:not([aria-pressed=true]){background:var(--bg)}
+figcaption{font-size:14px;line-height:1.35;color:var(--soft);display:flex;align-items:center;justify-content:center;gap:4px 14px;min-height:42px;flex:none;text-align:center}
+/* The words end at Before and After, which stay in the middle from step to step. */
+figcaption:has(.swap){display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}figcaption:has(.swap)>:first-child{text-align:right;text-wrap:balance}
+figcaption>#more{justify-self:start;flex:none}
+/* Two pictures meet in the middle, with their captions in one row so that they are the same size. */
+#stage:has(figure+figure){display:grid;grid-template:minmax(0,1fr) auto/1fr 1fr}
+#stage:has(figure+figure) figure{display:grid;grid-row:1/3;grid-template-rows:subgrid;grid-template-columns:minmax(0,1fr)}
+figure:has(+figure) :is(.room,.pic,figcaption){justify-content:flex-end}figure+figure :is(.room,.pic,figcaption){justify-content:flex-start}
 .room{flex:1;min-height:0;display:flex;align-items:flex-start;justify-content:center;container-type:size}
 figure .pic{display:flex;align-items:flex-start;justify-content:center;width:100%;height:100%;border:0;padding:0;background:none;cursor:zoom-in;border-radius:0}
-figure img{max-width:100%;max-height:100%;object-fit:contain;display:block;box-shadow:0 2px 14px #0003}
-.shot{position:relative;display:block;flex:none;box-shadow:0 2px 14px #0003;aspect-ratio:var(--w)/var(--h);--cut:0}
+figure img{max-width:100%;max-height:100%;object-fit:contain;display:block;box-shadow:var(--edge)}
+.shot{position:relative;display:block;flex:none;box-shadow:var(--edge);aspect-ratio:var(--w)/var(--h);--cut:0}
 .room .shot{width:min(100cqw,100cqh*var(--w)/var(--h),var(--w)*1px)}
 figure .shot img{width:100%;max-height:none;box-shadow:none}
 /* The picture from before lies on top, cut off at --cut: 0 shows after, 1 shows before. */
@@ -32,11 +52,9 @@ figure .shot img{width:100%;max-height:none;box-shadow:none}
 .divided{touch-action:pan-y;user-select:none;-webkit-user-select:none}
 .divider{position:absolute;inset:0 auto 0 calc(var(--cut)*100%);width:0;cursor:ew-resize;outline:0}
 .divider::before{content:"";position:absolute;inset:0 -2px;background:#fff;box-shadow:0 0 0 1px #0009}
-.divider>span{position:absolute;bottom:10px;left:0;transform:translateX(-50%);width:max-content;display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;height:36px;padding:0 14px;border-radius:18px;background:var(--bg);border:1px solid var(--soft);font-size:14px;white-space:nowrap;box-shadow:0 2px 10px #0005}
+.divider>span{position:absolute;bottom:10px;left:0;transform:translateX(-50%);width:max-content;display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;height:36px;padding:0 14px;border-radius:18px;background:var(--bg);font-size:14px;white-space:nowrap;box-shadow:0 2px 10px #0005}
 .divider>span :first-child{text-align:right}
-.divider:focus-visible>span{outline:2px solid var(--on);outline-offset:2px}
-.swap{display:flex}
-.swap button:first-child{border-radius:8px 0 0 8px}.swap button:last-child{border-radius:0 8px 8px 0;margin-left:-1px}
+.divider:focus-visible>span{outline:2px solid var(--ink);outline-offset:2px}
 .areas{position:absolute;inset:0;bottom:auto;height:100%;pointer-events:none}
 .areas svg{position:absolute;inset:0;width:100%;height:100%;opacity:0;animation:hush 1.8s ease-out}
 .areas i{position:absolute;border-radius:3px;outline:2px solid var(--mark);outline-offset:3px;filter:drop-shadow(0 0 1px #fff);animation:land .35s ease-out}
@@ -51,103 +69,102 @@ body.plain .areas{display:none}.gliding .areas{visibility:hidden}
 @media(prefers-reduced-motion:reduce){.areas *{animation:none!important}}
 .none{margin:auto;color:var(--soft);max-width:34ch;text-align:center}
 
-aside{grid-area:side;border-left:1px solid var(--line);overflow-y:auto;overscroll-behavior:contain;padding:18px 18px 28px}
-aside h2{font-size:21px;line-height:1.2;margin:2px 0 12px;text-wrap:balance;overflow-wrap:anywhere}
-.kind{color:var(--soft);font-size:14px}
-.commit{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
-.commit .sha{font-size:15px}
-.commit button{min-height:28px;padding:2px 8px;font-size:13px}
-.meta{color:var(--soft);font-size:13px;margin:4px 0 14px}
-.note{font-size:13px;color:var(--soft);margin:0 0 16px}
+/* The sheet: the notes, and under them the choice. */
+aside,#review{background:var(--bg);margin-right:16px}
+aside{grid-area:side;margin-top:4px;border-radius:14px 14px 0 0;overflow-y:auto;overscroll-behavior:contain;padding:18px 18px 24px}
+aside h2{font-size:20px;font-weight:600;line-height:1.25;letter-spacing:-.01em;margin:4px 0 12px;text-wrap:balance;overflow-wrap:anywhere;outline:0}
+/* A commit's subject can be a whole sentence: that is read, not shouted. */
+aside h2.long{font-size:16px;line-height:1.4;letter-spacing:0;text-wrap:pretty}
+.kind,.meta,.note{color:var(--soft);font-size:13px}
+.commit{display:flex;align-items:center;gap:2px 8px;font-size:13px;margin-top:16px}.commit .sha{font-size:13px}
+.commit button{background:none;color:var(--soft);padding:6px 8px}.commit button:hover{color:var(--ink)}
+.meta{margin:0}.note{margin:0 0 16px}
 .prose{white-space:pre-line;overflow-wrap:anywhere;margin:0 0 14px}
-aside h3{font-size:14px;font-weight:600;margin:16px 0 4px}aside h3+div{color:var(--soft)}
-aside div>.prose{margin:0 0 8px}#notes{margin-top:14px}#notes .prose{margin:10px 0 0}
-details{border-top:1px solid var(--line);padding:10px 0}
-summary{cursor:pointer}
-#shots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0}
-#shots button{padding:0;border-radius:4px;overflow:hidden;font-size:13px;color:var(--soft);min-height:0;text-align:left}
-#shots img,#shots video{width:100%;height:64px;object-fit:cover;object-position:top;display:block;background:var(--stage)}
-#shots span{display:block;padding:3px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+aside h3{font-size:13px;font-weight:600;margin:18px 0 4px}aside h3+div{color:var(--soft)}
+aside div>.prose{margin:0 0 8px}#notes{margin-top:14px}#notes .prose{margin:4px 0 8px}
+summary{cursor:pointer;min-height:36px;padding:7px 0}summary::marker{color:var(--soft);font-size:.8em}
+#shots,.tied{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:4px 0 10px}
+:is(#shots,.tied) button{background:none;padding:0;border-radius:6px;font-size:13px;color:var(--soft);text-align:left}:is(#shots,.tied) button:hover{color:var(--ink)}
+#shots :is(img,video),.tied .close{width:100%;border-radius:6px;box-shadow:var(--edge)}
+#shots img,#shots video{height:64px;object-fit:cover;object-position:top;display:block;background:var(--stage)}
+:is(#shots,.tied) button>span:last-child{display:block;padding:3px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 /* The start step: every round by name, and what landed since the last visit. */
-.story{list-style:none;margin:0 -8px 14px;padding:0}aside h2{outline:0}
-.told-round{display:grid;grid-template-columns:2.6ch minmax(0,1fr) auto;gap:0 8px;align-items:baseline;width:100%;border:0;border-radius:8px;padding:7px 8px;text-align:left;line-height:1.35}
-.told-round:hover{background:color-mix(in srgb,var(--on) 10%,var(--bg))}
+.story{list-style:none;margin:0 -8px 14px;padding:0}
+.told-round{display:grid;grid-template-columns:2.2ch minmax(0,1fr) auto;gap:0 10px;align-items:baseline;width:100%;background:none;padding:7px 8px;text-align:left;line-height:1.35}
+.told-round:hover{background:var(--fill)}
 .told-round strong{font-weight:400;overflow-wrap:anywhere}.told-round .n,.says{color:var(--soft);font-variant-numeric:tabular-nums;font-size:13px}.told-round .n{text-align:right}
-.new .says{color:var(--on);font-weight:600}.told-round.keep .says{color:var(--keep);font-weight:400}.told-round.drop .says{color:var(--drop);font-weight:400}.told-round.new strong{font-weight:600}
-#landed{display:flex;align-items:center;gap:10px;margin:0 0 14px;padding:10px 12px;border-radius:8px;background:color-mix(in srgb,var(--on) 12%,var(--bg))}#landed p{flex:1;margin:0;line-height:1.35}#landed button{flex:none;background:var(--bg)}
-html.empty :is(footer,#whole,#opener){display:none}
+.told-round.new :is(strong,.says){color:var(--ink);font-weight:600}.told-round.keep .says{color:var(--keep)}.told-round.drop .says{color:var(--drop)}
+#landed,#resumed{margin:0 0 16px;padding:10px 12px;border-radius:10px;background:var(--fill);line-height:1.4}
+#landed{display:flex;align-items:center;gap:10px}#landed p{flex:1;margin:0}#landed button{flex:none}
+html.empty aside{border-radius:14px;margin-bottom:16px}
+html.empty :is(footer,#mode,#whole,#opener){display:none}
 
-#board{grid-area:2/1/3/3;overflow-y:auto;overscroll-behavior:contain;background:var(--stage);padding:16px;--cut:0}
+#board{grid-area:2/1/3/3;overflow-y:auto;overscroll-behavior:contain;padding:4px 16px 16px;--cut:0}
 #board ul{list-style:none;margin:0;padding:0}
 #board .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,310px),1fr));gap:16px}
-.card{display:flex;flex-direction:column;background:var(--bg);border-radius:10px;overflow:hidden}
-.open{border:0;border-radius:10px 10px 0 0;padding:0;text-align:left;display:block;width:100%}
-.open:focus-visible{outline:0}#board li:has(.open:focus-visible){outline:3px solid var(--on);outline-offset:2px}.rest li:has(.open:focus-visible){border-radius:8px}
-.close{display:block;position:relative;aspect-ratio:16/10;overflow:hidden;background:var(--stage);border-bottom:1px solid var(--line)}
+.card{display:flex;flex-direction:column;background:var(--bg);border-radius:14px;overflow:hidden}
+.open,.open:hover{background:none;border-radius:0;padding:0;text-align:left;display:block;width:100%}
+.open:focus-visible{outline:0}#board li:has(.open:focus-visible){outline:3px solid var(--ink);outline-offset:2px}.rest li:has(.open:focus-visible){border-radius:8px}
+.close{display:block;position:relative;aspect-ratio:16/10;overflow:hidden;background:var(--stage)}
 .close img{position:absolute;display:block;max-width:none}
 .close .none{position:absolute;inset:0;display:grid;place-items:center;font-size:14px;max-width:none;padding:0 24px;background:var(--bg)}
-.close .tag{position:absolute;left:8px;bottom:8px;z-index:1;padding:2px 10px;border-radius:12px;font-size:13px;background:var(--bg);border:1px solid var(--soft);visibility:hidden}
+.close .tag{position:absolute;left:8px;bottom:8px;z-index:1;padding:2px 10px;border-radius:12px;font-size:13px;background:var(--bg);visibility:hidden}
 #board.was .tag,#board:not(.was) .tag.away{visibility:visible}#board.was .tag.away{visibility:hidden}
-.open .kind,.open strong{display:block;padding:0 14px}
-.open .kind{padding-top:10px}
-.open strong{font-size:17px;line-height:1.3;text-wrap:balance;overflow-wrap:anywhere}
-.told{display:grid;margin:6px 14px 0}.told>*{grid-area:1/1}#board:not(.was) .both>:last-child,#board.was .both>:first-child{visibility:hidden}
-.card .prose{margin:0;font-size:14px;align-self:start;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
-.choose{display:flex;align-items:center;gap:12px;margin-top:auto;padding:10px 14px 12px}
+.open .kind,.open strong{display:block;padding:0 16px}
+.open .kind{padding-top:12px}
+.open strong{font-size:16px;font-weight:600;line-height:1.35;text-wrap:balance;overflow-wrap:anywhere}
+.told{display:grid;margin:6px 16px 0}.told>*{grid-area:1/1}#board:not(.was) .both>:last-child,#board.was .both>:first-child{visibility:hidden}
+.card .prose{margin:0;color:var(--soft);align-self:start;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.choose{display:flex;align-items:center;gap:12px;margin-top:auto;padding:12px 16px 14px}
 .choose .note{flex:1;margin:0}
-.choose button{flex:none}.choose button+button{margin-left:-6px}
-.card.off{box-shadow:0 0 0 2px var(--drop)}.off strong{text-decoration:line-through;text-decoration-color:var(--drop)}.off .close>*{opacity:.35}
-#board h2{font-size:15px;margin:24px 0 8px}
-.rest{background:var(--bg);border-radius:10px}.rest li{display:flex;align-items:center;border-top:1px solid var(--line)}.rest li:first-child{border:0}
-.rest .open{flex:1;padding:10px 0;border-radius:10px}.rest .open .kind{padding-top:0}.rest .open strong{font-size:15px;font-weight:400}
+.choose button{flex:none}.choose button+button{margin-left:-4px}
+.off strong{text-decoration:line-through;text-decoration-color:var(--drop)}.off .close>*{opacity:.35}
+#board h2{font-size:15px;font-weight:600;margin:28px 0 10px}
+.rest{background:var(--bg);border-radius:14px;padding:6px 0}.rest li{display:flex;align-items:center}
+.rest .open{flex:1;padding:10px 0}.rest .open .kind{padding-top:0}.rest .open strong{font-size:15px;font-weight:400}
 .rest .choose{margin:0}.rest .choose .note{text-align:right}
-#boardbar{flex:1;display:flex;align-items:center;justify-content:space-between;gap:8px 16px}#boardbar .note{margin:0;font-size:14px}
+#boardbar{flex:1;display:flex;align-items:center;justify-content:space-between;gap:8px 16px}#boardbar .note{margin:0}
 #boardswap{flex:none}
 
-footer{--soft:light-dark(#484b53,#a6a9b0);grid-area:bar;background:var(--stage);padding:4px 16px max(6px,env(safe-area-inset-bottom));display:flex;align-items:center;gap:8px}
-#where{font-variant-numeric:tabular-nums;min-width:8ch;text-align:center}
-select{background:var(--bg);border:1px solid var(--line);border-radius:8px;min-height:36px;padding:4px 8px}
-footer>:is(button,select){background:var(--bg)}
+footer{grid-area:bar;padding:4px 16px max(6px,env(safe-area-inset-bottom));display:flex;align-items:center;gap:12px}
 #scrub{position:relative;height:88px;flex:1;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none}
-#options{inset:54px 12px auto auto;margin:0;width:270px;max-height:calc(100dvh - 70px);overflow-y:auto;padding:12px 16px;background:var(--bg);color:inherit;border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 40px #0005}
+#options{inset:54px 12px auto auto;margin:0;width:270px;max-height:calc(100dvh - 70px);overflow-y:auto;padding:12px 16px;background:var(--bg);color:inherit;border:0;border-radius:14px;box-shadow:var(--edge),0 12px 40px #0004}
 #options :is(select,#play){width:100%;margin:4px 0}
 .check{display:flex;align-items:center;gap:10px;min-height:40px;cursor:pointer}.check input{width:18px;height:18px;margin:0}
-#options dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:10px 0 0;padding-top:10px;border-top:1px solid var(--line);font-size:14px}#options dt{font-family:ui-monospace,Menlo,monospace}#options dd{margin:0;color:var(--soft)}
+#options dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:14px 0 4px;font-size:13px}#options dt{font-weight:600}#options dd{margin:0;color:var(--soft)}
 
 /* The film. Each frame is cut to the middle of what its step changed; the one on show opens to its full width. */
 #ticks{position:absolute;inset:0;overflow-x:clip;pointer-events:none}
 .frame{position:absolute;top:16px;height:var(--tall);transition:left .22s ease-out,width .22s ease-out}
-.cell{position:absolute;inset:0 1px;overflow:hidden;border-radius:3px;background:var(--bg);box-shadow:0 0 0 1px color-mix(in srgb,var(--soft) 45%,transparent);transition:transform .25s ease-in,opacity .25s}
+.cell{position:absolute;inset:0 1px;overflow:hidden;border-radius:3px;background:var(--bg);box-shadow:var(--edge);transition:transform .25s ease-in,opacity .25s}
 .cell canvas{position:absolute;top:0;left:clamp(100% - var(--wide),50% - var(--at,.5)*var(--wide),0px);width:var(--wide);height:var(--tall)}
-/* No picture of its own: a stub, filled when there is still something to decide. */
-.stub .cell{inset:calc(50% - 5px) 3px}.stub.own .cell{background:var(--soft)}
+/* No picture of its own: a dot, filled when there is still something to decide. */
+.stub .cell{inset:calc(50% - 4px) calc(50% - 4px);border-radius:4px;background:none;box-shadow:inset 0 0 0 1.5px var(--soft)}.stub.own .cell{background:var(--soft)}
 .frame::after{position:absolute;left:1px;right:1px;height:4px;border-radius:2px}
 .kept::after{content:"";top:calc(100% + 3px);background:var(--keep)}
 /* A dropped frame sinks out of the film, struck through. */
 .dropped .cell{transform:translateY(7px);opacity:.4}.dropped::after{content:"";top:calc(50% + 5px);background:var(--drop)}
-.now{z-index:1}.now .cell{box-shadow:0 0 0 3px var(--on)}.now.stub .cell{left:calc(50% - 14px);right:calc(50% - 14px);background:var(--on)}
+.now{z-index:1}.now .cell{box-shadow:0 0 0 2px var(--stage),0 0 0 4px var(--ink)}.now.stub .cell{left:calc(50% - 14px);right:calc(50% - 14px);background:var(--ink)}
 .frame b{position:absolute;top:calc(100% + 9px);left:50%;transform:translateX(-50%);font-weight:400;font-size:13px;line-height:16px;color:var(--soft);white-space:nowrap;font-variant-numeric:tabular-nums}
-.frame.now b{color:var(--ink);font-weight:700}
-.frame.new b{color:var(--on);font-weight:700}
+.frame:is(.now,.new) b{color:var(--ink);font-weight:600}
 /* From the step on show to each later one that changed the same lines. */
-.tie{position:absolute;top:1px;height:11px;border:2px solid var(--ink);border-bottom:0;border-radius:7px 7px 0 0}
-.tie::after{content:"";position:absolute;right:-5px;bottom:-1px;border:4px solid transparent;border-top:6px solid var(--ink);border-bottom:0}
+.tie{position:absolute;top:1px;height:11px;border:1.5px solid var(--soft);border-bottom:0;border-radius:7px 7px 0 0}
+.tie::after{content:"";position:absolute;right:-5px;bottom:-1px;border:4px solid transparent;border-top:6px solid var(--soft);border-bottom:0}
 #range{position:absolute;inset:0;width:100%;margin:0;opacity:0;pointer-events:none}
-#scrub:has(:focus-visible) .now .cell{outline:2px solid var(--ink);outline-offset:4px}
+#scrub:has(:focus-visible) .now .cell{outline:2px solid var(--soft);outline-offset:6px}
 @media(prefers-reduced-motion:reduce){.frame,.cell{transition:none}}
-#peek{position:absolute;bottom:82px;width:220px;transform:translateX(-50%);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px;font-size:13px;box-shadow:0 6px 24px #0004;pointer-events:none;z-index:2}
+#peek{position:absolute;bottom:82px;width:220px;transform:translateX(-50%);background:var(--bg);border-radius:10px;padding:6px;font-size:13px;box-shadow:var(--edge),0 6px 24px #0003;pointer-events:none;z-index:2}
 #peek span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
-#peek img{width:100%;height:120px;object-fit:cover;object-position:top;display:block;margin-bottom:4px}
+#peek img{width:100%;height:120px;object-fit:cover;object-position:top;display:block;margin-bottom:4px;border-radius:5px}
 
 /* The choice sits at the bottom of the panel and grows upwards, so Keep and Drop stay in one place from round to round. */
-#review{grid-area:review;border-left:1px solid var(--line);border-top:1px solid var(--line);padding:10px 18px;display:grid;gap:8px}
+#review{grid-area:review;border-radius:0 0 14px 14px;border-top:1px solid var(--line);padding:12px 18px 14px;display:grid;gap:8px}
 :is(#pick,#sum) .note{margin:0}
 /* What a drop costs when it does not come out cleanly: one line above the choice, opening to the later rounds it is tied to. */
-#cost{border:0;padding:0;--cut:0}#cost summary{min-height:36px;padding:7px 0;line-height:1.4}#cost p.note{margin:8px 0 0}
+#cost{--cut:0}#cost summary{line-height:1.4}#cost p.note{margin:8px 0 0}
 #review #cost[open]{max-height:min(50vh,400px);overflow-y:auto;padding-bottom:4px}
-.tied{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.tied button{padding:0;border-radius:6px;overflow:hidden;text-align:left;font-size:13px;color:var(--soft);cursor:zoom-in}.tied button>span:last-child{display:block;padding:3px 6px}
+.tied button{cursor:zoom-in}
 :is(#cost,#finish) .tag{display:none}
 .along{line-height:1.3;padding:7px 12px;text-align:left}.along .note{display:block;margin:0}#cost .along{width:100%;margin-top:10px}
 #sum,#pick,.row,.send{display:flex;align-items:center;gap:8px}
@@ -155,13 +172,14 @@ footer>:is(button,select){background:var(--bg)}
 #pick{min-height:52px}#pick>button{align-self:stretch;flex:1;padding:4px 8px;font-weight:600;line-height:1.3}#pick>:is(#prev,#next){flex:0 0 44px}
 #ease{display:block;font-size:13px;font-weight:400}#pick .note{flex:1;text-align:center}
 kbd{font:13px ui-monospace,Menlo,monospace;margin-left:6px;opacity:.8}
-:is([value=keep],#keep)[aria-pressed=true]{background:var(--keep);border-color:var(--keep)}
-:is([value=drop],#drop)[aria-pressed=true]{background:var(--drop);border-color:var(--drop)}
-.go{background:var(--on);border-color:var(--on);color:var(--on-ink)}
+/* At the start there is nothing to keep or drop, only a way in. */
+html:not(.whole) .start{#pick{display:none}#sum{flex-wrap:wrap}#sum>div{flex:1 0 100%}#todo{flex:1}}
+/* Where a choice was changed, Undo and the way to the next one take the place of the count. */
+html:not(.whole) #todo{padding:6px 10px}html:not(.whole) #review:not(.start) #undo:not([hidden])~#todo:not([hidden]){flex:1}
+html:not(.whole) #review:not(.start) #sum:has(#undo:not([hidden])~#todo:not([hidden]))>div{display:none}
 html:not(.whole) #dropsum span,html.whole :is(#pick,#cost){display:none!important}
-html.whole #review{grid-column:1/3;border-left:0;display:flex;flex-wrap:wrap;gap:8px 20px;padding:10px 16px}
+html.whole #review{grid-column:1/3;background:none;margin:0;border:0;border-radius:0;display:flex;flex-wrap:wrap;gap:8px 20px;padding:10px 16px}
 html.whole #sum{flex:1}#sum button{flex:none}
-#resumed{margin:0 0 14px;padding:10px 12px;border-radius:8px;background:color-mix(in srgb,var(--on) 12%,var(--bg))}
 
 dialog{border:0;padding:0;width:100vw;height:100vh;max-width:none;max-height:none;background:var(--stage);color:inherit}
 dialog .big{height:100%;overflow:auto;padding:56px 16px 16px;overscroll-behavior:contain}
@@ -169,34 +187,37 @@ dialog img,dialog video{display:block;margin:auto;max-width:none}
 dialog.fit img,dialog.fit .shot,dialog video{max-width:100%}
 dialog .shot{margin:auto;width:calc(var(--w)*1px)}dialog .shot img{width:100%}
 dialog form{position:fixed;z-index:1;top:10px;right:16px;display:flex;gap:8px}
-dialog form button:not([aria-pressed=true]){background:var(--bg)}
-#finish{margin:auto;width:min(720px,100vw - 24px);height:fit-content;max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain;border-radius:14px;background:var(--bg);box-shadow:0 12px 60px #0006;--cut:0}
+dialog form>button,dialog .swap{background:var(--bg);box-shadow:var(--edge),0 2px 10px #0003}dialog .swap [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#finish{margin:auto;width:min(720px,100vw - 24px);height:fit-content;max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain;border-radius:18px;background:var(--bg);box-shadow:var(--edge),0 12px 60px #0005;--cut:0}
 #finish::backdrop{background:#0008}
-#finish>div{padding:24px 24px 0}
-#finish h2{font-size:26px;line-height:1.2;margin:0 0 8px;outline:0}#finish h3{font-size:17px;margin:20px 0 8px}#finish p{margin:0 0 14px;max-width:60ch;overflow-wrap:anywhere}
+#finish>div{padding:28px 28px 0}
+#finish h2{font-size:26px;font-weight:600;letter-spacing:-.015em;line-height:1.2;margin:0 0 8px;outline:0}#finish h3{font-size:16px;font-weight:600;margin:28px 0 4px}#finish p{margin:0 0 14px;max-width:60ch;overflow-wrap:anywhere}
 #finish ul{list-style:none;margin:0;padding:0}
-.out{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 12px;padding:10px 0;border-top:1px solid var(--line)}.out .along{grid-column:1/3;justify-self:start;margin-left:164px}
-#finish .open{display:flex;align-items:center;gap:14px;border-radius:8px}#finish .open:focus-visible{outline:2px solid var(--on)}
-#finish .close{flex:none;width:150px;border:1px solid var(--line);border-radius:6px}#finish .close .none{padding:6px;font-size:13px}
+.out{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 12px;padding:8px 0}.out .along{grid-column:1/3;justify-self:start;margin-left:164px}
+#finish .open{display:flex;align-items:center;gap:14px;border-radius:8px}#finish .open:focus-visible{outline:2px solid var(--ink)}
+#finish .close{flex:none;width:150px;border-radius:8px;box-shadow:var(--edge)}#finish .close .none{padding:6px;font-size:13px}
 .about{flex:1}#finish .open :is(.kind,strong){padding:0}#finish .open .note{display:block;margin:2px 0 0}
 .send{flex-wrap:wrap;margin:14px 0 20px}.send .note{margin:0}.send .go{min-height:44px;font-weight:600}
-.line{border:0;text-align:left;padding:6px 0;width:100%}.line:hover{text-decoration:underline}
-.row.end{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:12px 0 16px;justify-content:flex-end}
+.line,.line:hover{background:none;text-align:left;padding:6px 0;width:100%}.line:hover{text-decoration:underline}
+.row.end{margin-top:12px;position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:12px 0 16px;justify-content:flex-end}
 #reset{margin-right:auto}.row+details{margin-top:18px}
 #say{position:fixed;inset:auto 0 0;opacity:0;pointer-events:none}
 textarea{width:100%;height:120px;font:13px ui-monospace,monospace}
 
 @media(max-width:900px){
  /* The picture takes the page's width and the height it needs; what is left goes to the notes. */
- #app{grid-template:"top" auto "stage" minmax(0,calc(100vw*var(--tall,.6) + 90px)) "side" minmax(min(136px,20vh),1fr) "review" auto "bar" auto / minmax(0,1fr)}
- header{padding:8px 12px}header h1{display:none}#views{flex:1;max-width:none}
- #stage{padding:6px 6px 8px}figure{gap:4px}.divider>span{bottom:-22px}
- aside{border-left:0;border-top:1px solid var(--line);padding:10px 16px}aside h2{font-size:18px;margin-bottom:6px}
- #review{border-left:0;padding:8px 12px 6px}html.whole #review{grid-column:1}#pick #drop{padding:4px 0}kbd,#where,#options dl{display:none}
- #undo:has(~#todo:not([hidden])){display:none}
+ #app{grid-template:"top" auto "stage" minmax(0,calc(100vw*var(--tall,.6) + 82px)) "side" minmax(min(136px,20vh),1fr) "review" auto "bar" auto / minmax(0,1fr)}
+ header{padding:8px 6px}header h1{display:none}#views{flex:1;max-width:none}
+ #stage{padding:0 6px 8px;gap:8px}figure{gap:4px}.divider>span{bottom:-22px}
+ aside,html.empty aside,#review{margin:0;border-radius:0}aside{padding:12px 16px}aside h2{font-size:18px;margin-bottom:6px}
+ #review{padding:8px 12px 6px}html:not(.whole) .start{#pick{display:flex}#sum{flex-wrap:nowrap}#sum>div{flex:1}#todo{flex:none}#sum:has(#undo:not([hidden])~#todo:not([hidden]))>div{display:none}}html.whole #review{grid-column:1}#pick #drop{padding:4px 0}kbd,#options dl{display:none}
+ figcaption{gap:4px 8px}#more{padding:6px 8px;font-size:13px}
+ /* The words get a row, the buttons the next. */
+ figcaption:has(.swap){display:flex;flex-wrap:wrap}figcaption:has(.swap)>:first-child{flex:1 0 100%;text-align:center;text-wrap:wrap}figure:only-child figcaption{min-height:66px}
+ html.whole #undo:has(~#todo:not([hidden])){display:none}
  #scrub{height:78px}
- footer{padding:0 4px max(4px,env(safe-area-inset-bottom))}
- #board{padding:10px;grid-area:2/1/4/2}#boardbar{justify-content:flex-end}#boardsum{display:none}
+ footer{gap:0;padding:0 4px max(4px,env(safe-area-inset-bottom))}
+ #board{padding:4px 10px 10px;grid-area:2/1/4/2}#boardbar{justify-content:flex-end}#boardsum{display:none}
  #finish>div{padding:18px 16px 0}#finish .close{width:96px}#finish .open{gap:10px}
  .out .along{margin-left:106px}#cost{padding:4px 0;margin-bottom:10px}
  .rest li{flex-wrap:wrap}.rest .open{flex-basis:100%;padding-bottom:0}.rest .choose{flex:1}.rest .choose .note{text-align:left}

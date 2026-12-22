@@ -13,9 +13,14 @@
   <header>
     <h1 id="title"></h1>
     <select id="views" aria-label="View"></select>
-    <button id="steps" title="Back to one step at a time (W)">Step by step</button>
+    <select id="mode" aria-label="Compare">
+      <option value="one">This step</option>
+      <option value="before">Before, after</option>
+      <option value="start">Start and now</option>
+    </select>
     <div id="boardbar" hidden><span class="note" id="boardsum"></span><span id="boardswap"></span></div>
     <button id="whole" title="Every change on one page (W)">Whole run</button>
+    <button id="steps" title="Back to one step at a time (W)">Step by step</button>
     <button id="opener" popovertarget="options">Options</button>
   </header>
   <main id="stage" aria-label="Screenshot"></main>
@@ -28,18 +33,12 @@
   </section>
   <footer>
     <button id="prev" aria-label="Back one step">←</button>
-    <span id="where"></span>
-    <button id="next" aria-label="Forward one step">→</button>
     <div id="scrub">
       <div id="ticks"></div>
       <input type="range" id="range" min="0" step="1" aria-label="Step">
       <div id="peek" hidden></div>
     </div>
-    <select id="mode" aria-label="Compare">
-      <option value="one">This step</option>
-      <option value="before">Before, after</option>
-      <option value="start">Start and now</option>
-    </select>
+    <button id="next" aria-label="Forward one step">→</button>
   </footer>
 </div>
 <div id="options" popover>

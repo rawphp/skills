@@ -248,7 +248,7 @@ function drawSide() {
     out.push(el('p', { id: 'resumed', textContent: 'Welcome back. ' + (toDecide.length - left().length) + ' decided, ' + left().length + ' left' + (landed ? ', ' + landed + ' of them new' : '') + '. This is the next one.' }))
   }
   out.push(el('div', { className: 'kind', textContent: label(s) + (s.date ? ', ' + new Date(s.date).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '') + (isNew.has(s.sha) ? ', new since last time' : '') }))
-  out.push(el('h2', { tabIndex: -1, textContent: s.title }))
+  out.push(el('h2', { tabIndex: -1, className: s.title.length > 70 ? 'long' : '', textContent: s.title }))
   if (s.what) out.push(...drawNotes(s))
   if (narrow.matches) out.push(costBox)
   else if (costBox.parentNode !== $('review')) $('review').prepend(costBox)
@@ -375,7 +375,7 @@ function showBoard(on) {
   play(false)
   $('options').hidePopover()
   if (on && !cards) makeBoard()
-  for (const id of ['stage', 'side', 'views', 'whole', 'opener']) $(id).hidden = on
+  for (const id of ['stage', 'side', 'views', 'mode', 'whole', 'opener']) $(id).hidden = on
   for (const id of ['board', 'boardbar', 'steps']) $(id).hidden = !on
   document.documentElement.classList.toggle('whole', on)
   drawReview()
@@ -419,7 +419,6 @@ function boardKeys(e) {
 }
 
 function draw() {
-  $('where').textContent = pos + ' of ' + (order.length - 1)
   $('prev').disabled = pos === 0
   $('next').disabled = pos === order.length - 1
   view = viewAt(cur())
@@ -514,7 +513,7 @@ addEventListener('resize', () => {
 // On a phone Back and Forward sit beside Keep and Drop, under the thumb, and Compare moves into the options.
 const place = () => {
   if (narrow.matches) { $('pick').prepend($('prev')); $('pick').append($('next')); $('options').prepend($('mode')) }
-  else { $('where').before($('prev')); $('where').after($('next')); $('scrub').after($('mode')) }
+  else { $('scrub').before($('prev')); $('scrub').after($('next')); $('views').after($('mode')) }
 }
 narrow.addEventListener('change', () => { place(); drawSide() })
 history.scrollRestoration = 'manual'
