@@ -136,7 +136,7 @@ const data = {
   })),
 }
 const asset = (name) => readFileSync(new URL(`../assets/timeline${name}`, import.meta.url), 'utf8')
-const template = asset('.html').replace('/*CSS*/', () => asset('.css')).replace('/*JS*/', () => asset('.js')).replace('/*REVIEW*/', () => asset('-review.js')).replace('/*SAY*/', () => asset('-say.js')).replace('/*PICK*/', () => asset('-pick.js')).replace('/*COST*/', () => asset('-cost.js')).replace('/*OPENING*/', () => asset('-opening.js')).replace('/*STRIP*/', () => asset('-strip.js')).replace('/*SET*/', () => asset('-set.js')).replace('/*WALL*/', () => asset('-wall.js'))
+const template = asset('.html').replace('/*CSS*/', () => asset('.css')).replace('/*JS*/', () => asset('.js')).replace('/*REVIEW*/', () => asset('-review.js')).replace('/*SAY*/', () => asset('-say.js')).replace('/*PICK*/', () => asset('-pick.js')).replace('/*COST*/', () => asset('-cost.js')).replace('/*OPENING*/', () => asset('-opening.js')).replace('/*STRIP*/', () => asset('-strip.js')).replace('/*SET*/', () => asset('-set.js')).replace('/*WALL*/', () => asset('-wall.js')).replace('/*ZOOM*/', () => asset('-zoom.js'))
 writeFileSync(out, template.replace('/*DATA*/null', () => JSON.stringify(data).replace(/</g, '\\u003c')))
 
 const uncaptured = fixed ? steps.filter((s) => s.sha && !existsSync(join(frameDir, s.sha))) : []

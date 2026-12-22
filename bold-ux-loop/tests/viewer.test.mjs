@@ -122,7 +122,7 @@ test('before and after share one full-width picture with a divider to drag', { s
   assert.ok(+await divider.getAttribute('aria-valuenow') > at)
   assert.match(await page.locator('#range').inputValue(), /^1$/, 'arrows on the divider do not change the step')
 
-  await page.setViewportSize({ width: 1280, height: 420 })
+  await page.setViewportSize({ width: 1280, height: 360 })
   await page.waitForFunction(() => document.querySelectorAll('#stage figure').length === 2) // side by side when that costs no size
 })
 

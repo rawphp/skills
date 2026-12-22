@@ -21,6 +21,7 @@ What they may ask about:
 | Small pictures beside the big one | The other views the round changed and its own shots and clips. |
 | "comes out cleanly", "hand merge" under Drop | Whether later rounds changed the same lines, and how many places. Arrows on the film go to those rounds. It knows lines of code only: a later round can still use a dropped feature. |
 | Film | Green bar: kept. Sunk with a red line: dropped. Dot: nothing changed in the pictures; filled while still to decide. |
+| A picture pressed, or two fingers on it | It opens close up at the change. Pinch, drag, press twice for closer or the full width. Words written there mark a place more exactly than on the page. |
 | New | Landed since they last opened the page in this browser. |
 | Undecided steps | They stay in. |
 

@@ -44,9 +44,9 @@ function setNote(part) {
 
 // The mark lies on the picture it was made on, before or after, wherever that one shows.
 function drawMark() {
-  for (const old of $('stage').querySelectorAll('.spot')) old.remove()
+  for (const old of document.querySelectorAll(':is(#stage,#zoom) .spot')) old.remove()
   const at = told[steps[cur()].sha]?.at
-  if (at) for (const img of $('stage').querySelectorAll('.shot img')) {
+  if (at) for (const img of document.querySelectorAll(':is(#stage,#zoom) .shot img')) {
     if (img.getAttribute('src') !== at.src) continue
     const dot = el('i'), layer = el('span', { className: img.closest('.old') ? 'spot past' : 'spot' }, dot)
     layer.style.aspectRatio = 1 / at.tall
@@ -58,9 +58,17 @@ function drawMark() {
 function showMark() {
   const i = cur(), at = told[steps[i].sha]?.at
   if (!at) return
-  const v = worth(i).find((v) => [v.frames[i], beforeAt(v, i)[0]].some((f) => f?.src === at.src))
+  const big = $('zoom').open, v = !big && worth(i).find((v) => [v.frames[i], beforeAt(v, i)[0]].some((f) => f?.src === at.src))
   if (v && v !== view) pick(v)
-  if ($('stage').turn && $('mode').value === 'one') $('stage').turn(at.side === 'before' ? 1 : 0)
+  const root = big ? $('zoom') : $('stage')
+  if (root.turn && (big ? $('zoom').querySelector('img[src="' + CSS.escape(at.src) + '"]') : $('mode').value === 'one')) root.turn(at.side === 'before' ? 1 : 0)
+}
+// Marks the place at x, y of the window, on whichever of the two pictures shows there.
+function markAt(box, cut, x, y) {
+  const old = box.querySelector('.old img'), r = box.getBoundingClientRect(), share = (n) => Math.max(0, Math.min(1, n))
+  const img = old && (x - r.left) / r.width < cut ? old : [...box.querySelectorAll('img')].find((e) => e !== old), p = img.getBoundingClientRect(), src = img.getAttribute('src')
+  setNote({ at: { src, side: src === showing().src ? 'after' : 'before', view: view.name, x: share((x - p.left) / p.width), y: share((y - p.top) / p.height), tall: p.height / p.width } })
+  $('say').textContent = 'Place marked'
 }
 {
   const stage = $('stage')
@@ -73,14 +81,11 @@ function showMark() {
     if (!writing || !box || !e.detail) return // no detail: the Enter key, which has no place
     e.stopPropagation()
     if (Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 4) return // the divider was dragged
-    const r = box.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, old = box.querySelector('.old img')
-    const img = old && x < stage.cut ? old : box.querySelector('.pic > img'), p = img.getBoundingClientRect(), src = img.getAttribute('src'), share = (n) => Math.max(0, Math.min(1, n))
-    setNote({ at: { src, side: src === showing().src ? 'after' : 'before', view: view.name, x: share(x), y: share((e.clientY - p.top) / p.height), tall: p.height / p.width } })
-    $('say').textContent = 'Place marked'
+    markAt(box, stage.cut, e.clientX, e.clientY)
   }, true)
-  // Anywhere else on the page: done writing.
-  addEventListener('pointerdown', (e) => { if (writing && !e.target.closest('#stage, #set, #tell')) stopWriting() }, true)
-  const done = () => { stopWriting(); $('keep').focus() }
+  // Anywhere else on the page: done writing. Keep and Drop end it themselves, so that they do not move under the finger.
+  addEventListener('pointerdown', (e) => { if (writing && !e.target.closest('#stage, #set, #tell, #pick, #zoom')) stopWriting() }, true)
+  const done = () => { stopWriting(); ($('zoom').open ? $('zoom').querySelector('.big') : $('keep')).focus() }
   field.onfocus = startWriting
   field.oninput = () => setNote({ text: field.value })
   field.onkeydown = (e) => { if (e.key === 'Escape' || (e.key === 'Enter' && !e.shiftKey && !e.isComposing)) { e.preventDefault(); done() } }

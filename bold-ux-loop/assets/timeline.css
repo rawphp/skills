@@ -186,12 +186,14 @@ kbd{font:13px ui-monospace,Menlo,monospace;margin-left:6px;opacity:.8}
 #sum button{flex:none}
 
 dialog{border:0;padding:0;width:100vw;height:100vh;max-width:none;max-height:none;background:var(--stage);color:inherit}
-dialog .big{height:100%;overflow:auto;padding:56px 16px 16px;overscroll-behavior:contain}
-dialog img,dialog video{display:block;margin:auto;max-width:none}
-dialog.fit img,dialog.fit .shot,dialog video{max-width:100%}
-dialog .shot{margin:auto;width:calc(var(--w)*1px)}dialog .shot img{width:100%}
-dialog form{position:fixed;z-index:1;top:10px;right:16px;display:flex;gap:8px}
-dialog form>button,dialog .swap{background:var(--bg);box-shadow:var(--edge),0 2px 10px #0003}dialog .swap [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+/* A picture close up: it moves and grows under the fingers, and what goes with it lies under it. */
+#zoom[open]{height:100dvh;display:flex;flex-direction:column}
+.big{flex:1;min-height:0;display:flex;overflow:auto;overscroll-behavior:contain;scrollbar-width:none;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.big:active{cursor:grabbing}.big:focus-visible{outline-offset:-2px}
+.big .shot{margin:auto;width:calc(var(--w)*var(--scale,1)*1px)}.big img{display:block;width:100%}
+#zoom form{flex:none;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;padding:8px max(12px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));background:var(--bg)}
+#zoom #tell{flex:1 1 300px;max-width:560px}#size{min-width:96px}
+/* The keyboard of a phone lies over the page: what you write on and what you point at stay above it. */
+.keys :is(#app,#zoom){top:var(--top);bottom:auto;height:var(--high)}
 #finish{margin:auto;width:min(720px,100vw - 24px);height:fit-content;max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain;border-radius:18px;background:var(--bg);box-shadow:var(--edge),0 12px 60px #0005}
 #finish::backdrop{background:#0008}
 #finish>div{padding:28px 28px 0}
@@ -207,13 +209,13 @@ dialog form>button,dialog .swap{background:var(--bg);box-shadow:var(--edge),0 2p
 #say{position:fixed;inset:auto 0 0;opacity:0;pointer-events:none}
 #plain{width:100%;height:120px;font:13px ui-monospace,monospace}
 
-@media(max-width:900px){
+@media(max-width:900px),(max-height:500px){
  /* The picture takes the page's width and the height it needs; what is left goes to the notes. */
- #app{grid-template:"top" auto "stage" minmax(0,calc(100vw*var(--tall,.6) + 82px)) "set" auto "side" minmax(min(136px,20vh),1fr) "review" auto "bar" auto / minmax(0,1fr)}
+ #app{grid-template:"top" auto "stage" minmax(0,calc(100vw*var(--tall,.6) + 60px)) "set" auto "side" minmax(min(136px,20vh),1fr) "review" auto "bar" auto / minmax(0,1fr)}
  /* While you write, the picture you point at goes before the notes. */
- .writing #app{grid-template-rows:auto minmax(0,calc(100vw*var(--tall,.6) + 82px)) auto minmax(0,1fr)}
+ .writing #app{grid-template-rows:0 minmax(0,1fr) auto 0}.writing :is(header,aside,footer,#sum){display:none}.writing #stage{padding-top:6px}
  header{padding:8px 6px}header h1{display:none}#views{flex:1;max-width:none}
- #stage{padding:0 6px 8px;gap:8px}figure{gap:4px}.divider>span{bottom:-22px}
+ #stage{padding:0 6px 8px;gap:8px}figure{gap:4px}.divider>span{bottom:-22px;transform:translateX(calc(var(--cut)*-100%))}
  aside,html.empty aside,#review{margin:0;border-radius:0}aside{padding:12px 16px}aside h2{font-size:18px;margin-bottom:6px}
  #words{font-size:16px}
  #review{padding:8px 12px 6px;gap:6px}.start{#pick{display:flex}#sum{flex-wrap:nowrap}#sum>div{flex:1}#todo{flex:none}#sum:has(#undo:not([hidden])~#todo:not([hidden]))>div{display:none}}#pick #drop{padding:4px 0}kbd,#options dl{display:none}
@@ -221,10 +223,21 @@ dialog form>button,dialog .swap{background:var(--bg);box-shadow:var(--edge),0 2p
  #set{width:auto;margin:0;padding:0 6px 8px;flex-direction:row;gap:6px;overflow:auto hidden;touch-action:pan-x}
  #set button{display:flex;align-items:center;min-height:36px;padding:0 10px 0 4px;background:var(--fill);border-radius:8px}#set .thumb{width:40px;height:28px;margin:0;flex:none}
  #set .name{display:block;white-space:nowrap;margin:0;padding:0 0 0 8px}#set [aria-current=true]{background:var(--raised)}#set [aria-current=true] .thumb{box-shadow:var(--edge)}#set .clip::after{width:18px;height:18px}
- /* The words get a row, the buttons the next. */
- figcaption:has(.swap){display:flex;flex-wrap:wrap}figcaption:has(.swap)>:first-child{flex:1 0 100%;text-align:center;text-wrap:wrap}figure:only-child figcaption{min-height:66px}
+ /* The words and the buttons share a row, so that the picture gets the height. */
+ figcaption{min-height:44px}figcaption:has(.swap){display:flex;padding-left:6px}figcaption:has(.swap)>:first-child{flex:1;text-align:left;text-wrap:pretty}
  #scrub{height:78px}
  footer{gap:0;padding:0 4px max(4px,env(safe-area-inset-bottom))}
  #finish>div{padding:18px 16px 0}#finish .close{width:96px}#finish .open{gap:10px}
  .out .along{margin-left:106px}#cost{padding:4px 0;margin-bottom:10px}
+}
+/* Held sideways, or a small wide window: the picture gets the whole height, and the rest is one column under the right thumb. */
+@media(min-width:560px) and (max-height:500px),(min-width:560px) and (max-width:900px) and (min-aspect-ratio:1){
+ #app,.writing #app{grid-template:"set stage top" auto "set stage side" minmax(0,1fr) "set stage review" auto "set stage bar" auto / auto minmax(0,1fr) clamp(280px,38vw,340px);padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+ #stage{padding:6px 8px 0}header{padding:6px 6px 6px 0}header button{padding:6px 10px}
+ aside,html.empty aside{padding:10px 14px;border-radius:14px 14px 0 0}
+ #review{padding:6px 10px;gap:4px;border-radius:0 0 14px 14px}#pick{min-height:44px;gap:6px}#pick>:is(#prev,#next){flex-basis:40px}#pick #drop{flex-grow:1.5}#sum{min-height:36px}
+ footer{padding:0 4px 0 0}#scrub{height:44px}.frame{top:4px}.frame b,.tie{display:none}
+ /* The small pictures stand beside the big one, without their names. */
+ #set{width:58px;padding:6px 0 6px 8px;flex-direction:column;overflow:hidden auto;touch-action:pan-y}
+ #set button{padding:4px;justify-content:center}#set .name{position:absolute;opacity:0;pointer-events:none;width:1px}
 }

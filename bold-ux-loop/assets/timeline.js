@@ -23,10 +23,11 @@ let order = steps.map((_, i) => i)
 let pos = 0
 let timer = null
 const cur = () => order[pos]
-const narrow = matchMedia('(max-width:900px)')
+const narrow = matchMedia('(max-width:900px),(max-height:500px)') // a phone, either way up, or a small window
 
 /*STRIP*/
 /*WALL*/
+/*ZOOM*/
 
 // Decoded pictures are kept, so a swap is instant and the eye catches the change.
 const cache = new Map()
@@ -93,6 +94,7 @@ function figure(frame, found, alt, old, past, ...caption) {
   img.alt = alt
   const b = el('button', { className: 'pic', title: 'Open full size' })
   b.onclick = () => zoom(frame, found, old, past)
+  b.pinch = (from) => zoom(frame, found, old, past, from)
   // The button lies inside the picture's box, so the divider can sit beside it.
   const box = shot(frame, found, img, old, past)
   if (box === img) b.append(img)
@@ -333,20 +335,6 @@ function play(on) {
   timer = setInterval(() => { jump(pos + 1); if (pos === order.length - 1) play(false) }, 1100)
   jump(pos === order.length - 1 ? 0 : pos)
 }
-function zoom(frame, found, old, past) {
-  play(false)
-  const big = $('zoom').querySelector('.big'), img = el('img', { src: frame.src, alt: 'Full size screenshot' })
-  big.replaceChildren(shot(frame, found, img, old, past))
-  $('zoom').turn = null
-  $('bigswap').replaceChildren(...(old ? [swap($('zoom'), 'Switch between before and after', (to) => { if (to !== $('zoom').cut) glide($('zoom'), to); setCut($('zoom'), to) })] : []))
-  setCut($('zoom'), old && $('stage').cut === 1 ? 1 : 0)
-  $('zoom').showModal()
-  // Full size opens at the biggest change, not at the top corner.
-  const mark = big.querySelector('.areas' + (!past && mainPlace(found).gone ? '.past' : '') + ' i')
-  if (mark && !document.body.classList.contains('plain')) mark.scrollIntoView({ block: mark.offsetHeight > big.clientHeight - 80 ? 'start' : 'center', inline: 'center' })
-}
-const fit = (on) => { $('zoom').classList.toggle('fit', on); $('size').textContent = on ? 'Actual size' : 'Fit width' }
-
 addEventListener('scroll', () => {
   const p = Math.max(0, Math.min(order.length - 1, Math.round(scrollY / STEP)))
   if (p !== pos) { pos = p; draw() }
@@ -384,13 +372,12 @@ $('only').onchange = reorder
 $('mode').onchange = () => { drawStage(); $('options').hidePopover() }
 $('views').onchange = (e) => { follow = !e.target.value; view = run.views.find((v) => v.id === e.target.value) ?? view; reorder() }
 $('mark').onchange = () => document.body.classList.toggle('plain', !$('mark').checked)
-$('size').onclick = () => fit(!$('zoom').classList.contains('fit'))
-$('zoom').onclose = () => $('zoom').querySelector('.big').replaceChildren()
 for (const what of ['keep', 'drop']) $(what).onclick = () => decide(cur(), what)
 $('undo').onclick = undo
 $('todo').onclick = toNext
 $('done').onclick = openFinish
 addEventListener('resize', () => {
+  refit()
   drawTicks(); drawWords()
   if (wallOn()) return drawStage()
   const frame = showing(), root = $('stage')
