@@ -119,7 +119,8 @@ const data = {
     fileCount: files?.length ?? 0,
   })),
 }
-const template = readFileSync(new URL('../assets/timeline.html', import.meta.url), 'utf8')
+const asset = (ext) => readFileSync(new URL(`../assets/timeline.${ext}`, import.meta.url), 'utf8')
+const template = asset('html').replace('/*CSS*/', () => asset('css')).replace('/*JS*/', () => asset('js'))
 writeFileSync(out, template.replace('/*DATA*/null', () => JSON.stringify(data).replace(/</g, '\\u003c')))
 
 const uncaptured = fixed ? steps.filter((s) => s.sha && !existsSync(join(frameDir, s.sha))) : []
