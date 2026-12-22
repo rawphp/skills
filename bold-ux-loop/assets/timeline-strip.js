@@ -5,7 +5,7 @@ const cells = new Map() // step and view -> its small picture, once painted
 let film = null // where everything is, from the last draw
 let painting = false
 
-const pictureOf = (i) => { const v = follow ? changed[i][0] ?? (i ? null : leads[0]) : view; return came(v?.frames[i]) ? v : null }
+const pictureOf = (i) => { const v = isFolded.has(i) ? null : follow ? changed[i][0] ?? (i ? null : leads[0]) : view; return came(v?.frames[i]) ? v : null }
 function layFilm() {
   const width = $('ticks').clientWidth - 8, tall = narrow.matches ? 36 : 46, wide = Math.round(tall * 1.6), rest = Math.max(1, order.length - 1)
   const fits = Math.min(wide, (width - wide) / rest), pitch = Math.max(narrow.matches ? 22 : 16, fits), over = wide + pitch * rest - width

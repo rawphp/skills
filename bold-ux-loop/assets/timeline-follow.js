@@ -35,7 +35,7 @@ function screenStory() {
   const alone = rounds.filter((i) => view.frames[i]).map((i) => steps[i].n), unseen = rounds.filter((i) => !view.frames[i]).map((i) => steps[i].n)
   return [el('div', { className: 'kind', textContent: 'One screen, from the start to now' }), el('h2', { tabIndex: -1, textContent: view.name }),
     el('p', { className: 'prose', textContent: by.length ? 'Changed ' + (by.length > 1 ? by.length + ' times' : 'once') + ' in this run:' : 'Nothing in this run changed it.' }),
-    el('ol', { className: 'story' }, ...by.map(roundRow)),
+    el('ol', { className: 'story' }, ...by.map((s) => roundRow(s))),
     alone.length ? el('p', { className: 'note', textContent: spell(alone) + ' left it as it was.' }) : null,
     unseen.length ? el('p', { className: 'note', textContent: 'No picture of it was taken at ' + spell(unseen).toLowerCase() + ', so what changed then shows at the next one.' }) : null].filter(Boolean)
 }

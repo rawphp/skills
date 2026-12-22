@@ -26,12 +26,15 @@ function change(i, says, apply) {
 function save() {
   try {
     localStorage.setItem(KEY, JSON.stringify([...dropped]))
-    localStorage.setItem(KEY + ':kept', JSON.stringify({ shas: [...kept], at: lastSha }))
+    localStorage.setItem(KEY + ':kept', JSON.stringify({ shas: [...kept], at: lastSha, first }))
   } catch {}
 }
 // The first step left to decide after this one, else the first one skipped. Steps the line hides come last.
 function nextLeft(from) {
   const all = steps.map((_, i) => i).filter((i) => isLeft(steps[i])).sort((a, b) => place(a) - place(b)), on = all.filter((i) => posOf(i) >= 0), list = on.length ? on : all
+  // The big ones before the rest, also one that was skipped.
+  const bigs = first && !isFolded.has(from) ? list.filter((i) => !isFolded.has(i)) : []
+  if (bigs.length) return bigs.find((i) => i > from) ?? bigs[0]
   return (isFolded.has(from) ? list.find((i) => isFolded.has(i)) : list.find((i) => place(i) > place(from))) ?? list[0] ?? -1
 }
 // Keep or Drop. The same answer twice takes it back. A first answer, one step at a time, moves on to the next step left.
@@ -60,14 +63,15 @@ function undo() {
   tellStep('Undone. ' + tally())
 }
 function toNext() {
+  if (!cur() && bigLeft().length) bigFirst(true)
   const i = nextLeft(cur())
   if (i < 0) return
   play(false); goTo(i, true)
   toHeading()
   tellStep()
 }
-const redraw = () => { if (atRest()) drawStage(); drawSide(); drawTicks(); drawReview() }
-const tally = () => toDecide.length - left().length + ' of ' + toDecide.length + ' decided'
+const redraw = () => { if (listing()) drawStage(); drawSide(); drawTicks(); drawReview() }
+const tally = () => first && bigLeft().length ? biggest.size - bigLeft().length + ' of the ' + biggest.size + ' biggest decided' : toDecide.length - left().length + ' of ' + toDecide.length + ' decided'
 
 function drawReview() {
   markWall(); drawWords(); drawLive()
@@ -87,7 +91,7 @@ function drawReview() {
   $('dropsum').replaceChildren(el('strong', { textContent: tally() }))
   $('todo').hidden = !open || isLeft(s) || (all && some > 0)
   const mine = left().every((x) => x.answers.length) // all that is left is what the review asked for
-  $('todo').textContent = back && !cur() && open && mine ? 'Look at your change' + (open > 1 ? 's' : '') : open < toDecide.length ? 'Next to decide' : 'Start deciding'
+  $('todo').textContent = !cur() && bigLeft().length ? (bigLeft().length < biggest.size ? 'Go on with' : 'Start with') + ' the ' + biggest.size + ' biggest' : back && !cur() && open && mine ? 'Look at your change' + (open > 1 ? 's' : '') : open < toDecide.length ? 'Next to decide' : 'Start deciding'
   if ($('finish').open) drawFinish()
 }
 

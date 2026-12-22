@@ -39,15 +39,15 @@ const visitHere = () => visit(atAll() ? folded.map((i) => steps[i]) : [here()])
 const count = (n, word) => n + ' ' + word + (n === 1 ? '' : 's')
 const day = (d) => d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }), clock = (d) => d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
 const moment = (d) => day(d) + ', ' + clock(d)
-function roundRow(s) {
+function roundRow(s, why = '') {
   const what = choice(s), fresh = isNew.has(s.sha), says = what === 'drop' ? 'Dropped' : noteOf(s) ? 'To change' : what === 'keep' ? 'Kept' : s.gone >= 0 ? 'Taken out' : askOf(s)?.by.length ? 'Changed' : fresh ? 'New' : ''
   const b = el('button', { className: ['told-round', fresh && 'new', what].filter(Boolean).join(' '), onclick: () => { play(false); goTo(steps.indexOf(s)); $('side').querySelector('h2').focus() } },
-    el('span', { className: 'n', textContent: s.kind === 'round' ? s.n : '' }), el('strong', { textContent: plainName(s).name }), says ? el('span', { className: 'says', textContent: says }) : null)
-  b.setAttribute('aria-label', label(s) + ': ' + s.title + (says ? ', ' + says.toLowerCase() : ''))
+    el('span', { className: 'n', textContent: s.kind === 'round' ? s.n : '' }), el('strong', { textContent: plainName(s).name }), says ? el('span', { className: 'says', textContent: says }) : null, why ? el('span', { className: 'note', textContent: why }) : null)
+  b.setAttribute('aria-label', label(s) + ': ' + s.title + (says ? ', ' + says.toLowerCase() : '') + (why ? '. ' + why : ''))
   return el('li', {}, b)
 }
 function opening() {
-  const [start, ...rest] = steps, rounds = rest.filter((s) => s.kind === 'round'), others = rest.filter((s) => s.kind !== 'round')
+  const [start, ...rest] = steps, lead = [...biggest].map((i) => steps[i]), rounds = rest.filter((s) => s.kind === 'round'), more = rounds.filter((s) => !lead.includes(s)), others = rest.filter((s) => s.kind !== 'round' && !lead.includes(s))
   const built = el('p', { className: 'note', textContent: (going() ? rhythm() : 'This page was made ' + moment(new Date(run.built)) + '.') + (run.ended ? '' : ' Newer rounds show up here by themselves.') })
   const link = commitLink(start)
   if (!rest.length) return [el('div', { className: 'kind', textContent: 'Start, ' + moment(new Date(start.date)) }), el('h2', { tabIndex: -1, textContent: 'No rounds yet' }),
@@ -61,8 +61,10 @@ function opening() {
   }
   out.push(el('div', { className: 'kind', textContent: moment(began) + ' to ' + (day(began) === day(to) ? clock(to) : moment(to)) }),
     ...(run.sent ? hello() : [el('h2', { tabIndex: -1, textContent: count(rounds.length, 'round') + (all ? ' changed ' + reworked.length + ' of ' + count(all, 'screen') : '') })]),
-    el('ol', { className: 'story' }, ...rounds.map(roundRow)))
-  if (others.length) out.push(el('details', { open: others.some((s) => isNew.has(s.sha)) }, el('summary', { textContent: count(others.length, 'other ' + COMMIT) }), el('ol', { className: 'story' }, ...others.map(roundRow))))
+    ...(lead.length ? [el('h3', { textContent: 'The ' + lead.length + ' biggest' }), el('p', { className: 'note', textContent: 'By how much of the screen is new' + (run.sent ? '' : ' and how hard they are to take out later') + ', not by how good they are. Decide on these, and the others wait in one list for one answer.' }),
+      el('ol', { className: 'story' }, ...lead.map((s) => roundRow(s, whyBig(steps.indexOf(s))))), el('h3', { textContent: 'The other ' + count(more.length, 'round') })] : []),
+    el('ol', { className: 'story' }, ...more.map((s) => roundRow(s))))
+  if (others.length) out.push(el('details', { open: others.some((s) => isNew.has(s.sha)) }, el('summary', { textContent: count(others.length, 'other ' + COMMIT) }), el('ol', { className: 'story' }, ...others.map((s) => roundRow(s)))))
   out.push(built, ...(run.sent ? [] : [link]))
   return out
 }

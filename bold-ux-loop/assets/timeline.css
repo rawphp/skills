@@ -100,8 +100,11 @@ body.plain .areas{display:none}.gliding .areas{visibility:hidden}
 /* The commits no picture shows, listed where the picture would be. */
 .rest{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:4px 0 24px}.rest>*{max-width:760px;margin-inline:auto}
 .rest h3{font-size:.8125rem;font-weight:600;color:var(--soft);margin-block:20px 4px;padding:0 14px}.rest h3:first-child{margin-top:8px}.rest ul{list-style:none;padding:0;margin-block:0}
-.rest button{display:flex;align-items:baseline;gap:14px;width:100%;padding:9px 14px;background:none;text-align:left;line-height:1.4}.rest button:hover{background:var(--fill)}.rest button[aria-current=true]{background:var(--bg)}.rest button:focus-visible{outline-offset:-2px}
-.rest button>:first-child{flex:1}.rest strong{font-weight:400;overflow-wrap:anywhere}.rest .note{display:block;margin:1px 0 0}.rest .keep .says{color:var(--keep)}.rest .drop .says{color:var(--drop)}.rest .drop strong{text-decoration:line-through;text-decoration-color:var(--drop)}
+.rest li button{display:flex;align-items:baseline;gap:14px;width:100%;padding:9px 14px;background:none;text-align:left;line-height:1.4}.rest li button:hover{background:var(--fill)}.rest li button[aria-current=true]{background:var(--bg)}.rest li button:focus-visible{outline-offset:-2px}
+.rest li button>:first-child{flex:1}.rest strong{font-weight:400;overflow-wrap:anywhere}.rest .note{display:block;margin:1px 0 0}.rest .keep .says{color:var(--keep)}.rest .drop .says{color:var(--drop)}.rest .drop strong{text-decoration:line-through;text-decoration-color:var(--drop)}
+/* With the biggest first, the others by their pictures. */
+.rest>:is(.top,.wall){max-width:none}.rest .top{display:flex;align-items:center;gap:14px;margin-bottom:10px}.rest .top h3{flex:1;margin:0;padding:0}
+.rest .wall button{align-self:start}.rest .wall{grid-template-columns:repeat(auto-fill,minmax(min(158px,30%),1fr));gap:14px;padding:2px}.rest .wall .name{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}.rest .wall .says{margin-left:6px;font-weight:600}
 #all{margin:-4px 0 12px}
 /* The sheet: the notes, and under them the choice. */
 aside,#review{background:var(--bg);margin-right:16px}
@@ -116,7 +119,7 @@ aside h2.long{font-size:1rem;line-height:1.4;letter-spacing:0;text-wrap:pretty}
 .commit button{background:none;color:var(--soft);padding:6px 8px}.commit button:hover{color:var(--ink)}
 .meta{margin:0}.note{margin:0 0 16px}
 .prose{white-space:pre-line;overflow-wrap:anywhere;margin:0 0 14px}
-aside h3{font-size:.8125rem;font-weight:600;margin:18px 0 4px}aside h3+div{color:var(--soft)}
+aside h3{font-size:.8125rem;font-weight:600;margin:18px 0 4px}aside h3+div{color:var(--soft)}aside h3+.note{margin-bottom:8px}
 aside div>.prose{margin:0 0 8px}#notes{margin-top:14px}#notes .prose{margin:4px 0 8px}
 summary{cursor:pointer;min-height:36px;padding:7px 0}summary::marker{color:var(--soft);font-size:.8em}
 .tied{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:4px 0 10px}
@@ -127,7 +130,7 @@ summary{cursor:pointer;min-height:36px;padding:7px 0}summary::marker{color:var(-
 /* The start step: every round by name, and what landed since the last visit. */
 .story{list-style:none;margin:0 -8px 14px;padding:0}
 .told-round{display:grid;grid-template-columns:2.2ch minmax(0,1fr) auto;gap:0 10px;align-items:baseline;width:100%;background:none;padding:7px 8px;text-align:left;line-height:1.35}
-.told-round:hover{background:var(--fill)}
+.told-round .note{grid-column:2/4;margin:1px 0 0}.told-round:hover{background:var(--fill)}
 .told-round strong{font-weight:400;overflow-wrap:anywhere}.told-round .n,.says{color:var(--soft);font-variant-numeric:tabular-nums;font-size:.8125rem}.told-round .n{text-align:right}
 .told-round.new :is(strong,.says){color:var(--ink);font-weight:600}.told-round.keep .says{color:var(--keep)}.told-round.drop .says{color:var(--drop)}
 /* After a review: each request, in the words it was made in, with the place as it is now. */

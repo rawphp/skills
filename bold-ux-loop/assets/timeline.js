@@ -21,6 +21,7 @@ const label = (s) => s.kind === 'start' ? 'Start' : s.answers.length ? 'Your cha
 /*LIVE*/
 /*SET*/
 /*REST*/
+/*FIRST*/
 
 let follow = true // all screens, each step at the one it changed most; false keeps to the one picked in the list
 let view = run.views[0]
@@ -188,9 +189,9 @@ function drawStage(flipped = 0) {
   const i = cur(), over = !i && !timer && hasNow(view), shown = view.at[over ? newest : i], stage = $('stage')
   stage.turn = null; stage.cut = flipped; stage.both = false
   drawSet()
-  $('whole').hidden = !i && follow
-  $('app').classList.toggle('listing', atRest())
-  if (atRest()) return drawRest()
+  $('whole').hidden = !i && follow && !first
+  $('app').classList.toggle('listing', listing())
+  if (listing()) return drawRest()
   if (alone) { $('app').style.setProperty('--tall', .75); return stage.replaceChildren(noPictures()) }
   if (wallOn()) return drawWall()
   // On a phone the picture is as wide as the page, so its shape sets how tall the stage is.
@@ -364,10 +365,11 @@ const jump = (p, row = -1) => {
 }
 function reorder() {
   const keep = cur()
+  refold(first && follow && biggest)
   const rounds = steps.map((_, i) => i).filter((i) => !isFolded.has(i))
-  order = !follow ? moments(view) : [...rounds, ...(seeRest ? folded.slice(0, 1) : [])]
+  order = !follow ? moments(view) : [...rounds, ...(seeRest || first ? folded.slice(0, 1) : [])]
   $('track').style.height = 'calc(100vh + ' + (order.length - 1) * STEP + 'px)'
-  jump(posOf(keep) >= 0 ? posOf(keep) : Math.max(0, order.findLastIndex((i) => i <= keep && !isFolded.has(i))))
+  jump(posOf(keep) >= 0 ? posOf(keep) : Math.max(0, order.findLastIndex((i) => i <= keep && !isFolded.has(i))), isFolded.has(keep) && !bare.has(keep) ? keep : -1)
 }
 function play(on) {
   clearInterval(timer)
@@ -391,7 +393,7 @@ addEventListener('scroll', () => {
 }, { passive: true })
 for (const kind of ['wheel', 'touchstart']) addEventListener(kind, () => timer && play(false), { passive: true })
 /*KEYS*/
-$('whole').onclick = () => { play(false); follow = true; reorder(); jump(0); toHeading() }
+$('whole').onclick = () => { play(false); bigFirst(false); jump(0); toHeading() }
 $('prev').onclick = () => { play(false); jump(pos - 1) }
 $('next').onclick = () => { play(false); jump(pos + 1) }
 $('play').onclick = () => play(!timer)

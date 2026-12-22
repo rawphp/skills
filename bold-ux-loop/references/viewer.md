@@ -11,22 +11,23 @@ One HTML page per run. It steps through every round from the start state to the 
 3. Open it: `open <loop>/timeline.html`. It loads its pictures from the loop folder, so the page alone is no use to anybody else. The build also writes `timeline-latest.js`, by which a page that is open learns of a newer one.
 4. For a colleague, a client or anybody else, build with `--send`: it also writes a zip in the loop folder with the page and its pictures, and nothing else of the run. Don't send the loop folder itself: its `BRIEF.md`, `RUNBOOK.md` and `scratch/` are private. The copy says what it is, leaves out merge costs, and its **Finish** gives a reply to send back. Tell the user its size, to unpack it before opening, that it is for a computer (a phone's file viewer may not show the pictures), and that the rounds' notes and screenshots go along as they are, so look through them first.
 
-Tell the user this much, no more: it opens on the whole run, start and now. The space bar shows everything in turn; scroll, the arrow keys or the film go by round. `K` keeps, `D` drops, `C` says what to change and a press on the picture marks where. `B` flips before and after, `V` shows the next picture. The list at the top keeps to one screen; **Play** goes through it. **Finish** copies the request to paste back. It saves as they go. For a long run, suggest **Every round** first.
+Tell the user this much, no more: it opens on the whole run, start and now. The space bar shows everything in turn; scroll, the arrow keys or the film go by round. `K` keeps, `D` drops, `C` says what to change and a press on the picture marks where. `B` flips before and after, `V` shows the next picture. The list at the top keeps to one screen; **Play** goes through it. **Finish** copies the request to paste back. It saves as they go. A long run offers its 8 biggest changes first, then one answer for the rest.
 
 What they may ask about:
 
 | They see | It means |
 |---|---|
-| Outlines | New or changed here, and the words under the picture say where; dashed on the before picture: changed or taken away. Content that was only pushed along is not outlined. |
-| "Only live content changed" | A clock or terminal that changes at most steps, not this round's work. |
+| Outlines | New or changed here, and the words under the picture say where; dashed on the before picture: changed or taken away. What only moved is not outlined. |
+| "Only live content changed" | A clock or terminal, not this round's work. |
 | Small pictures beside the big one | The other views the round changed and its own shots and clips. |
 | All screens, in the list at the top | Each step at the screen it changed most. Pick a name to keep to that screen: its start and now, then only the steps that changed it. |
-| Play | Goes through the steps on the film, each change fading in: the whole run, or one screen growing. |
+| Play | Goes through the steps on the film, each change fading in. |
 | Before, Both, After | The step's picture without the change, with a line to drag between the two (side by side for phone screens), and with it. Both stays on from step to step. |
 | "comes out cleanly", "hand merge" under Drop | Whether later rounds changed the same lines, and how many places. Arrows on the film go to those rounds. It knows lines of code only: a later round can still use a dropped feature. |
-| Film | Green bar: kept. Sunk with a red line: dropped. Dot: a round nothing in the pictures shows. The last stop, `+11`, holds the commits no picture shows. |
-| "11 commits no picture shows" | Fixes, tests, docs and merges that changed nothing in the pictures, after the rounds, whenever they landed. Keep or Drop answers for all that are left; press one to read it and decide on it alone. |
-| A picture pressed, or two fingers on it | It opens close up at the change. Pinch, drag, press twice for closer or the full width. Words written there mark a place more exactly than on the page. |
+| Film | Green bar: kept. Sunk with a red line: dropped. Dot: a round nothing in the pictures shows. The last stop, `+11`: fixes, tests, docs and merges no picture shows. |
+| "11 commits no picture shows", "The other 35 changes" | The last stop: Keep or Drop answers for all that are left; press one to decide on it alone. |
+| "The 8 biggest" | From 14 changes on: the most new on screen, or the hardest to take out later. No verdict. **Whole run** goes back to every round. |
+| A picture pressed, or two fingers on it | It opens close up at the change. Pinch, drag, press twice. Words written there mark a place more exactly than on the page. |
 | New, or a number in the tab's title | Landed since they were last here, in this browser, and not looked at yet. |
 | "Round 7 is in", "Up to date" | A page left open finds each rebuild by itself, within about 20 seconds. In the background it updates and keeps their place; while they look it offers **Show it**. With everything decided it waits, and opens the next round when it lands. Built with `--done` (the loop's last build), it stops waiting; without it, that takes 2 to 12 quiet hours. |
 | "The pictures are not here", "is missing" | The page was opened without its folder, or without some of the pictures. From a zip: unpack first. Otherwise make a copy with `--send`. |

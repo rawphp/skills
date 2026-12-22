@@ -69,8 +69,8 @@ function answered() {
   const all = steps.slice(1, back.at + 1)
   return [el('div', { className: 'kind', textContent: 'After your review' }), el('h2', { tabIndex: -1, textContent: says || count(others.length, 'commit') + ' since' }),
     ...part('Not done', missing, row), ...part('Changed', changes, row), ...part('Taken out', out, row),
-    ...(others.length ? [el('h3', { textContent: 'Also done' }), el('ol', { className: 'story' }, ...others.map(roundRow))] : []),
-    el('details', {}, el('summary', { textContent: 'The whole run, ' + count(all.length, 'step') }), el('ol', { className: 'story' }, ...all.map(roundRow))),
+    ...(others.length ? [el('h3', { textContent: 'Also done' }), el('ol', { className: 'story' }, ...others.map((s) => roundRow(s)))] : []),
+    el('details', {}, el('summary', { textContent: 'The whole run, ' + count(all.length, 'step') }), el('ol', { className: 'story' }, ...all.map((s) => roundRow(s)))),
     el('p', { className: 'note', textContent: 'This page was made ' + moment(new Date(run.built)) + ', from ' + run.branch + '.' })]
 }
 

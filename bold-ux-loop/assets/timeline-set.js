@@ -29,7 +29,7 @@ function nextChanged() {
   if (held) $('set').querySelector('[aria-current=true]')?.focus()
 }
 function drawSet() {
-  const i = cur(), box = $('set'), list = worth(i), now = onShow(), there = list.some((v) => inSet(v).src === now)
+  const i = cur(), box = $('set'), list = listing() ? [] : worth(i), now = onShow(), there = list.some((v) => inSet(v).src === now)
   const shown = list.length > 1 || (list.length && !there) ? list : []
   if (box.hidden = !follow) return // one screen: that one
   box.hidden = alone || !shown.length && (wallOn() || narrow.matches || !setOf.some((s) => s.length > 1))

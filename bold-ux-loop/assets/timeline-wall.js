@@ -21,14 +21,27 @@ function layWall(n, width, height, gap) {
   return best
 }
 function cutsOf(i, v, wide) {
-  const key = i + ' ' + v.id
+  const key = i + ' ' + v.id + ' ' + wide
   // One after the other: forty full screenshots at once would stall the page.
   if (!cuts.has(key)) cuts.set(key, queue = queue.then(async () => {
-    if (!wallOn()) return void cuts.delete(key) // somebody moved on: later, when they are back
+    if (!wallOn() && !listing()) return void cuts.delete(key) // somebody moved on: later, when they are back
     const frame = v.frames[i], old = wasAt(v, i), part = frame.w ? closeUp(frame, v.areas[i]) : [0, 0, 1], size = Math.round(wide * Math.min(2, devicePixelRatio))
     return Promise.all([cutOut(frame, part, size), old && old.src !== frame.src ? cutOut(old, alike(frame, old) ? part : [0, 0, 1], size).catch(() => null) : null])
   }).catch(() => null))
   return cuts.get(key)
+}
+// One round: the place it changed most, which shows what it was once and then what it is.
+function tile(i, v, wide) {
+  const stage = $('stage'), s = steps[i], box = el('span', { className: 'close' }), b = el('button', { type: 'button', value: i, title: s.title, onclick: () => { play(false); goTo(i) } }, box, el('span', { className: 'name' }, el('b', { textContent: s.n ?? '' }), wide < 150 ? null : el('strong', { textContent: plainName(s).name })))
+  b.step = i
+  cutsOf(i, v, wide).then((both) => {
+    if (!both || !b.isConnected) return
+    const [now, was] = both, old = was && el('span', { className: 'old' }, was), key = i + ' ' + v.id
+    box.replaceChildren(now, ...(old ? [old] : []))
+    if (old && !swept.has(key) && !stage.cut && !matchMedia('(prefers-reduced-motion:reduce)').matches) old.animate([{ clipPath: 'inset(0)' }, { clipPath: 'inset(0 100% 0 0)' }], { duration: 700, delay: 600, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'backwards' })
+    swept.add(key)
+  })
+  return b
 }
 function drawWall() {
   const stage = $('stage'), list = wallViews().flatMap((v, i) => v ? [[i, v]] : []), n = list.length, gap = narrow.matches ? 6 : 14
@@ -40,18 +53,7 @@ function drawWall() {
   stage.replaceChildren(el('figure', {}, el('div', { className: 'room' }, wall), el('figcaption', {}, says, list.some(([i, v]) => wasAt(v, i)) ? swap(stage, 'Switch every round between before and after', turn) : '')))
   const room = wall.parentNode, lay = layWall(n, room.clientWidth, room.clientHeight, gap)
   wall.style.cssText = 'gap:' + gap + 'px;grid-template-columns:repeat(' + lay.cols + ',' + lay.wide + 'px)'
-  for (const [i, v] of list) {
-    const s = steps[i], box = el('span', { className: 'close' }), b = el('button', { type: 'button', title: s.title, onclick: () => goTo(i) }, box, el('span', { className: 'name' }, el('b', { textContent: s.n }), lay.wide < 150 ? null : el('strong', { textContent: s.title })))
-    b.step = i
-    wall.append(b)
-    cutsOf(i, v, lay.wide).then((both) => {
-      if (!both || !b.isConnected) return
-      const [now, was] = both, old = was && el('span', { className: 'old' }, was), key = i + ' ' + v.id
-      box.replaceChildren(now, ...(old ? [old] : []))
-      if (old && !swept.has(key) && !stage.cut && !matchMedia('(prefers-reduced-motion:reduce)').matches) old.animate([{ clipPath: 'inset(0)' }, { clipPath: 'inset(0 100% 0 0)' }], { duration: 700, delay: 600, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'backwards' })
-      swept.add(key)
-    })
-  }
+  wall.append(...list.map(([i, v]) => tile(i, v, lay.wide)))
   turn(0)
   markWall()
 }

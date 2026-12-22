@@ -29,7 +29,7 @@ function quiet() {
 }
 function update(go) {
   const put = { go: go ?? (waiting() && newest ? 'next' : null), at: cur(), sha: steps[cur()].sha, all: atAll(), view: follow ? null : view.id, picture: onShow(), cut: $('stage').cut, scroll: $('side').scrollTop,
-    open: [...$('side').querySelectorAll('details[open]>summary')].map((e) => e.textContent), mark: $('mark').checked, both, undone }
+    open: [...$('side').querySelectorAll('details[open]>summary')].map((e) => e.textContent), mark: $('mark').checked, both, first, undone }
   try { if (fresh.branch === run.branch && newest) sessionStorage.setItem(PLACE, JSON.stringify(put)) } catch {}
   location.reload()
 }
@@ -40,9 +40,10 @@ function putBack() {
   if (!was) return false
   undone = was.undone
   both = !!was.both
+  first = !!was.first && biggest.size > 0
   if ($('mark').checked !== was.mark) $('mark').click()
   if (was.view) { view = run.views.find((v) => v.id === was.view) ?? view; follow = view.id !== was.view }
-  const same = steps.findIndex((s) => was.sha && s.sha === was.sha), first = steps.findIndex((s) => unseen.has(s.sha)), next = was.go === 'new' ? first : was.go ? nextLeft(same) : -1
+  const same = steps.findIndex((s) => was.sha && s.sha === was.sha), landedAt = steps.findIndex((s) => unseen.has(s.sha)), next = was.go === 'new' ? landedAt : was.go ? nextLeft(same) : -1
   stayed = true
   reorder()
   goTo(next >= 0 ? next : same >= 0 ? same : Math.min(was.at, newest), next >= 0 || was.all)
