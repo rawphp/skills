@@ -1,0 +1,117 @@
+#!/usr/bin/env node
+// Build the time-travel viewer for one run, old or new, finished or still going.
+// Usage: timeline.mjs <loop folder> [--branch <ref>] [--base <ref>] [--repo <path>]
+// Writes <loop>/timeline.html, which loads its pictures from the loop folder beside it.
+import { createHash } from 'node:crypto'
+import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { dirname, join, relative } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { git, listFiles, loadRun, parseArgs, tryGit, undo } from './run.mjs'
+
+const { loop, flags } = parseArgs(process.argv.slice(2), 'usage: timeline.mjs <loop folder> [--branch <ref>] [--base <ref>] [--repo <path>]')
+const run = await loadRun(loop, flags)
+const { repo, steps } = run
+
+const picture = (file) => ({
+  src: relative(loop, file).split('/').map(encodeURIComponent).join('/'),
+  hash: createHash('sha1').update(readFileSync(file)).digest('hex').slice(0, 12),
+})
+
+// --- git facts per step ---
+const github = tryGit(repo, 'remote', 'get-url', 'origin')?.match(/github[^:/]*[:/]([^/]+\/[^/]+?)(?:\.git)?$/)?.[1]
+const unpushed = new Set((tryGit(repo, 'rev-list', run.tip, '--not', '--remotes') ?? '').split('\n'))
+for (const s of steps) {
+  s.url = github && s.sha ? `https://github.com/${github}/commit/${s.sha}` : null
+  s.pushed = !!s.sha && !unpushed.has(s.sha)
+  if (!s.sha || s.kind === 'start') continue
+  if (s.kind === 'merge') { s.mergedFiles = git(repo, 'diff', '--name-only', '--no-renames', `${s.sha}^1`, s.sha).split('\n'); continue }
+  const stat = git(repo, 'diff-tree', '-r', '--no-commit-id', '--numstat', '--no-renames', s.sha).split('\n').filter(Boolean).map((l) => l.split('\t'))
+  s.files = stat.map((l) => l[2])
+  s.added = stat.reduce((n, l) => n + (+l[0] || 0), 0)
+  s.removed = stat.reduce((n, l) => n + (+l[1] || 0), 0)
+}
+steps.forEach((s, i) => {
+  if (!s.files) return
+  s.gone = steps.findIndex((o) => o.reverts === s.sha)
+  if (s.kind === 'revert') return
+  const clash = undo(repo, run.tip, s.sha).files ?? []
+  s.clash = clash
+  s.blockers = steps.flatMap((o, j) => (j > i && o.kind !== 'revert' && (o.files ?? o.mergedFiles)?.some((f) => clash.includes(f)) ? [j] : []))
+})
+
+// --- pictures ---
+const views = []
+const frameDir = join(loop, 'frames')
+const known = run.config?.views ?? []
+const ids = new Set(known.map((v) => v.id))
+if (existsSync(frameDir)) for (const s of steps) if (s.sha) for (const f of listFiles(join(frameDir, s.sha))) ids.add(f.replace(/\.png$/, ''))
+for (const id of ids) {
+  const frames = steps.map((s) => {
+    const file = s.sha && join(frameDir, s.sha, `${id}.png`)
+    return file && existsSync(file) ? picture(file) : null
+  })
+  if (frames.some(Boolean)) views.push({ id, name: known.find((v) => v.id === id)?.name ?? id, frames })
+}
+
+// The rounds' own shots: shots/round-NN-<label>.<ext>
+const shots = new Map()
+const shotDir = join(loop, 'shots')
+for (const f of listFiles(shotDir).sort()) {
+  const m = f.match(/^round-?0*(\d+)[-_](.+)\.(png|jpe?g|webp|mp4|webm)$/i)
+  if (!m) continue
+  const list = shots.get(+m[1]) ?? shots.set(+m[1], []).get(+m[1])
+  list.push({ label: m[2], video: /mp4|webm/i.test(m[3]), at: statSync(join(shotDir, f)).mtimeMs, ...picture(join(shotDir, f)) })
+}
+const side = /before|walk|start|seed|error|empty/i
+const variant = /dark|light|phone|390|mobile|large|xxxl/i
+const hero = (list) => {
+  const stills = list.filter((s) => !s.video)
+  const done = stills.filter((s) => !side.test(s.label))
+  const plain = done.filter((s) => !variant.test(s.label))
+  return ['after', 'final', 'end'].map((l) => done.find((s) => s.label === l)).find(Boolean)
+    ?? [...(plain.length ? plain : done.length ? done : stills)].sort((a, b) => b.at - a.at)[0] ?? null
+}
+const before = (list) => list.find((s) => s.label === 'before') ?? list.find((s) => /^(before|start|walk)/.test(s.label) && !s.video) ?? null
+const strip = (s) => s && { src: s.src, hash: s.hash }
+for (const s of steps) s.shots = (shots.get(s.round?.n) ?? []).map(({ label, video, src }) => ({ label, video, src }))
+
+const fixed = views.length > 0
+if (shots.size) {
+  const own = {
+    id: 'rounds', name: fixed ? "Each round's own shots" : 'Every round', own: true,
+    frames: steps.map((s, i) => {
+      if (s.round) return strip(hero(shots.get(s.round.n) ?? []))
+      return i === 0 ? strip(before(shots.get(Math.min(...shots.keys())))) : null
+    }),
+    before: steps.map((s) => (s.round ? strip(before(shots.get(s.round.n) ?? [])) : null)),
+  }
+  views.push(own)
+  // A run from before fixed views: labels most rounds used are the closest thing to one.
+  if (!fixed) {
+    const labels = new Map()
+    for (const list of shots.values()) for (const s of list) if (!s.video && !side.test(s.label)) labels.set(s.label, (labels.get(s.label) ?? 0) + 1)
+    for (const [label, count] of labels) {
+      if (count < 3 || count < shots.size / 3) continue
+      const frames = steps.map((s) => strip((shots.get(s.round?.n) ?? []).find((x) => x.label === label)) ?? null)
+      if (frames.every((f, i) => !f || f.src === own.frames[i]?.src)) continue
+      views.push({ id: `label-${label}`, name: label[0].toUpperCase() + label.slice(1).replaceAll('-', ' '), own: true, frames })
+    }
+  }
+}
+
+const data = {
+  title: run.title, loop, branch: run.branch, github: github ?? null, fixed, views,
+  dropScript: join(dirname(fileURLToPath(import.meta.url)), 'drop.mjs'),
+  steps: steps.map(({ round, files, mergedFiles, merge, ...s }) => ({
+    ...s, n: round?.n ?? null, title: round?.title ?? s.subject, screens: round?.screens ?? '', what: round?.what ?? '', loose: round?.loose ?? '',
+    fileCount: files?.length ?? 0,
+  })),
+}
+const template = readFileSync(new URL('../assets/timeline.html', import.meta.url), 'utf8')
+const out = join(loop, 'timeline.html')
+writeFileSync(out, template.replace('/*DATA*/null', () => JSON.stringify(data).replace(/</g, '\\u003c')))
+
+const uncaptured = fixed ? steps.filter((s) => s.sha && !existsSync(join(frameDir, s.sha))) : []
+console.log(`${out}\n${steps.length - 1} steps after the start, ${views.length} views${fixed ? '' : ' (no fixed views in this run: using the rounds\' own shots)'}`)
+if (uncaptured.length) console.log(`WARN no frames for ${uncaptured.length} steps: ${uncaptured.map((s) => s.sha.slice(0, 9)).join(' ')}`)
+if (!views.length) { console.log('FAIL no pictures found'); process.exit(1) }
