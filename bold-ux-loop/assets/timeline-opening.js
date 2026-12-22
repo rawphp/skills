@@ -1,0 +1,76 @@
+// --- the start step: what the whole run did, and what is new since the last visit ---
+// Joined into timeline.js. For somebody who did not watch the run: the app at the start and now in one picture, and
+// every round by name beside it.
+const newest = steps.length - 1
+// The views the run changed, and of those the ones that look different now than at the start, the most different first.
+const reworked = run.views.filter((v) => !v.own && v.hits.some((hit, i) => hit && i && v.prev[i] >= 0 && !v.live[i]))
+const between = (v) => { const now = v.frames.findLast(Boolean); return v.frames[0] && run.changes[v.frames[0].hash + ' ' + now.hash] }
+const apart = (v) => { const found = between(v); return found && !any(found) ? 0 : found?.area ?? 1 }
+const spans = reworked.filter((v) => v.frames[0] && v.frames[0].hash !== v.frames[v.at[newest]].hash && apart(v)).sort((a, b) => apart(b) - apart(a))
+// Views are listed in order of importance, so the first with about the biggest difference leads.
+const face = run.views.find((v) => spans.includes(v) && apart(v) >= apart(spans[0]) / 2)
+if (face) { spans.splice(spans.indexOf(face), 1); spans.unshift(face); leads[0] = face }
+// The rounds' own shots may be of any screen, so they cannot stand for the start and now of one.
+const hasNow = (v) => newest > 0 && !v.own && !!v.frames[0]
+// The views worth going through at a step.
+const worth = (i) => i ? changed[i] : spans
+
+// A step is new when the page was opened before without it, and stays new until somebody has been there.
+// Opened before the first round there was nothing to compare with, so then none is.
+const isNew = new Set(), unseen = new Set()
+{
+  const last = load(KEY + ':seen'), known = new Set(last?.known)
+  for (const { sha } of toDecide) if (known.size && (!known.has(sha) || last.unseen?.includes(sha))) { isNew.add(sha); unseen.add(sha) }
+  saveSeen()
+}
+function saveSeen() {
+  try { localStorage.setItem(KEY + ':seen', JSON.stringify({ known: toDecide.map((s) => s.sha), unseen: [...unseen] })) } catch {}
+}
+const visit = (s) => { if (unseen.delete(s.sha)) saveSeen() }
+
+const count = (n, word) => n + ' ' + word + (n === 1 ? '' : 's')
+const day = (d) => d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }), clock = (d) => d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+const moment = (d) => day(d) + ', ' + clock(d)
+function row(s) {
+  const what = choice(s), fresh = isNew.has(s.sha), says = what === 'keep' ? 'Kept' : what === 'drop' ? 'Dropped' : s.gone >= 0 ? 'Taken out' : fresh ? 'New' : ''
+  const b = el('button', { className: ['told-round', fresh && 'new', what].filter(Boolean).join(' '), onclick: () => { play(false); goTo(steps.indexOf(s)); $('side').querySelector('h2').focus() } },
+    el('span', { className: 'n', textContent: s.kind === 'round' ? s.n : '' }), el('strong', { textContent: s.title }), says ? el('span', { className: 'says', textContent: says }) : null)
+  b.setAttribute('aria-label', label(s) + ': ' + s.title + (says ? ', ' + says.toLowerCase() : ''))
+  return el('li', {}, b)
+}
+function opening() {
+  const [start, ...rest] = steps, rounds = rest.filter((s) => s.kind === 'round'), others = rest.filter((s) => s.kind !== 'round')
+  const built = el('p', { className: 'note', textContent: 'This page was made ' + moment(new Date(run.built)) + '. While the loop is going, refresh it to see newer rounds.' })
+  const link = commitLink(start)
+  if (!rest.length) return [el('div', { className: 'kind', textContent: 'Start, ' + moment(new Date(start.date)) }), el('h2', { tabIndex: -1, textContent: 'No rounds yet' }),
+    el('p', { className: 'prose', textContent: 'This is the app before the loop changes anything' + (run.views.length > 1 ? ', in ' + run.views.length + ' views. Pick one at the top.' : '.') + ' Each round that lands adds a step here, for you to keep or drop.' }), built, link]
+  const from = new Date(start.date), to = new Date(rest.findLast((s) => s.date)?.date ?? start.date), all = run.views.filter((v) => !v.own).length
+  const out = [], fresh = toDecide.filter((s) => isNew.has(s.sha))
+  if (fresh.length) {
+    const only = fresh.every((s) => s.kind === 'round')
+    out.push(el('div', { id: 'landed' }, el('p', { textContent: count(fresh.length, only ? 'new round' : 'new change') + ' since you last opened this page' }),
+      el('button', { textContent: 'Go to ' + (fresh.length > 1 ? 'the first' : 'it'), onclick: () => { play(false); goTo(steps.indexOf(fresh[0])) } })))
+  }
+  out.push(el('div', { className: 'kind', textContent: moment(from) + ' to ' + (day(from) === day(to) ? clock(to) : moment(to)) }),
+    el('h2', { tabIndex: -1, textContent: count(rounds.length, 'round') + (all ? ' changed ' + reworked.length + ' of ' + count(all, 'view') : '') }),
+    el('ol', { className: 'story' }, ...rounds.map(row)))
+  if (others.length) out.push(el('details', { open: others.some((s) => isNew.has(s.sha)) }, el('summary', { textContent: count(others.length, 'other commit') }), el('ol', { className: 'story' }, ...others.map(row))))
+  out.push(built, link)
+  return out
+}
+// The first time the picture shows, the start gives way to now, which also shows that the line can be dragged.
+function reveal() {
+  const stage = $('stage'), bar = stage.querySelector('.divider')
+  if (cur() || !bar || matchMedia('(prefers-reduced-motion:reduce)').matches) return
+  const picture = bar.parentNode.querySelector('.pic>img'), rest = stage.cut
+  let began = 0, last = 1
+  const move = (now) => {
+    if (!bar.isConnected || stage.cut !== last) return // somebody moved on, or took hold of the line
+    began ||= now
+    const t = Math.min(1, Math.max(0, (now - began - 500) / 900))
+    setCut(stage, last = 1 + (rest - 1) * (t * t * (3 - 2 * t)))
+    if (t < 1) requestAnimationFrame(move)
+  }
+  setCut(stage, 1)
+  picture.decode().catch(() => {}).then(() => requestAnimationFrame(move))
+}

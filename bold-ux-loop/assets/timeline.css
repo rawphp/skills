@@ -69,6 +69,16 @@ summary{cursor:pointer}
 #shots img,#shots video{width:100%;height:64px;object-fit:cover;object-position:top;display:block;background:var(--stage)}
 #shots span{display:block;padding:3px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
+/* The start step: every round by name, and what landed since the last visit. */
+.story{list-style:none;margin:0 -8px 14px;padding:0}aside h2{outline:0}
+.told-round{display:grid;grid-template-columns:2.6ch minmax(0,1fr) auto;gap:0 8px;align-items:baseline;width:100%;border:0;border-radius:8px;padding:7px 8px;text-align:left;line-height:1.35}
+.told-round:hover{background:color-mix(in srgb,var(--on) 10%,var(--bg))}
+.told-round strong{font-weight:400;overflow-wrap:anywhere}.told-round .n,.says{color:var(--soft);font-variant-numeric:tabular-nums;font-size:13px}.told-round .n{text-align:right}
+.new .says{color:var(--on);font-weight:600}.told-round.keep .says{color:var(--keep);font-weight:400}.told-round.drop .says{color:var(--drop);font-weight:400}.told-round.new strong{font-weight:600}
+#landed{display:flex;align-items:center;gap:10px;margin:0 0 14px;padding:10px 12px;border-radius:8px;background:color-mix(in srgb,var(--on) 12%,var(--bg))}#landed p{flex:1;margin:0;line-height:1.35}#landed button{flex:none;background:var(--bg)}
+#ticks b.new{color:var(--on);font-weight:700}
+html.empty :is(footer,#whole,#opener){display:none}
+
 #board{grid-area:2/1/3/3;overflow-y:auto;overscroll-behavior:contain;background:var(--stage);padding:16px;--cut:0}
 #board ul{list-style:none;margin:0;padding:0}
 #board .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,310px),1fr));gap:16px}

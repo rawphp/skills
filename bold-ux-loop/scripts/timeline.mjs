@@ -108,11 +108,13 @@ if (shots.size) {
 // --- where each picture changed --- (answers from the last build are reused: only new pictures cost time)
 const COMPARED = 4 // raise it when changes.mjs gives different answers
 const chain = (list) => list.filter(Boolean).map(({ hash }) => ({ hash, file: files.get(hash) }))
-const changes = await changedAreas(views.flatMap((v) => (v.before ? v.frames.map((f, i) => chain([v.before[i], f])) : v.own ? [] : [chain(v.frames)])),
+// A fixed view is also compared from the start to now, for the page's opening.
+const ends = (list) => (list[0] ? [list[0], list.findLast(Boolean)] : [])
+const changes = await changedAreas(views.flatMap((v) => (v.before ? v.frames.map((f, i) => chain([v.before[i], f])) : v.own ? [] : [chain(v.frames), chain(ends(v.frames))])),
   last?.compared === COMPARED ? last.changes : {})
 
 const data = {
-  title: run.title, loop, branch: run.branch, github: github ?? null, fixed, views, compared: COMPARED, changes, tied: TIED, tip: run.tip,
+  title: run.title, loop, branch: run.branch, github: github ?? null, fixed, views, compared: COMPARED, changes, tied: TIED, tip: run.tip, built: new Date().toISOString(),
   dropScript: join(dirname(fileURLToPath(import.meta.url)), 'drop.mjs'),
   steps: steps.map(({ round, files, mergedFiles, merge, ...s }) => ({
     ...s, n: round?.n ?? null, title: round?.title ?? s.subject, screens: round?.screens ?? '', what: round?.what ?? '', notes: digest(round?.what ?? ''), loose: round?.loose ?? '',
@@ -120,7 +122,7 @@ const data = {
   })),
 }
 const asset = (name) => readFileSync(new URL(`../assets/timeline${name}`, import.meta.url), 'utf8')
-const template = asset('.html').replace('/*CSS*/', () => asset('.css')).replace('/*JS*/', () => asset('.js')).replace('/*REVIEW*/', () => asset('-review.js')).replace('/*PICK*/', () => asset('-pick.js')).replace('/*COST*/', () => asset('-cost.js'))
+const template = asset('.html').replace('/*CSS*/', () => asset('.css')).replace('/*JS*/', () => asset('.js')).replace('/*REVIEW*/', () => asset('-review.js')).replace('/*PICK*/', () => asset('-pick.js')).replace('/*COST*/', () => asset('-cost.js')).replace('/*OPENING*/', () => asset('-opening.js'))
 writeFileSync(out, template.replace('/*DATA*/null', () => JSON.stringify(data).replace(/</g, '\\u003c')))
 
 const uncaptured = fixed ? steps.filter((s) => s.sha && !existsSync(join(frameDir, s.sha))) : []

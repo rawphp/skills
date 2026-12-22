@@ -11,6 +11,7 @@ const label = (s) => s.kind === 'start' ? 'Start' : s.kind === 'round' ? 'Round 
 /*REVIEW*/
 /*PICK*/
 /*COST*/
+/*OPENING*/
 
 let follow = true // show the view each step changed most; picking a view stays on that one
 let view = run.views[0]
@@ -138,7 +139,7 @@ function divide(fig, left, right, name) {
 }
 
 function nextChanged() {
-  const list = changed[cur()]
+  const list = worth(cur())
   view = list[(list.indexOf(view) + 1) % list.length]
   drawStage(); drawViews()
   ;($('more') ?? $('stage').querySelector('.pic')).focus()
@@ -159,21 +160,21 @@ function sayChange(found) {
 }
 
 function drawStage(flipped = 0) {
-  const i = cur(), shown = view.at[i], stage = $('stage'), others = changed[i].filter((v) => v !== view)
+  const i = cur(), over = !i && !timer && hasNow(view), shown = view.at[over ? newest : i], stage = $('stage'), others = worth(i).filter((v) => v !== view)
   let more = null
   stage.turn = null; stage.cut = flipped
   if (others.length) {
-    more = el('button', { id: 'more', title: others.map((v) => v.name).join(', ') + ' (V)', textContent: view.hits[i] ? 'Next changed view (' + others.length + ')' : 'See what changed' })
+    more = el('button', { id: 'more', title: others.map((v) => v.name).join(', ') + ' (V)', textContent: !i || view.hits[i] ? 'Next changed view (' + others.length + ')' : 'See what changed' })
     more.onclick = nextChanged
   }
   // On a phone the picture is as wide as the page, so its shape sets how tall the stage is.
   const size = view.frames[shown]
   $('app').style.setProperty('--tall', size?.w ? size.h / size.w : 1)
   if (shown < 0) return stage.replaceChildren(el('div', { className: 'none' }, el('p', { textContent: 'No screenshot of this view yet at this step. It starts at ' + label(steps[view.at.findIndex((x) => x >= 0)]).toLowerCase() + '.' }), more))
-  const frame = view.frames[shown], mode = $('mode').value, hit = i > 0 && shown === i, name = view.name + ', '
+  const frame = view.frames[shown], mode = over ? 'start' : $('mode').value, hit = i > 0 && shown === i, name = view.name + ', '
   const found = hit && mode !== 'start' ? view.areas[i] : null
   const since = hit && view.gap[i] ? ' since ' + label(steps[view.prev[i]]).toLowerCase() : ''
-  const what = !i ? 'Start'
+  const what = !i ? !over ? 'Start' : spans.includes(view) ? 'The start and now' : 'This view is the same now as at the start'
     : !hit ? !view.frames[i] ? 'No screenshot at this step. Showing ' + label(steps[shown]).toLowerCase()
       : (changed[i].length ? 'This view did not change' : liveAt(i) ? LIVE : 'No view changed at this step') + '. Same as ' + label(steps[shown]).toLowerCase()
     : view.live[i] ? LIVE
@@ -186,16 +187,17 @@ function drawStage(flipped = 0) {
     if (f !== shown) { left = view.frames[f]; leftCaption = 'First: ' + label(steps[f]).toLowerCase() }
   } else if (mode === 'before' || hit) [left, leftCaption] = beforeAt(view, shown)
   if (left?.src === frame.src) left = null
-  const inPlace = left && alike(frame, left), says = el('span', {}, what)
-  stage.two = mode !== 'one' && !!left && (!inPlace || roomForTwo(frame))
-  const alt = name + label(steps[shown])
+  if (over) leftCaption = 'Start'
+  const inPlace = left && alike(frame, left), two = mode !== 'one' && !!left && (!inPlace || roomForTwo(frame)), says = el('span', {}, over && two ? 'Now' : what)
+  stage.two = two
+  const alt = name + (over ? 'now' : label(steps[shown]))
   if (stage.two) stage.replaceChildren(figure(left, found, name + leftCaption, null, true, leftCaption), figure(frame, found, alt, inPlace ? left : null, false, says, more))
   else if (left && mode !== 'one') {
     const now = figure(frame, found, alt, left, false, says, more)
     divide(now, mode === 'start' ? 'Start' : 'Before', mode === 'start' ? 'Now' : 'After', leftCaption)
     stage.replaceChildren(now)
     // The divider starts in the middle of the biggest change, so both sides of it show at once.
-    const [x, , w] = mainPlace(found).at ?? [0, 0, 1]
+    const [x, , w] = mainPlace(over ? between(view) : found).at ?? [0, 0, 1]
     stage.cut = Math.max(.1, Math.min(.9, x + w / 2))
   } else {
     const turn = (to) => {
@@ -226,13 +228,25 @@ function drawNotes(s) {
   if ([now, why, fixed].flat().join('').length < s.what.length * .9) out.push(el('details', { id: 'notes' }, el('summary', { textContent: 'Full notes' }), texts(all)))
   return out
 }
+function commitLink(s) {
+  const sha = s.sha ?? s.loggedSha, copy = el('button', { textContent: 'Copy hash' })
+  if (!sha) return ''
+  const name = el('span', { className: 'sha', textContent: sha.slice(0, 9) })
+  copy.onclick = async () => { copy.textContent = await toClipboard(sha) ? 'Copied' : 'Copy failed' }
+  return el('div', { className: 'commit' }, s.url ? el('a', { href: s.url, target: '_blank', rel: 'noopener' }, name, ' on GitHub') : name, copy)
+}
 function drawSide() {
   const s = steps[cur()], out = []
-  if (cur() === resumed) out.push(el('p', { id: 'resumed', textContent: 'Welcome back. ' + (toDecide.length - left().length) + ' decided, ' + left().length + ' left. This is the next one.' }))
-  out.push(el('div', { className: 'kind', textContent: label(s) + (s.date ? ', ' + new Date(s.date).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '') }))
-  out.push(el('h2', { textContent: s.kind === 'start' ? 'Before the loop' : s.title }))
-  if (s.what) out.push(...drawNotes(s))
+  visit(s)
   drawCost(s)
+  if (!cur()) { $('side').replaceChildren(...opening()); $('side').scrollTop = 0; return }
+  if (cur() === resumed) {
+    const landed = left().filter((d) => isNew.has(d.sha)).length
+    out.push(el('p', { id: 'resumed', textContent: 'Welcome back. ' + (toDecide.length - left().length) + ' decided, ' + left().length + ' left' + (landed ? ', ' + landed + ' of them new' : '') + '. This is the next one.' }))
+  }
+  out.push(el('div', { className: 'kind', textContent: label(s) + (s.date ? ', ' + new Date(s.date).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '') + (isNew.has(s.sha) ? ', new since last time' : '') }))
+  out.push(el('h2', { tabIndex: -1, textContent: s.title }))
+  if (s.what) out.push(...drawNotes(s))
   if (narrow.matches) out.push(costBox)
   else if (costBox.parentNode !== $('review')) $('review').prepend(costBox)
   if (canDrop(s)) {
@@ -252,14 +266,7 @@ function drawSide() {
     out.push(el('details', { open: true }, el('summary', { textContent: "This round's own shots (" + s.shots.length + ')' }), grid))
   }
   if (s.loose) out.push(el('details', {}, el('summary', { textContent: 'Loose ends' }), prose(s.loose)))
-  const sha = s.sha ?? s.loggedSha
-  if (sha) {
-    const short = sha.slice(0, 9)
-    const copy = el('button', { textContent: 'Copy hash' })
-    copy.onclick = async () => { copy.textContent = await toClipboard(sha) ? 'Copied' : 'Copy failed' }
-    out.push(el('div', { className: 'commit' },
-      s.url ? el('a', { href: s.url, target: '_blank', rel: 'noopener' }, el('span', { className: 'sha', textContent: short }), ' on GitHub') : el('span', { className: 'sha', textContent: short }), copy))
-  }
+  out.push(commitLink(s))
   const meta = []
   if (s.fileCount) meta.push(s.fileCount + (s.fileCount === 1 ? ' file' : ' files') + ', +' + s.added + ' −' + s.removed)
   if (!s.sha) meta.push('This commit is not on ' + run.branch)
@@ -282,7 +289,7 @@ function drawTicks() {
     const text = s.kind === 'start' ? 'Start' : s.kind === 'round' ? s.n : ''
     if (text === '' || p * gap < free) return [t]
     free = p * gap + (p ? 26 : 38)
-    const b = el('b', { textContent: text }); b.style.left = x(p)
+    const b = el('b', { textContent: text, className: isNew.has(s.sha) ? 'new' : '' }); b.style.left = x(p)
     return [t, b]
   }), ...joined.map((p) => { const t = el('u', { className: 'tie' }); t.style.left = x(pos); t.style.width = x(p - pos); return t }))
   $('range').max = order.length - 1
@@ -294,7 +301,7 @@ function drawTicks() {
 function drawViews() {
   const i = cur(), list = $('views'), says = (v) => v.live[i] ? ', only live content' : !changed[i].includes(v) ? '' : v.prev[i] < 0 ? ', first screenshot' : ', changed here'
   const stay = el('optgroup', { label: 'Stay on one view' }, ...run.views.map((v) => el('option', { value: v.id, textContent: v.name + says(v) })))
-  list.replaceChildren(el('option', { value: '', textContent: follow ? view.name + (view === changed[i][0] && view.prev[i] >= 0 && !view.live[i] ? ', changed most' : '') : 'What each step changed most' }), stay)
+  list.replaceChildren(el('option', { value: '', textContent: follow ? view.name + (view === changed[i][0] && view.prev[i] >= 0 && !view.live[i] ? ', changed most' : !i && view === spans[0] ? ', changed most' : '') : 'What each step changed most' }), stay)
   list.value = follow ? '' : view.id
 }
 
@@ -452,8 +459,8 @@ function play(on) {
   timer = null
   $('play').textContent = on ? 'Pause' : 'Play the run'
   if (!on) return
-  if (pos === order.length - 1) jump(0)
   timer = setInterval(() => { jump(pos + 1); if (pos === order.length - 1) play(false) }, 1100)
+  jump(pos === order.length - 1 ? 0 : pos)
 }
 function zoom(src, video, frame, found, old, past) {
   play(false)
@@ -494,7 +501,7 @@ addEventListener('keydown', (e) => {
   else if (key === 'w') openBoard()
   else if (e.key === 'Home') jump(0)
   else if (e.key === 'End') jump(order.length - 1)
-  else if (key === 'v' && changed[cur()].some((v) => v !== view)) nextChanged()
+  else if (key === 'v' && worth(cur()).some((v) => v !== view)) nextChanged()
   else if (e.key === ' ' && !/^(BUTTON|INPUT|SUMMARY|A)$/.test(e.target.tagName)) play(!timer)
   else if (KEYS[key] && canDrop(s)) decide(cur(), KEYS[key])
   else return
@@ -528,7 +535,7 @@ $('range').onpointermove = (e) => {
 $('range').onpointerleave = () => { $('peek').hidden = true }
 addEventListener('resize', () => {
   drawTicks()
-  const frame = view.frames[view.at[cur()]], root = $('stage')
+  const frame = view.frames[view.at[cur() || (hasNow(view) ? newest : 0)]], root = $('stage')
   if (frame && root.querySelector(root.two ? 'figure + figure .old' : '.divider') && roomForTwo(frame) !== root.two) drawStage()
 })
 // On a phone Back and Forward sit beside Keep and Drop, under the thumb, and Compare moves into the options.
@@ -543,5 +550,6 @@ history.scrollRestoration = 'manual'
 document.title = run.title
 $('title').textContent = run.title
 $('title').title = run.title + ' (' + run.branch + ')'
-place(); showBoard(false); reorder(); resume()
+document.documentElement.classList.toggle('empty', !newest)
+place(); showBoard(false); reorder(); resume(); reveal()
 }
