@@ -10,6 +10,7 @@ const label = (s) => s.kind === 'start' ? 'Start' : s.kind === 'round' ? 'Round 
 
 /*REVIEW*/
 /*PICK*/
+/*COST*/
 
 let follow = true // show the view each step changed most; picking a view stays on that one
 let view = run.views[0]
@@ -225,22 +226,20 @@ function drawNotes(s) {
   if ([now, why, fixed].flat().join('').length < s.what.length * .9) out.push(el('details', { id: 'notes' }, el('summary', { textContent: 'Full notes' }), texts(all)))
   return out
 }
-const clashing = (s) => s.blockers.filter((j) => !dropped.has(steps[j].sha))
-const names = (list) => list.map((j) => steps[j].kind === 'round' ? 'round ' + steps[j].n : steps[j].kind === 'merge' ? 'merge ' + steps[j].sha.slice(0, 7) : steps[j].sha.slice(0, 7)).join(', ')
-
 function drawSide() {
   const s = steps[cur()], out = []
   if (cur() === resumed) out.push(el('p', { id: 'resumed', textContent: 'Welcome back. ' + (toDecide.length - left().length) + ' decided, ' + left().length + ' left. This is the next one.' }))
   out.push(el('div', { className: 'kind', textContent: label(s) + (s.date ? ', ' + new Date(s.date).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '') }))
   out.push(el('h2', { textContent: s.kind === 'start' ? 'Before the loop' : s.title }))
   if (s.what) out.push(...drawNotes(s))
+  drawCost(s)
+  if (narrow.matches) out.push(costBox)
+  else if (costBox.parentNode !== $('review')) $('review').prepend(costBox)
   if (canDrop(s)) {
-    const open = clashing(s), says = []
-    if (s.clash.length && !open.length) says.push('It clashed only with later work you are dropping too.')
+    const says = []
+    if (s.clash.length && comesOut(s)) says.push('It clashed only with later work you are dropping too.')
     if (dropped.has(s.sha)) says.push('Later screenshots still show this change, because they were taken with it in.')
     if (says.length) out.push(el('p', { className: 'note', textContent: says.join(' ') }))
-    if (open.length) out.push(el('details', {}, el('summary', { textContent: 'What dropping it clashes with' }),
-      el('p', { className: 'prose', textContent: s.clash.join('\n') }), el('p', { className: 'prose', textContent: 'Changed later by ' + names(open) + '.' })))
   } else if (s.gone >= 0) out.push(el('p', { className: 'note', textContent: 'Taken out later in this branch.' }))
 
   if (s.shots.length) {
@@ -275,6 +274,7 @@ const x = (p) => (order.length > 1 ? p / (order.length - 1) * 100 : 0) + '%'
 function drawTicks() {
   const box = $('ticks'), gap = box.clientWidth / Math.max(1, order.length - 1)
   box.style.setProperty('--dot', Math.max(5, Math.min(12, gap - 3)) + 'px') // on a long run or a phone the dots shrink before they touch
+  const joined = canDrop(steps[cur()]) ? inTheWay(steps[cur()]).map((j) => order.indexOf(j)).filter((p) => p > pos) : []
   let free = 0 // the next position whose label would not touch the last one
   box.replaceChildren(...order.flatMap((i, p) => {
     const s = steps[i], t = el('i', { className: [hitAt(i) && 'hit', isLeft(s) && 'left', (dropped.has(s.sha) || s.gone >= 0) && 'dropped', kept.has(s.sha) && 'kept', p === pos && 'now'].filter(Boolean).join(' ') })
@@ -284,7 +284,7 @@ function drawTicks() {
     free = p * gap + (p ? 26 : 38)
     const b = el('b', { textContent: text }); b.style.left = x(p)
     return [t, b]
-  }))
+  }), ...joined.map((p) => { const t = el('u', { className: 'tie' }); t.style.left = x(pos); t.style.width = x(p - pos); return t }))
   $('range').max = order.length - 1
   $('range').value = pos
   $('range').setAttribute('aria-valuetext', label(steps[cur()]) + ', ' + steps[cur()].title)
@@ -377,7 +377,7 @@ function markBoard() {
     const s = steps[i], off = dropped.has(s.sha)
     card.classList.toggle('off', off)
     for (const b of card.querySelectorAll('.choose button')) b.setAttribute('aria-pressed', choice(s) === b.value)
-    card.querySelector('.note').textContent = canDrop(s) ? clashing(s).length ? 'Needs a hand merge to drop' : 'Comes out cleanly'
+    card.querySelector('.note').textContent = canDrop(s) ? sentence(ease(s))
       : s.gone >= 0 ? 'Taken out later in this branch' : !s.sha ? 'This commit is not on ' + run.branch : ''
   }
 }
@@ -537,7 +537,7 @@ const place = () => {
   if (narrow.matches) { $('pick').prepend($('prev')); $('pick').append($('next')); $('options').prepend($('mode')) }
   else { $('where').before($('prev')); $('where').after($('next')); $('scrub').after($('mode')) }
 }
-narrow.addEventListener('change', place)
+narrow.addEventListener('change', () => { place(); drawSide() })
 history.scrollRestoration = 'manual'
 
 document.title = run.title

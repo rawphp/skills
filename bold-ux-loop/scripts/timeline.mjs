@@ -8,7 +8,8 @@ import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { changedAreas, pngSize } from './changes.mjs'
 import { digest } from './notes.mjs'
-import { git, listFiles, loadRun, parseArgs, tryGit, undo } from './run.mjs'
+import { git, listFiles, loadRun, parseArgs, tryGit } from './run.mjs'
+import { TIED, findTies } from './ties.mjs'
 
 const { loop, flags } = parseArgs(process.argv.slice(2), 'usage: timeline.mjs <loop folder> [--branch <ref>] [--base <ref>] [--repo <path>]')
 const run = await loadRun(loop, flags)
@@ -37,11 +38,12 @@ for (const s of steps) {
 steps.forEach((s, i) => {
   if (!s.files) return
   s.gone = steps.findIndex((o) => o.reverts === s.sha)
-  if (s.kind === 'revert') return
-  const clash = undo(repo, run.tip, s.sha).files ?? []
-  s.clash = clash
-  s.blockers = steps.flatMap((o, j) => (j > i && o.kind !== 'revert' && (o.files ?? o.mergedFiles)?.some((f) => clash.includes(f)) ? [j] : []))
 })
+// What the last build worked out is reused where nothing changed.
+const out = join(loop, 'timeline.html')
+let last = null
+try { last = JSON.parse(readFileSync(out, 'utf8').match(/^const run = (.*)$/m)[1]) } catch {}
+await findTies(repo, run.tip, steps, last)
 
 // --- pictures ---
 const views = []
@@ -105,15 +107,12 @@ if (shots.size) {
 
 // --- where each picture changed --- (answers from the last build are reused: only new pictures cost time)
 const COMPARED = 4 // raise it when changes.mjs gives different answers
-const out = join(loop, 'timeline.html')
-let last = null
-try { last = JSON.parse(readFileSync(out, 'utf8').match(/^const run = (.*)$/m)[1]) } catch {}
 const chain = (list) => list.filter(Boolean).map(({ hash }) => ({ hash, file: files.get(hash) }))
 const changes = await changedAreas(views.flatMap((v) => (v.before ? v.frames.map((f, i) => chain([v.before[i], f])) : v.own ? [] : [chain(v.frames)])),
   last?.compared === COMPARED ? last.changes : {})
 
 const data = {
-  title: run.title, loop, branch: run.branch, github: github ?? null, fixed, views, compared: COMPARED, changes,
+  title: run.title, loop, branch: run.branch, github: github ?? null, fixed, views, compared: COMPARED, changes, tied: TIED, tip: run.tip,
   dropScript: join(dirname(fileURLToPath(import.meta.url)), 'drop.mjs'),
   steps: steps.map(({ round, files, mergedFiles, merge, ...s }) => ({
     ...s, n: round?.n ?? null, title: round?.title ?? s.subject, screens: round?.screens ?? '', what: round?.what ?? '', notes: digest(round?.what ?? ''), loose: round?.loose ?? '',
@@ -121,7 +120,7 @@ const data = {
   })),
 }
 const asset = (name) => readFileSync(new URL(`../assets/timeline${name}`, import.meta.url), 'utf8')
-const template = asset('.html').replace('/*CSS*/', () => asset('.css')).replace('/*JS*/', () => asset('.js')).replace('/*REVIEW*/', () => asset('-review.js')).replace('/*PICK*/', () => asset('-pick.js'))
+const template = asset('.html').replace('/*CSS*/', () => asset('.css')).replace('/*JS*/', () => asset('.js')).replace('/*REVIEW*/', () => asset('-review.js')).replace('/*PICK*/', () => asset('-pick.js')).replace('/*COST*/', () => asset('-cost.js'))
 writeFileSync(out, template.replace('/*DATA*/null', () => JSON.stringify(data).replace(/</g, '\\u003c')))
 
 const uncaptured = fixed ? steps.filter((s) => s.sha && !existsSync(join(frameDir, s.sha))) : []

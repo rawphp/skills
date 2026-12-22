@@ -35,7 +35,7 @@ test('an old run: repo and branch inferred, own shots used, drop makes a branch'
   assert.deepEqual(d.views[0].frames.map((f) => f?.src), ['shots/round-01-before.png', 'shots/round-01-after.png', 'shots/round-02-after.png', undefined, 'shots/round-03-zz.png'])
   assert.deepEqual(d.steps[2].clash, [])
   assert.deepEqual(d.steps[1].clash, ['index.html'])
-  assert.deepEqual(d.steps[1].blockers, [3, 4])
+  assert.deepEqual([d.steps[1].blockers, d.steps[1].along, d.steps[1].places], [[4], [4], 1], 'the fix is in the same file but on another line, so it is not in the way')
 
   const clash = node('drop.mjs', loop, one.slice(0, 9))
   assert.equal(clash.status, 1)
@@ -88,6 +88,29 @@ test('the build says where a picture changed, and reuses its answers', () => {
   const file = join(loop, 'timeline.html')
   writeFileSync(file, readFileSync(file, 'utf8').replace('"area":0.0125', '"area":0.77'))
   assert.equal(Object.values(build().changes)[0].area, 0.77)
+})
+
+test('the build says how big a hand merge is, and what else to drop so that none is needed', () => {
+  const { repo, loop, git, commit } = makeRun()
+  const rows = (o) => Array.from({ length: 40 }, (_, i) => o[i] ?? `row ${i}`).join('\n') + '\n'
+  commit('a.txt', rows({}), 'list')
+  const start = commit('b.txt', 'b\n', 'more')
+  const edits = [{ 5: 'one', 30: 'one' }, { 5: 'two', 30: 'one' }, { 5: 'two', 30: 'one', 18: 'three' }, { 5: 'two', 30: 'four', 18: 'three' }]
+  const sha = edits.map((o, i) => commit('a.txt', rows(o), `round ${i + 1}`))
+  git('switch', '-qc', 'side'); commit('a.txt', rows({ ...edits[3], 18: 'side' }), 'on the side')
+  git('switch', '-q', 'ux/bold-loop'); git('merge', '-q', '--no-ff', '-m', 'merge side', 'side')
+  writeFileSync(join(loop, 'LOG.md'), '# Loop\n\n' + sha.map((s, i) => `## ${i + 1}: R${i + 1}\nCommit ${s}.\nWhat.\n`).join('\n'))
+  writeFileSync(join(loop, 'shots', 'round-01-after.png'), 'x')
+  const r = node('timeline.mjs', loop, '--repo', repo, '--branch', 'ux/bold-loop', '--base', start)
+  assert.equal(r.status, 0, r.stderr)
+  const [, one, two, three, four] = data(loop).steps
+  assert.deepEqual([one.places, one.blockers, one.along], [2, [2, 4], [2, 4]], 'round 3 is in the same file, not in the way')
+  assert.deepEqual([two.places, two.along], [0, []])
+  assert.deepEqual([three.places, three.blockers, three.along], [1, [5], null], 'a merge cannot be dropped, so nothing makes it come out cleanly')
+  assert.deepEqual(four.along, [])
+  assert.equal(node('drop.mjs', loop, sha[0], '--repo', repo, '--branch', 'ux/bold-loop').status, 1)
+  const drop = node('drop.mjs', loop, sha[0], sha[1], sha[3], '--repo', repo, '--branch', 'ux/bold-loop', '--as', 'three')
+  assert.equal(drop.status, 0, 'what the page promises is what drop.mjs does: ' + drop.stderr)
 })
 
 test('a rebased round is matched by subject', () => {

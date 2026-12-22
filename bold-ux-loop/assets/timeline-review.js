@@ -42,6 +42,10 @@ function decide(i, what) {
     dropped.delete(s.sha); kept.delete(s.sha)
     if (!again) (what === 'drop' ? dropped : kept).add(s.sha)
   })
+  settled(i, was)
+}
+// After a choice: on to the next step left, or stay where a choice was changed.
+function settled(i, was) {
   const next = was || boardOpen() || $('finish').open ? -1 : nextLeft(i)
   if (next >= 0) { play(false); goTo(next) } else redraw()
   if (!was && !boardOpen() && !$('finish').open && !left().length) openFinish()
@@ -74,7 +78,7 @@ function drawReview() {
   $('didsay').textContent = last?.says ?? ''
   for (const what of ['keep', 'drop']) { $(what).hidden = !can; $(what).setAttribute('aria-pressed', can && choice(s) === what) }
   $('nothing').hidden = can
-  $('ease').textContent = can && clashing(s).length ? 'needs hand merge' : 'comes out cleanly'
+  $('ease').textContent = can ? ease(s) : ''
   $('dropsum').replaceChildren(el('strong', { textContent: tally() }), el('span', { textContent: drops.length ? '. Dropping ' + drops.length + ': ' + drops.map(short).join(', ') : '' }))
   $('todo').hidden = !open || (!boardOpen() && isLeft(s))
   $('todo').textContent = open < toDecide.length ? 'Next to decide' : 'Start deciding'
@@ -112,12 +116,12 @@ function drawFinish() {
     el('div', { className: 'row' }, button(open.length < toDecide.length ? 'Go on deciding' : 'Start deciding', () => { $('finish').close(); toNext() }),
       button('Keep ' + (out.length + stay.length ? 'the other ' : 'all ') + open.length, () => { change(cur(), 'Kept ' + open.length + ' more', () => open.forEach((s) => kept.add(s.sha))); redraw(); $('finish').querySelector('h2').focus() })))
   if (out.length) {
-    parts.push(el('h3', { textContent: 'Dropping ' + out.length }), el('ul', { className: 'outs' }, ...out.map((s) => {
-      const i = steps.indexOf(s), clash = clashing(s)
+    parts.push(el('h3', { textContent: 'Dropping ' + out.length }), sayWork(out), el('ul', { className: 'outs' }, ...out.map((s) => {
+      const i = steps.indexOf(s)
       const back = button('Keep', () => { decide(i, 'keep'); $('finish').querySelector('h2').focus() })
       back.setAttribute('aria-label', 'Keep ' + short(s) + ' after all')
       return el('li', { className: 'out' }, el('button', { type: 'button', className: 'open', onclick: () => go(s) }, ...(changed[i].length ? [close(i)] : []), el('span', { className: 'about' }, el('span', { className: 'kind', textContent: label(s) }), el('strong', { textContent: s.title }),
-        el('span', { className: 'note', textContent: clash.length ? 'Needs a hand merge: changed again in ' + (clash.length > 3 ? clash.length + ' later steps' : names(clash)) : 'Comes out cleanly' }))), back)
+        el('span', { className: 'note', textContent: sentence(ease(s)) + (comesOut(s) ? '' : ', ' + again(s)) }))), back, takeAlong(i))
     })))
     const copy = button('Copy drop request', async () => {
       const text = request(), plain = $('plain')
