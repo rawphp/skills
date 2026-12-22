@@ -6,13 +6,9 @@ const STEP = 170 // px of scroll per step: one wheel notch or a short swipe
 const KEY = 'bold-ux-loop:' + run.loop + ':' + run.branch
 const steps = run.steps
 
-let dropped = new Set()
-try { dropped = new Set(JSON.parse(localStorage.getItem(KEY)) ?? []) } catch {}
-const canDrop = (s) => !!s.sha && (s.kind === 'round' || s.kind === 'extra') && s.gone < 0
-dropped = new Set([...dropped].filter((sha) => steps.some((s) => s.sha === sha && canDrop(s))))
-
 const label = (s) => s.kind === 'start' ? 'Start' : s.kind === 'round' ? 'Round ' + s.n : s.kind === 'merge' ? 'Merge' : s.kind === 'revert' ? 'Taken out' : 'Extra commit'
 
+/*REVIEW*/
 // Whether two pictures differ in a way somebody can see: something new, gone or moved.
 const any = (found) => found.boxes.length + found.gone.length + found.moved.length > 0
 
@@ -258,6 +254,7 @@ const names = (list) => list.map((j) => steps[j].kind === 'round' ? 'round ' + s
 
 function drawSide() {
   const s = steps[cur()], out = []
+  if (cur() === resumed) out.push(el('p', { id: 'resumed', textContent: 'Welcome back. ' + (toDecide.length - left().length) + ' decided, ' + left().length + ' left. This is the next one.' }))
   out.push(el('div', { className: 'kind', textContent: label(s) + (s.date ? ', ' + new Date(s.date).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '') }))
   out.push(el('h2', { textContent: s.kind === 'start' ? 'Before the loop' : s.title }))
   const sha = s.sha ?? s.loggedSha
@@ -277,17 +274,11 @@ function drawSide() {
   out.push(el('p', { className: 'meta prose', textContent: meta.join('\n') }))
 
   if (canDrop(s)) {
-    const off = dropped.has(s.sha)
-    const keep = el('button', { id: 'keep', textContent: 'Keep' }), drop = el('button', { id: 'drop', textContent: 'Drop' })
-    keep.setAttribute('aria-pressed', !off); drop.setAttribute('aria-pressed', off)
-    keep.onclick = () => setDrop(s, false); drop.onclick = () => setDrop(s, true)
-    out.push(el('div', { id: 'pick' }, keep, drop))
-    const open = clashing(s)
-    const clean = !s.clash.length ? 'Comes out cleanly.'
-      : open.length ? 'Needs a hand merge: later work changed the same lines or files.'
-      : 'Should come out cleanly, since you are dropping the later work it clashed with.'
-    out.push(el('p', { className: 'note', textContent: clean + (off ? ' Later screenshots still show this change, because they were taken with it in.' : '') }))
-    if (s.clash.length && open.length) out.push(el('details', {}, el('summary', { textContent: 'What it clashes with' }),
+    const open = clashing(s), says = []
+    if (s.clash.length && !open.length) says.push('It clashed only with later work you are dropping too.')
+    if (dropped.has(s.sha)) says.push('Later screenshots still show this change, because they were taken with it in.')
+    if (says.length) out.push(el('p', { className: 'note', textContent: says.join(' ') }))
+    if (open.length) out.push(el('details', {}, el('summary', { textContent: 'What dropping it clashes with' }),
       el('p', { className: 'prose', textContent: s.clash.join('\n') }), el('p', { className: 'prose', textContent: 'Changed later by ' + names(open) + '.' })))
   } else if (s.gone >= 0) out.push(el('p', { className: 'note', textContent: 'Taken out later in this branch.' }))
 
@@ -309,9 +300,10 @@ function drawSide() {
 const x = (p) => (order.length > 1 ? p / (order.length - 1) * 100 : 0) + '%'
 function drawTicks() {
   const box = $('ticks'), gap = box.clientWidth / Math.max(1, order.length - 1)
+  box.style.setProperty('--dot', Math.max(5, Math.min(12, gap - 3)) + 'px') // on a long run or a phone the dots shrink before they touch
   let free = 0 // the next position whose label would not touch the last one
   box.replaceChildren(...order.flatMap((i, p) => {
-    const s = steps[i], t = el('i', { className: [hitAt(i) && 'hit', (dropped.has(s.sha) || s.gone >= 0) && 'dropped', p === pos && 'now'].filter(Boolean).join(' ') })
+    const s = steps[i], t = el('i', { className: [hitAt(i) && 'hit', isLeft(s) && 'left', (dropped.has(s.sha) || s.gone >= 0) && 'dropped', kept.has(s.sha) && 'kept', p === pos && 'now'].filter(Boolean).join(' ') })
     t.style.left = x(p)
     const text = s.kind === 'start' ? 'Start' : s.kind === 'round' ? s.n : ''
     if (text === '' || p * gap < free) return [t]
@@ -393,12 +385,12 @@ function makeBoard() {
     const full = s.kind === 'round' || changed[i].length > 0
     const open = el('button', { className: 'open' }, full ? close(i) : null, el('span', { className: 'kind', textContent: label(s) }), el('strong', { textContent: s.title }))
     open.onclick = () => showStep(i)
-    const drop = canDrop(s) ? el('button', { className: 'toss', textContent: 'Drop' }) : null
-    if (drop) {
-      drop.setAttribute('aria-label', 'Drop ' + label(s).toLowerCase() + ': ' + s.title)
-      drop.onclick = () => setDrop(s, !dropped.has(s.sha))
-    }
-    const card = el('li', { className: full ? 'card' : '' }, open, full && s.what ? prose(s.what) : null, el('div', { className: 'choose' }, el('span', { className: 'note' }), drop))
+    const pick = canDrop(s) ? ['Keep', 'Drop'].map((word) => {
+      const b = el('button', { value: word.toLowerCase(), textContent: word, onclick: () => decide(i, word.toLowerCase()) })
+      b.setAttribute('aria-label', word + ' ' + label(s).toLowerCase() + ': ' + s.title)
+      return b
+    }) : []
+    const card = el('li', { className: full ? 'card' : '' }, open, full && s.what ? prose(s.what) : null, el('div', { className: 'choose' }, el('span', { className: 'note' }), ...pick))
     card.step = i
     cards.set(i, card)
     ;(full ? big : small).append(card)
@@ -419,7 +411,7 @@ function markBoard() {
   for (const [i, card] of cards ?? []) {
     const s = steps[i], off = dropped.has(s.sha)
     card.classList.toggle('off', off)
-    card.querySelector('.toss')?.setAttribute('aria-pressed', off)
+    for (const b of card.querySelectorAll('.choose button')) b.setAttribute('aria-pressed', choice(s) === b.value)
     card.querySelector('.note').textContent = canDrop(s) ? clashing(s).length ? 'Needs a hand merge to drop' : 'Comes out cleanly'
       : s.gone >= 0 ? 'Taken out later in this branch' : !s.sha ? 'This commit is not on ' + run.branch : ''
   }
@@ -427,32 +419,38 @@ function markBoard() {
 function showBoard(on) {
   play(false)
   if (on && !cards) makeBoard()
-  markBoard()
   for (const id of ['stage', 'side', 'views']) $(id).hidden = on
   for (const id of ['board', 'boardbar']) $(id).hidden = !on
   document.documentElement.classList.toggle('whole', on)
+  drawReview()
   $('whole').setAttribute('aria-pressed', on); $('steps').setAttribute('aria-pressed', !on)
 }
 function openBoard() {
   if (boardOpen()) return
   showBoard(true)
   lastCard = cur()
-  const card = cards.get(cur()) ?? cards.get(1)
-  card?.scrollIntoView({ block: 'center' })
-  card?.querySelector('.open').focus({ preventScroll: true, focusVisible: true })
+  focusCard(cards.has(cur()) ? cur() : 1)
+}
+function focusCard(i) {
+  cards.get(i)?.scrollIntoView({ block: 'center' })
+  cards.get(i)?.querySelector('.open').focus({ preventScroll: true, focusVisible: true })
 }
 // Back to one step, showing the same picture its card did.
 function showStep(i) {
   showBoard(false)
   follow = true
-  if (!order.includes(i)) $('only').checked = false
   reorder()
+  goTo(i)
+}
+function goTo(i) {
+  if (!order.includes(i)) { $('only').checked = false; reorder() }
   jump(order.indexOf(i))
 }
+const KEYS = { k: 'keep', d: 'drop' }
 function boardKeys(e) {
   const list = [...cards.values()], at = list.indexOf(document.activeElement.closest('li')), key = e.key.toLowerCase()
   if (key === 'w' || key === 'escape') showStep(lastCard)
-  else if (key === 'd' && at >= 0 && canDrop(steps[list[at].step])) { const s = steps[list[at].step]; setDrop(s, !dropped.has(s.sha)); list[at].scrollIntoView({ block: 'nearest' }) } // the drop bar may have covered it
+  else if (KEYS[key] && at >= 0 && canDrop(steps[list[at].step])) { decide(list[at].step, KEYS[key]); list[at].scrollIntoView({ block: 'nearest' }) }
   else if (key.startsWith('arrow') && list.length) {
     // Up and down go to the nearest card in the row above or below.
     const from = list[Math.max(0, at)].getBoundingClientRect(), down = key === 'arrowdown' ? 1 : -1
@@ -465,39 +463,12 @@ function boardKeys(e) {
   e.preventDefault()
 }
 
-function drawDrops() {
-  markBoard()
-  const list = steps.filter((s) => dropped.has(s.sha)), total = steps.filter(canDrop).length
-  $('dropbar').hidden = !list.length
-  $('dropsum').replaceChildren(el('strong', { textContent: 'Dropping ' + list.length }), ' of ' + total + ': ' + list.map((s) => s.kind === 'round' ? 'round ' + s.n : s.sha.slice(0, 7)).join(', '))
-  $('plain').hidden = true
-  $('copy').textContent = 'Copy drop request'
-}
-const request = () => {
-  const list = steps.filter((s) => dropped.has(s.sha)), q = (t) => "'" + t.replaceAll("'", "'\\''") + "'"
-  return ['Use the bold-ux-loop skill to drop these changes from ' + run.branch + ' and keep the rest (its "Drop changes" steps):',
-    ...list.map((s) => '- ' + label(s) + ': ' + s.title + ' (' + s.sha.slice(0, 9) + ')'), '',
-    'node ' + q(run.dropScript) + ' ' + q(run.loop) + ' ' + list.map((s) => s.sha.slice(0, 12)).join(' ') + ' --branch ' + q(run.branch)].join('\n')
-}
-
-async function toClipboard(text) {
-  try { await navigator.clipboard.writeText(text); return true } catch { return false }
-}
-function setDrop(s, off) {
-  off ? dropped.add(s.sha) : dropped.delete(s.sha)
-  try { localStorage.setItem(KEY, JSON.stringify([...dropped])) } catch {}
-  const focus = document.activeElement?.id
-  drawSide(); drawTicks(); drawDrops()
-  $('say').textContent = (off ? 'Dropping ' : 'Keeping ') + label(s).toLowerCase()
-  if (focus === 'keep' || focus === 'drop') $(off ? 'drop' : 'keep').focus()
-}
-
 function draw() {
   $('where').textContent = pos + ' of ' + (order.length - 1)
   $('prev').disabled = pos === 0
   $('next').disabled = pos === order.length - 1
   view = viewAt(cur())
-  drawStage(); drawSide(); drawTicks(); drawViews()
+  drawStage(); drawSide(); drawTicks(); drawViews(); drawReview()
 }
 // The page's real scroll position is the time axis, so wheel, trackpad and touch all feel native.
 const jump = (p) => {
@@ -541,6 +512,7 @@ addEventListener('scroll', () => {
 for (const kind of ['wheel', 'touchstart']) addEventListener(kind, () => timer && play(false), { passive: true })
 addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey || /^(SELECT|TEXTAREA)$/.test(e.target.tagName)) return
+  if ($('finish').open) return
   const at = $('zoom').open ? $('zoom') : boardOpen() ? $('board') : $('stage')
   if (e.key.toLowerCase() === 'b' && at.turn) {
     const to = at.cut === 1 ? 0 : 1
@@ -549,15 +521,17 @@ addEventListener('keydown', (e) => {
     return e.preventDefault()
   }
   if ($('zoom').open) return
+  const key = e.key.toLowerCase()
+  if (key === 'u' || key === 'n') { key === 'u' ? undo() : toNext(); return e.preventDefault() }
   if (boardOpen()) return boardKeys(e)
   const s = steps[cur()], go = { ArrowRight: 1, ArrowDown: 1, PageDown: 1, ArrowLeft: -1, ArrowUp: -1, PageUp: -1 }[e.key]
   if (go) { play(false); jump(pos + go) }
-  else if (e.key.toLowerCase() === 'w') openBoard()
+  else if (key === 'w') openBoard()
   else if (e.key === 'Home') jump(0)
   else if (e.key === 'End') jump(order.length - 1)
-  else if (e.key.toLowerCase() === 'v' && changed[cur()].some((v) => v !== view)) nextChanged()
+  else if (key === 'v' && changed[cur()].some((v) => v !== view)) nextChanged()
   else if (e.key === ' ' && !/^(BUTTON|INPUT|SUMMARY|A)$/.test(e.target.tagName)) play(!timer)
-  else if (e.key.toLowerCase() === 'd' && canDrop(s)) setDrop(s, !dropped.has(s.sha))
+  else if (KEYS[key] && canDrop(s)) decide(cur(), KEYS[key])
   else return
   e.preventDefault()
 })
@@ -573,12 +547,10 @@ $('mode').onchange = () => drawStage()
 $('mark').onchange = () => document.body.classList.toggle('plain', !$('mark').checked)
 $('size').onclick = () => fit(!$('zoom').classList.contains('fit'))
 $('zoom').onclose = () => $('zoom').querySelector('.big').replaceChildren()
-$('reset').onclick = () => { dropped.clear(); try { localStorage.removeItem(KEY) } catch {}; drawSide(); drawTicks(); drawDrops() }
-$('copy').onclick = async () => {
-  const text = request()
-  if (await toClipboard(text)) { $('copy').textContent = 'Copied. Paste it to Claude'; $('say').textContent = 'Copied' }
-  else { $('plain').hidden = false; $('plain').value = text; $('plain').select() }
-}
+for (const what of ['keep', 'drop']) $(what).onclick = () => decide(cur(), what)
+$('undo').onclick = undo
+$('todo').onclick = toNext
+$('done').onclick = openFinish
 $('range').onpointermove = (e) => {
   if (e.pointerType === 'touch') return
   const r = $('ticks').getBoundingClientRect(), p = Math.max(0, Math.min(order.length - 1, Math.round((e.clientX - r.left) / r.width * (order.length - 1))))
@@ -598,5 +570,5 @@ history.scrollRestoration = 'manual'
 document.title = run.title
 $('title').textContent = run.title
 $('title').title = run.title + ' (' + run.branch + ')'
-showBoard(false); drawDrops(); reorder()
+showBoard(false); reorder(); resume()
 }

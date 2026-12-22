@@ -19,6 +19,11 @@
   <main id="stage" aria-label="Screenshot"></main>
   <aside id="side"></aside>
   <section id="board" aria-label="Whole run" hidden></section>
+  <section id="review" aria-label="Keep or drop">
+    <div id="did"><div><p id="didsay"></p><p class="note" id="ease"></p></div><button id="undo" title="Undo (U)">Undo</button></div>
+    <div id="pick"><button id="keep" title="Keep it and go to the next one (K)">Keep <kbd>K</kbd></button><button id="drop" title="Drop it and go to the next one (D)">Drop <kbd>D</kbd></button></div>
+    <div id="sum"><span id="dropsum"></span><button id="todo" title="Go to the next one you have not decided (N)">Next to decide</button><button id="done">Finish</button></div>
+  </section>
   <footer>
     <div class="controls">
       <button id="prev" aria-label="Back one step">←</button>
@@ -40,15 +45,10 @@
       <input type="range" id="range" min="0" step="1" aria-label="Step">
       <div id="peek" hidden></div>
     </div>
-    <div id="dropbar" hidden>
-      <span id="dropsum"></span><span class="grow"></span>
-      <button id="reset">Keep everything</button>
-      <button id="copy" aria-pressed="true">Copy drop request</button>
-      <textarea id="plain" hidden readonly aria-label="Drop request"></textarea>
-    </div>
   </footer>
 </div>
 <dialog id="zoom"><form method="dialog"><span id="bigswap"></span><button type="button" id="size">Fit width</button><button>Close</button></form><div class="big"></div></dialog>
+<dialog id="finish"><div></div></dialog>
 <div id="say" role="status"></div>
 <script>
 /*JS*/</script>
