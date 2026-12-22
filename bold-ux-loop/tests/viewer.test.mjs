@@ -11,7 +11,7 @@ import { data, lines, makeRun, node, png } from './made-up.mjs'
 const skip = !process.env.PLAYWRIGHT_DIR
 let browser, url
 
-// Four rounds, two fixed views: 1 changes Basket, 2 changes both, 3 neither (its own shot does), 4 nothing at all.
+// Four rounds, two fixed views and a third first shot at round 1: 1 changes Basket, 2 changes both, 3 neither (its own shot does), 4 nothing at all.
 before(async () => {
   if (skip) return
   const { repo, loop, commit, base } = makeRun()
@@ -21,9 +21,10 @@ before(async () => {
   frames.forEach(([h, b], i) => {
     mkdirSync(join(loop, 'frames', sha[i]), { recursive: true })
     writeFileSync(join(loop, 'frames', sha[i], 'home.png'), h); writeFileSync(join(loop, 'frames', sha[i], 'basket.png'), b)
+    if (i) writeFileSync(join(loop, 'frames', sha[i], 'dark.png'), png(960, 600, [0, 0, 960, 600, 40]))
   })
   writeFileSync(join(loop, 'shots/round-03-before.png'), png(480, 300)); writeFileSync(join(loop, 'shots/round-03-after.png'), png(480, 300, [48, 30, 48, 30, 0]))
-  writeFileSync(join(loop, 'views.mjs'), `export default { repo: ${JSON.stringify(repo)}, branch: 'ux/bold-loop', base: '${base}', views: [{ id: 'home', name: 'Home' }, { id: 'basket', name: 'Basket' }] }`)
+  writeFileSync(join(loop, 'views.mjs'), `export default { repo: ${JSON.stringify(repo)}, branch: 'ux/bold-loop', base: '${base}', views: [{ id: 'home', name: 'Home' }, { id: 'basket', name: 'Basket' }, { id: 'dark', name: 'Dark' }] }`)
   writeFileSync(join(loop, 'LOG.md'), '# Loop\n\n' + [1, 2, 3, 4].map((n) => `## ${n}: Round title ${n}\nCommit ${sha[n]}.\nWhat.\n`).join('\n'))
   const built = node('timeline.mjs', loop)
   assert.equal(built.status, 0, built.stderr + built.stdout)
@@ -32,28 +33,28 @@ before(async () => {
 })
 after(() => browser?.close())
 
-async function open(steps) {
-  const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' })).newPage()
+async function open(steps, viewport = { width: 1280, height: 800 }) {
+  const page = await (await browser.newContext({ viewport, reducedMotion: 'reduce' })).newPage()
   page.on('pageerror', (e) => { throw e })
   await page.goto(url)
   for (let i = 0; i < steps; i++) await page.keyboard.press('ArrowRight')
   return page
 }
-const shown = (page) => page.locator('#views .shown').textContent()
+const shown = (page) => page.locator('#views option:checked').textContent()
 
 test('each step opens on the view it changed, with the change outlined', { skip }, async () => {
   const page = await open(1)
-  assert.equal(await shown(page), 'Basket')
-  assert.deepEqual(await page.locator('#views .hit').allTextContents(), ['Basket'])
+  assert.equal(await shown(page), 'Basket, changed most', 'not Dark, which only has its first screenshot here')
+  assert.deepEqual(await page.locator('#views optgroup option').allTextContents(), ['Home', 'Basket, changed here', 'Dark, first screenshot', "Each round's own shots"])
   const [mark, picture] = [await page.locator('.areas i').boundingBox(), await page.locator('#stage .shot').boundingBox()]
   assert.ok(Math.abs((mark.x - picture.x) / picture.width - .1) < .01 && Math.abs((mark.y - picture.y) / picture.height - .1) < .01, 'the outline sits on the change')
 
   await page.keyboard.press('ArrowRight')
-  assert.equal(await shown(page), 'Home')
+  assert.equal(await shown(page), 'Home, changed most')
   await page.keyboard.press('v')
   assert.equal(await shown(page), 'Basket')
   await page.keyboard.press('ArrowRight')
-  assert.equal(await shown(page), "Each round's own shots", 'no fixed view shows round 3')
+  assert.equal(await shown(page), "Each round's own shots, changed most", 'no fixed view shows round 3')
   assert.equal(await page.locator('.areas i').count(), 1)
   await page.keyboard.press('ArrowRight')
   assert.match(await page.locator('figcaption').textContent(), /No (view changed|screenshot)/)
@@ -62,13 +63,14 @@ test('each step opens on the view it changed, with the change outlined', { skip 
 
 test('a picked view stays put until What changed is chosen again', { skip }, async () => {
   const page = await open(1)
-  await page.getByRole('button', { name: 'Home', exact: true }).click()
+  await page.locator('#views').selectOption('home')
   assert.equal(await shown(page), 'Home')
   assert.match(await page.locator('figcaption').textContent(), /did not change/)
   await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowLeft')
   assert.equal(await shown(page), 'Home')
-  await page.locator('#follow').click()
-  assert.equal(await shown(page), 'Basket')
+  await page.locator('#views').selectOption({ index: 0 })
+  assert.equal(await shown(page), 'Basket, changed most')
+  await page.getByRole('button', { name: 'Options' }).click()
   await page.locator('#mark').uncheck()
   assert.equal(await page.locator('.areas.new').isVisible(), false)
 })
@@ -122,6 +124,28 @@ test('before and after share one full-width picture with a divider to drag', { s
 
   await page.setViewportSize({ width: 1280, height: 420 })
   await page.waitForFunction(() => document.querySelectorAll('#stage figure').length === 2) // side by side when that costs no size
+})
+
+test('on a phone the picture fills the width, with the decision and the way on under the thumb', { skip }, async () => {
+  const page = await open(1, { width: 390, height: 844 }), box = (id) => page.locator(id).boundingBox()
+  const picture = await box('#stage .shot'), title = await box('#side h2')
+  assert.ok(picture.width > 370, 'the picture is as wide as the page')
+  assert.ok(title.y - picture.y - picture.height < 130, 'the title follows the picture, with no empty space between')
+  const row = await Promise.all(['#prev', '#keep', '#drop', '#next'].map(box))
+  assert.ok(row.every((b, i) => b.y === row[0].y && b.height >= 44 && (!i || b.x > row[i - 1].x + row[i - 1].width)), 'back, Keep, Drop and forward on one row')
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390)
+  await page.locator('#next').click()
+  assert.match(await page.locator('#side h2').textContent(), /Round title 2/)
+  assert.equal(await page.locator('#mode').isVisible(), false)
+  await page.getByRole('button', { name: 'Options' }).click()
+  await page.locator('#mode').selectOption('before')
+  assert.equal(await page.locator('.divider').count(), 1)
+  assert.equal(await page.locator('#mode').isVisible(), false, 'the options get out of the way of the picture')
+
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.locator('#mode').selectOption('one')
+  await page.locator('#prev').click()
+  assert.match(await page.locator('#where').textContent(), /^1 of/)
 })
 
 test('the whole run shows a close-up of every change, and drops from there', { skip }, async () => {

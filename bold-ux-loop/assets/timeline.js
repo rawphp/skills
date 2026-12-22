@@ -38,13 +38,15 @@ for (const v of run.views) {
 const changed = steps.map((s, i) => {
   if (!i) return []
   const size = (v) => v.areas[i]?.area ?? 1
-  const own = run.views.filter((v) => v.own && v.hits[i]), fixed = run.views.filter((v) => !v.own && v.hits[i])
+  const own = run.views.filter((v) => v.own && v.hits[i]), all = run.views.filter((v) => !v.own && v.hits[i])
+  // A view shot for the first time has nothing to compare with, so it comes after everything the step really changed.
+  const first = all.filter((v) => v.prev[i] < 0), fixed = all.filter((v) => !first.includes(v))
   const most = Math.max(0, ...fixed.map(size))
   // Views are listed in order of importance, so the first with about the biggest change leads.
   const lead = fixed.find((v) => size(v) >= most / 2)
   const rest = fixed.filter((v) => v !== lead).sort((a, b) => size(b) - size(a))
   const list = lead ? [lead, ...rest] : []
-  return most < .004 || lead.gap[i] ? [...own, ...list] : [...list, ...own]
+  return [...(most < .004 || lead.gap[i] ? [...own, ...list] : [...list, ...own]), ...first]
 })
 const leads = []
 steps.forEach((_, i) => leads.push(changed[i][0] ?? leads[i - 1] ?? run.views[0]))
@@ -200,9 +202,12 @@ function drawStage(flipped = 0) {
   let more = null
   stage.turn = null; stage.cut = flipped
   if (others.length) {
-    more = el('button', { id: 'more', title: others.map((v) => v.name).join(', ') + ' (V)', textContent: view.hits[i] ? 'Next changed view (' + others.length + ' more)' : 'See what changed' })
+    more = el('button', { id: 'more', title: others.map((v) => v.name).join(', ') + ' (V)', textContent: view.hits[i] ? 'Next changed view (' + others.length + ')' : 'See what changed' })
     more.onclick = nextChanged
   }
+  // On a phone the picture is as wide as the page, so its shape sets how tall the stage is.
+  const size = view.frames[shown]
+  $('app').style.setProperty('--tall', size?.w ? size.h / size.w : 1)
   if (shown < 0) return stage.replaceChildren(el('div', { className: 'none' }, el('p', { textContent: 'No screenshot of this view yet at this step. It starts at ' + label(steps[view.at.findIndex((x) => x >= 0)]).toLowerCase() + '.' }), more))
   const frame = view.frames[shown], mode = $('mode').value, hit = i > 0 && shown === i, name = view.name + ', '
   const found = hit && mode !== 'start' ? view.areas[i] : null
@@ -219,7 +224,7 @@ function drawStage(flipped = 0) {
     if (f !== shown) { left = view.frames[f]; leftCaption = 'First: ' + label(steps[f]).toLowerCase() }
   } else if (mode === 'before' || hit) [left, leftCaption] = beforeAt(view, shown)
   if (left?.src === frame.src) left = null
-  const inPlace = left && alike(frame, left), says = el('span', {}, el('span', { className: 'name', textContent: view.name + '. ' }), what)
+  const inPlace = left && alike(frame, left), says = el('span', {}, what)
   stage.two = mode !== 'one' && !!left && (!inPlace || roomForTwo(frame))
   const alt = name + label(steps[shown])
   if (stage.two) stage.replaceChildren(figure(left, found, name + leftCaption, null, true, leftCaption), figure(frame, found, alt, inPlace ? left : null, false, says, more))
@@ -257,22 +262,7 @@ function drawSide() {
   if (cur() === resumed) out.push(el('p', { id: 'resumed', textContent: 'Welcome back. ' + (toDecide.length - left().length) + ' decided, ' + left().length + ' left. This is the next one.' }))
   out.push(el('div', { className: 'kind', textContent: label(s) + (s.date ? ', ' + new Date(s.date).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '') }))
   out.push(el('h2', { textContent: s.kind === 'start' ? 'Before the loop' : s.title }))
-  const sha = s.sha ?? s.loggedSha
-  if (sha) {
-    const short = sha.slice(0, 9)
-    const copy = el('button', { textContent: 'Copy hash' })
-    copy.onclick = async () => { copy.textContent = await toClipboard(sha) ? 'Copied' : 'Copy failed' }
-    out.push(el('div', { className: 'commit' },
-      s.url ? el('a', { className: 'sha', href: s.url, target: '_blank', rel: 'noopener', textContent: short }) : el('span', { className: 'sha', textContent: short }),
-      s.url ? el('a', { href: s.url, target: '_blank', rel: 'noopener', textContent: 'Open on GitHub' }) : null, copy))
-  }
-  const meta = []
-  if (s.fileCount) meta.push(s.fileCount + (s.fileCount === 1 ? ' file' : ' files') + ', +' + s.added + ' −' + s.removed)
-  if (!s.sha) meta.push('This commit is not on ' + run.branch)
-  else if (s.url && !s.pushed) meta.push('Not on a remote branch here, so the GitHub link may not open')
-  if (s.screens) meta.push('Screens: ' + s.screens.replaceAll('`', ''))
-  out.push(el('p', { className: 'meta prose', textContent: meta.join('\n') }))
-
+  if (s.what) out.push(prose(s.what))
   if (canDrop(s)) {
     const open = clashing(s), says = []
     if (s.clash.length && !open.length) says.push('It clashed only with later work you are dropping too.')
@@ -282,7 +272,6 @@ function drawSide() {
       el('p', { className: 'prose', textContent: s.clash.join('\n') }), el('p', { className: 'prose', textContent: 'Changed later by ' + names(open) + '.' })))
   } else if (s.gone >= 0) out.push(el('p', { className: 'note', textContent: 'Taken out later in this branch.' }))
 
-  if (s.what) out.push(prose(s.what))
   if (s.shots.length) {
     const grid = el('div', { id: 'shots' })
     for (const shot of s.shots) {
@@ -293,6 +282,20 @@ function drawSide() {
     out.push(el('details', { open: true }, el('summary', { textContent: "This round's own shots (" + s.shots.length + ')' }), grid))
   }
   if (s.loose) out.push(el('details', {}, el('summary', { textContent: 'Loose ends' }), prose(s.loose)))
+  const sha = s.sha ?? s.loggedSha
+  if (sha) {
+    const short = sha.slice(0, 9)
+    const copy = el('button', { textContent: 'Copy hash' })
+    copy.onclick = async () => { copy.textContent = await toClipboard(sha) ? 'Copied' : 'Copy failed' }
+    out.push(el('div', { className: 'commit' },
+      s.url ? el('a', { href: s.url, target: '_blank', rel: 'noopener' }, el('span', { className: 'sha', textContent: short }), ' on GitHub') : el('span', { className: 'sha', textContent: short }), copy))
+  }
+  const meta = []
+  if (s.fileCount) meta.push(s.fileCount + (s.fileCount === 1 ? ' file' : ' files') + ', +' + s.added + ' −' + s.removed)
+  if (!s.sha) meta.push('This commit is not on ' + run.branch)
+  else if (s.url && !s.pushed) meta.push('Not on a remote branch here, so the GitHub link may not open')
+  if (s.screens) meta.push('Screens: ' + s.screens.replaceAll('`', ''))
+  out.push(el('p', { className: 'meta prose', textContent: meta.join('\n') }))
   $('side').replaceChildren(...out)
   $('side').scrollTop = 0
 }
@@ -316,27 +319,12 @@ function drawTicks() {
   $('range').setAttribute('aria-valuetext', label(steps[cur()]) + ', ' + steps[cur()].title)
 }
 
+// The view on show. The first choice follows what each step changed most; any other stays on that view.
 function drawViews() {
-  const i = cur(), nav = $('views'), focus = nav.contains(document.activeElement) && document.activeElement.textContent
-  const tab = (name, on, title, pick) => {
-    const b = el('button', { title, textContent: name })
-    b.setAttribute('aria-pressed', on)
-    b.onclick = () => { pick(); reorder() }
-    return b
-  }
-  const first = tab('What changed', follow, 'Show the view each step changed most', () => { follow = true })
-  first.id = 'follow'
-  nav.replaceChildren(first, ...run.views.map((v) => {
-    const hit = changed[i].includes(v)
-    const b = tab(v.name, !follow && v === view, hit ? 'Changed at this step. Stay on this view' : 'Not changed at this step. Stay on this view', () => { follow = false; view = v })
-    b.classList.toggle('hit', hit)
-    b.classList.toggle('shown', v === view)
-    if (hit) b.setAttribute('aria-description', 'Changed at this step')
-    return b
-  }))
-  if (focus) [...nav.children].find((t) => t.textContent === focus).focus({ preventScroll: true })
-  const on = nav.querySelector('.shown'), a = on.offsetLeft - nav.offsetLeft, stuck = first.offsetWidth + 14
-  if (a < nav.scrollLeft + stuck || a + on.offsetWidth > nav.scrollLeft + nav.clientWidth) nav.scrollLeft = a - stuck
+  const i = cur(), list = $('views'), says = (v) => !changed[i].includes(v) ? '' : v.prev[i] < 0 ? ', first screenshot' : ', changed here'
+  const stay = el('optgroup', { label: 'Stay on one view' }, ...run.views.map((v) => el('option', { value: v.id, textContent: v.name + says(v) })))
+  list.replaceChildren(el('option', { value: '', textContent: follow ? view.name + (view === changed[i][0] && view.prev[i] >= 0 ? ', changed most' : '') : 'What each step changed most' }), stay)
+  list.value = follow ? '' : view.id
 }
 
 // --- the whole run on one page: a close-up of what each step changed, and Drop beside it ---
@@ -418,12 +406,12 @@ function markBoard() {
 }
 function showBoard(on) {
   play(false)
+  $('options').hidePopover()
   if (on && !cards) makeBoard()
-  for (const id of ['stage', 'side', 'views']) $(id).hidden = on
-  for (const id of ['board', 'boardbar']) $(id).hidden = !on
+  for (const id of ['stage', 'side', 'views', 'whole', 'opener']) $(id).hidden = on
+  for (const id of ['board', 'boardbar', 'steps']) $(id).hidden = !on
   document.documentElement.classList.toggle('whole', on)
   drawReview()
-  $('whole').setAttribute('aria-pressed', on); $('steps').setAttribute('aria-pressed', !on)
 }
 function openBoard() {
   if (boardOpen()) return
@@ -485,7 +473,7 @@ function reorder() {
 function play(on) {
   clearInterval(timer)
   timer = null
-  $('play').textContent = on ? 'Pause' : 'Play'
+  $('play').textContent = on ? 'Pause' : 'Play the run'
   if (!on) return
   if (pos === order.length - 1) jump(0)
   timer = setInterval(() => { jump(pos + 1); if (pos === order.length - 1) play(false) }, 1100)
@@ -540,10 +528,11 @@ $('steps').onclick = () => boardOpen() && showStep(lastCard)
 $('board').addEventListener('focusin', (e) => { lastCard = e.target.closest('li')?.step ?? lastCard })
 $('prev').onclick = () => { play(false); jump(pos - 1) }
 $('next').onclick = () => { play(false); jump(pos + 1) }
-$('play').onclick = () => play(!timer)
+$('play').onclick = () => { play(!timer); $('options').hidePopover() }
 $('range').oninput = (e) => { play(false); jump(+e.target.value) }
 $('only').onchange = reorder
-$('mode').onchange = () => drawStage()
+$('mode').onchange = () => { drawStage(); $('options').hidePopover() }
+$('views').onchange = (e) => { follow = !e.target.value; view = run.views.find((v) => v.id === e.target.value) ?? view; reorder() }
 $('mark').onchange = () => document.body.classList.toggle('plain', !$('mark').checked)
 $('size').onclick = () => fit(!$('zoom').classList.contains('fit'))
 $('zoom').onclose = () => $('zoom').querySelector('.big').replaceChildren()
@@ -565,10 +554,17 @@ addEventListener('resize', () => {
   const frame = view.frames[view.at[cur()]], root = $('stage')
   if (frame && root.querySelector(root.two ? 'figure + figure .old' : '.divider') && roomForTwo(frame) !== root.two) drawStage()
 })
+// On a phone Back and Forward sit beside Keep and Drop, under the thumb, and Compare moves into the options.
+const narrow = matchMedia('(max-width:900px)')
+const place = () => {
+  if (narrow.matches) { $('pick').prepend($('prev')); $('pick').append($('next')); $('options').prepend($('mode')) }
+  else { $('where').before($('prev')); $('where').after($('next')); $('scrub').after($('mode')) }
+}
+narrow.addEventListener('change', place)
 history.scrollRestoration = 'manual'
 
 document.title = run.title
 $('title').textContent = run.title
 $('title').title = run.title + ' (' + run.branch + ')'
-showBoard(false); reorder(); resume()
+place(); showBoard(false); reorder(); resume()
 }

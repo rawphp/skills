@@ -68,12 +68,13 @@ const tally = () => toDecide.length - left().length + ' of ' + toDecide.length +
 function drawReview() {
   markBoard()
   const s = steps[cur()], can = canDrop(s), open = left().length, drops = toDecide.filter((d) => dropped.has(d.sha)), last = undone.at(-1)
-  $('review').hidden = !toDecide.length
+  $('review').hidden = steps.length < 2
+  $('sum').hidden = !toDecide.length
   $('undo').hidden = !last
   $('didsay').textContent = last?.says ?? ''
-  $('pick').hidden = !can
-  for (const what of ['keep', 'drop']) $(what).setAttribute('aria-pressed', can && choice(s) === what)
-  $('ease').textContent = !can ? 'Nothing to decide at this step.' : clashing(s).length ? 'Dropping this needs a hand merge.' : 'This can be dropped cleanly.'
+  for (const what of ['keep', 'drop']) { $(what).hidden = !can; $(what).setAttribute('aria-pressed', can && choice(s) === what) }
+  $('nothing').hidden = can
+  $('ease').textContent = can && clashing(s).length ? 'needs hand merge' : 'comes out cleanly'
   $('dropsum').replaceChildren(el('strong', { textContent: tally() }), el('span', { textContent: drops.length ? '. Dropping ' + drops.length + ': ' + drops.map(short).join(', ') : '' }))
   $('todo').hidden = !open || (!boardOpen() && isLeft(s))
   $('todo').textContent = open < toDecide.length ? 'Next to decide' : 'Start deciding'
