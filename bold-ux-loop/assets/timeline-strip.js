@@ -5,7 +5,7 @@ const cells = new Map() // step and view -> its small picture, once painted
 let film = null // where everything is, from the last draw
 let painting = false
 
-const pictureOf = (i) => { const v = follow ? changed[i][0] ?? (i ? null : leads[0]) : view; return v?.frames[i] ? v : null }
+const pictureOf = (i) => { const v = follow ? changed[i][0] ?? (i ? null : leads[0]) : view; return came(v?.frames[i]) ? v : null }
 function layFilm() {
   const width = $('ticks').clientWidth - 8, tall = narrow.matches ? 36 : 46, wide = Math.round(tall * 1.6), rest = Math.max(1, order.length - 1)
   const fits = Math.min(wide, (width - wide) / rest), pitch = Math.max(narrow.matches ? 22 : 16, fits), over = wide + pitch * rest - width
@@ -43,7 +43,7 @@ function drawTicks() {
 // Part of a picture, as closeUp gives it, drawn small.
 async function cutOut(frame, [x, y, share], wide) {
   const img = el('img', { src: frame.src }), small = el('canvas', { width: wide, height: Math.round(wide / 1.6) }), pen = small.getContext('2d')
-  await img.decode()
+  await img.decode().catch((e) => { if (img.complete && !img.naturalWidth) miss(frame.src); throw e })
   const w = img.naturalWidth
   pen.imageSmoothingQuality = 'high'
   pen.drawImage(img, x * w, y * w, share * w, share * w / 1.6, 0, 0, small.width, small.height)
@@ -105,7 +105,7 @@ function peek(p) {
   $('peek').hidden = false
   if ($('peek').step !== i || $('peek').view !== v) {
     Object.assign($('peek'), { step: i, view: v })
-    $('peek').replaceChildren(...(at >= 0 ? [el('img', { src: v.frames[at].src, alt: '' })] : []), el('span', { textContent: label(s) + (s.kind === 'start' ? '' : ': ' + s.title) }))
+    $('peek').replaceChildren(...(at >= 0 && came(v.frames[at]) ? [el('img', { src: v.frames[at].src, alt: '' })] : []), el('span', { textContent: label(s) + (s.kind === 'start' ? '' : ': ' + s.title) }))
   }
   $('peek').style.left = Math.max(110, Math.min($('scrub').clientWidth - 110, film.middle(p))) + 'px'
 }

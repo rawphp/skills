@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Build the time-travel viewer for one run, old or new, finished or still going.
-// Usage: timeline.mjs <loop folder> [--branch <ref>] [--base <ref>] [--repo <path>] [--done]
+// Usage: timeline.mjs <loop folder> [--branch <ref>] [--base <ref>] [--repo <path>] [--done] [--send]
 // --done: the run has ended, so an open page stops waiting for more rounds. Later builds of the same tip remember it.
+// --send: also a zip for somebody else, with the page and its pictures and nothing else of the run.
 // Writes <loop>/timeline.html, which loads its pictures from the loop folder beside it.
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
@@ -11,8 +12,9 @@ import { changedAreas, pngSize } from './changes.mjs'
 import { digest } from './notes.mjs'
 import { git, listFiles, loadRun, parseArgs, tryGit } from './run.mjs'
 import { TIED, findTies } from './ties.mjs'
+import { zip } from './zip.mjs'
 
-const { loop, flags } = parseArgs(process.argv.slice(2), 'usage: timeline.mjs <loop folder> [--branch <ref>] [--base <ref>] [--repo <path>] [--done]')
+const { loop, flags } = parseArgs(process.argv.slice(2), 'usage: timeline.mjs <loop folder> [--branch <ref>] [--base <ref>] [--repo <path>] [--done] [--send]')
 const run = await loadRun(loop, flags)
 const { repo, steps } = run
 
@@ -162,8 +164,9 @@ const data = {
 data.mark = createHash('sha1').update(JSON.stringify([data.branch, ended, data.steps.map(({ url, pushed, ...s }) => s), views])).digest('hex').slice(0, 12)
 const latest = { mark: data.mark, branch: data.branch, review: !!review, ended, steps: data.steps.filter((s) => s.sha && (s.kind === 'round' || s.kind === 'extra')).map((s) => [s.sha, s.kind === 'round' ? `Round ${s.n}` : '', s.title]) }
 const asset = (name) => readFileSync(new URL(`../assets/timeline${name}`, import.meta.url), 'utf8')
-const template = asset('.html').replace('/*CSS*/', () => asset('.css')).replace('/*JS*/', () => asset('.js')).replace('/*RETURN*/', () => asset('-return.js')).replace('/*REVIEW*/', () => asset('-review.js')).replace('/*SAY*/', () => asset('-say.js')).replace('/*PICK*/', () => asset('-pick.js')).replace('/*COST*/', () => asset('-cost.js')).replace('/*OPENING*/', () => asset('-opening.js')).replace('/*LIVE*/', () => asset('-live.js')).replace('/*FOLLOW*/', () => asset('-follow.js')).replace('/*STRIP*/', () => asset('-strip.js')).replace('/*SET*/', () => asset('-set.js')).replace('/*REST*/', () => asset('-rest.js')).replace('/*WALL*/', () => asset('-wall.js')).replace('/*ZOOM*/', () => asset('-zoom.js'))
-writeFileSync(out, template.replace('/*DATA*/null', () => JSON.stringify(data).replace(/</g, '\\u003c')))
+const template = asset('.html').replace('/*CSS*/', () => asset('.css')).replace('/*JS*/', () => asset('.js')).replace('/*RETURN*/', () => asset('-return.js')).replace('/*REVIEW*/', () => asset('-review.js')).replace('/*SAY*/', () => asset('-say.js')).replace('/*LOST*/', () => asset('-lost.js')).replace('/*SENT*/', () => asset('-sent.js')).replace('/*PICK*/', () => asset('-pick.js')).replace('/*COST*/', () => asset('-cost.js')).replace('/*OPENING*/', () => asset('-opening.js')).replace('/*LIVE*/', () => asset('-live.js')).replace('/*FOLLOW*/', () => asset('-follow.js')).replace('/*STRIP*/', () => asset('-strip.js')).replace('/*SET*/', () => asset('-set.js')).replace('/*REST*/', () => asset('-rest.js')).replace('/*WALL*/', () => asset('-wall.js')).replace('/*ZOOM*/', () => asset('-zoom.js'))
+const fill = (data) => template.replace('/*DATA*/null', () => JSON.stringify(data).replace(/</g, '\\u003c'))
+writeFileSync(out, fill(data))
 writeFileSync(join(loop, 'timeline-latest.js'), `timelineLatest(${JSON.stringify(latest)})\n`)
 
 const uncaptured = fixed ? steps.filter((s) => s.sha && !existsSync(join(frameDir, s.sha))) : []
@@ -171,3 +174,18 @@ console.log(`${out}\n${steps.length - 1} steps after the start, ${views.length} 
 if (!review && tryGit(repo, 'rev-parse', '--verify', `refs/heads/${run.branch}-picked`)) console.log(`NOTE a review of this run was carried out: to show it, add --branch ${run.branch}-picked`)
 if (uncaptured.length) console.log(`WARN no frames for ${uncaptured.length} steps: ${uncaptured.map((s) => s.sha.slice(0, 9)).join(' ')}`)
 if (!views.length) { console.log('FAIL no pictures found'); process.exit(1) }
+
+// --- a copy to send --- what the owner's machine and merges are about stays here
+if (flags.send) {
+  // "Bold UX loop log: Corner Shop (branch ux/bold-loop)" -> "Corner Shop"
+  const name = run.title.replace(/\(?\bbranch [^)]*\)?/i, '').replace(/\bbold[- ]ux[- ]loop( log)?\b/i, '').replace(/^[\s:;,()-]+|[\s:;,()-]+$/g, '') || 'the app'
+  const folder = name.toLowerCase().replace(/[^\p{L}\d]+/gu, '-').replace(/^-|-$/g, '') || 'changes'
+  // A screen that stays the same for ten steps goes along once.
+  const first = new Map(), once = (f) => f && { ...f, src: first.get(f.hash) ?? first.set(f.hash, f.src).get(f.hash) }
+  const sent = { ...data, sent: true, title: name, loop: `sent-${createHash('sha1').update(loop).digest('hex').slice(0, 12)}`, dropScript: '', review: null, ended: true,
+    views: views.map((v) => v.own ? v : { ...v, frames: v.frames.map(once) }), steps: data.steps.map((s) => ({ ...s, clash: [], blockers: [], along: [], places: 0 })) }
+  const srcs = new Set([...sent.views.flatMap((v) => [...v.frames, ...(v.before ?? [])]), ...sent.steps.flatMap((s) => s.shots.flatMap((p) => [p, p.old]))].filter(Boolean).map((f) => decodeURIComponent(f.src)))
+  const bytes = zip([['Open this page.html', Buffer.from(fill(sent))], ...[...srcs].map((src) => [src, readFileSync(join(loop, src))])].map(([path, body]) => [`${folder}/${path}`, body]))
+  writeFileSync(join(loop, `${folder}.zip`), bytes)
+  console.log(`${join(loop, `${folder}.zip`)}\nTO SEND ${Math.ceil(bytes.length / 1e6)} MB, ${srcs.size} pictures${bytes.length > 2e7 ? ': too big for most mail, so send a link to it' : ''}`)
+}

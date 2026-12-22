@@ -20,7 +20,7 @@ if (face) { spans.splice(spans.indexOf(face), 1); spans.unshift(face); leads[0] 
 // The rounds' own shots may be of any screen, so they cannot stand for the start and now of one.
 const hasNow = (v) => newest > 0 && !v.own && !!wasThen(v)
 // The views worth going through at a step.
-const worth = (i) => i ? setOf[i] : !face || !wallViews().some(Boolean) ? spans : back ? [...spans, EVERY] : [EVERY, ...spans]
+const worth = (i) => (i ? setOf[i] : !face || !wallViews().some(Boolean) ? spans : back ? [...spans, EVERY] : [EVERY, ...spans]).filter((v) => v === EVERY || came(inSet(v)))
 
 // A step is new when the page was opened before without it, and stays new until somebody has been there.
 // Opened before the first round there was nothing to compare with, so then none is.
@@ -60,10 +60,10 @@ function opening() {
       el('button', { textContent: 'Go to ' + (fresh.length > 1 ? 'the first' : 'it'), onclick: () => { play(false); goTo(steps.indexOf(fresh[0]), true) } })))
   }
   out.push(el('div', { className: 'kind', textContent: moment(began) + ' to ' + (day(began) === day(to) ? clock(to) : moment(to)) }),
-    el('h2', { tabIndex: -1, textContent: count(rounds.length, 'round') + (all ? ' changed ' + reworked.length + ' of ' + count(all, 'screen') : '') }),
+    ...(run.sent ? hello() : [el('h2', { tabIndex: -1, textContent: count(rounds.length, 'round') + (all ? ' changed ' + reworked.length + ' of ' + count(all, 'screen') : '') })]),
     el('ol', { className: 'story' }, ...rounds.map(roundRow)))
-  if (others.length) out.push(el('details', { open: others.some((s) => isNew.has(s.sha)) }, el('summary', { textContent: count(others.length, 'other commit') }), el('ol', { className: 'story' }, ...others.map(roundRow))))
-  out.push(built, link)
+  if (others.length) out.push(el('details', { open: others.some((s) => isNew.has(s.sha)) }, el('summary', { textContent: count(others.length, 'other ' + COMMIT) }), el('ol', { className: 'story' }, ...others.map(roundRow))))
+  out.push(built, ...(run.sent ? [] : [link]))
   return out
 }
 // The first time the picture shows, the start gives way to now, which also shows that the line can be dragged.

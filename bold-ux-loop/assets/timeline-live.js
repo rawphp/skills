@@ -91,6 +91,7 @@ function ask() {
   document.head.append(s)
 }
 function watch() {
+  if (run.sent) return // nothing newer comes to a copy
   asking = setInterval(ask, 20000)
   addEventListener('focus', ask)
   document.addEventListener('visibilitychange', () => {

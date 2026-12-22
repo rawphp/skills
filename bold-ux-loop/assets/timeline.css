@@ -76,6 +76,7 @@ body.plain .areas{display:none}.gliding .areas{visibility:hidden}
 #stage.was .says-now:not(:only-child),#stage:not(.was) .says-was{visibility:hidden}
 .room video{max-width:100%;max-height:100%;box-shadow:var(--edge)}
 .none button{color:var(--ink)}.none{margin:auto;color:var(--soft);max-width:34ch;text-align:center}
+.lost{max-width:46ch}.lost strong{font-size:16px;font-weight:600;color:var(--ink)}.lost p{margin:8px 0 0;text-wrap:balance}
 
 /* The pictures of a step, beside the one on show. The column stays when a step has only one, so that nothing jumps. */
 #set{grid-area:set;position:relative;width:98px;margin-top:4px;padding:4px 4px 4px 12px;display:flex;flex-direction:column;gap:8px;overflow:hidden auto;scrollbar-width:none}

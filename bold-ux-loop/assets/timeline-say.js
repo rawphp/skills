@@ -107,5 +107,5 @@ function spotted(i) {
 function inWords(s, what) {
   const n = noteOf(s), at = n?.at, share = (v) => Math.round(v * 100) + '%'
   return !n ? [] : ['  ' + what + ': ' + n.text.trim().replace(/\s+/g, ' '),
-    ...(at ? ['  Where: ' + share(at.x) + ' from the left, ' + share(at.y) + ' from the top of ' + run.loop + '/' + at.src.split('/').map(decodeURIComponent).join('/') + ' (' + at.view + ', ' + at.side + ')'] : [])]
+    ...(at ? ['  Where: ' + share(at.x) + ' from the left, ' + share(at.y) + ' from the top of ' + (run.sent ? '' : run.loop + '/') + at.src.split('/').map(decodeURIComponent).join('/') + ' (' + at.view + ', ' + at.side + ')'] : [])]
 }

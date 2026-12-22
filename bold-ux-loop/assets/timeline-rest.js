@@ -10,7 +10,7 @@ const posOf = (i) => order.indexOf(isFolded.has(i) ? folded[0] : i)
 const atRest = () => isFolded.has(order[pos])
 const atAll = () => atRest() && one < 0
 const asked = folded.map((i) => steps[i]).filter(canDrop)
-const REST = { kind: 'rest', sha: null, answers: [], gone: -1, title: count(asked.length || folded.length, 'commit') + ' no picture shows' }
+const REST = { kind: 'rest', sha: null, answers: [], gone: -1, title: count(asked.length || folded.length, COMMIT) + ' no picture shows' }
 // What the page is about now: a step, or all of these together.
 const here = () => atAll() ? REST : steps[cur()]
 
@@ -27,7 +27,7 @@ function decideRest(what) {
   const open = asked.filter(isLeft), was = agreed(), again = was === what
   if (!open.length && !was) return
   const list = open.length ? open : asked
-  change(folded[0], (again ? 'Undecided again: ' : what === 'drop' ? 'Dropped ' : 'Kept ') + count(list.length, 'commit'), () => {
+  change(folded[0], (again ? 'Undecided again: ' : what === 'drop' ? 'Dropped ' : 'Kept ') + count(list.length, COMMIT), () => {
     for (const s of list) { dropped.delete(s.sha); kept.delete(s.sha); if (!again) (what === 'drop' ? dropped : kept).add(s.sha) }
   })
   settled(folded[0], was)

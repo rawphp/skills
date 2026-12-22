@@ -9,11 +9,11 @@ const and = (list) => list.length > 1 ? list.slice(0, -1).join(', ') + ' and ' +
 const missing = (s) => (s.along ?? steps.map((_, j) => j).filter((j) => j > steps.indexOf(s) && steps[j].sha && steps[j].kind !== 'revert' && !(steps[j].gone >= 0))).filter((j) => !dropped.has(steps[j].sha))
 const comesOut = (s) => !missing(s).length
 const inTheWay = (s) => comesOut(s) ? [] : s.blockers.filter((j) => !dropped.has(steps[j].sha))
-const ease = (s) => comesOut(s) ? 'comes out cleanly' : s.places > 10 ? 'big hand merge' : s.places > 3 ? 'hand merge' : 'small hand merge'
+const ease = (s) => run.sent ? '' : comesOut(s) ? 'comes out cleanly' : s.places > 10 ? 'big hand merge' : s.places > 3 ? 'hand merge' : 'small hand merge'
 
 function listed(list) {
   const rounds = list.filter((j) => steps[j].kind === 'round').map((j) => steps[j].n), extra = list.filter((j) => steps[j].kind === 'extra').length, merges = list.length - rounds.length - extra
-  return and([...(rounds.length ? [(rounds.length > 1 ? 'rounds ' : 'round ') + (extra || merges ? rounds.join(', ') : and(rounds))] : []), ...(extra ? [many(extra, 'extra commit')] : []), ...(merges ? [many(merges, 'merge')] : [])])
+  return and([...(rounds.length ? [(rounds.length > 1 ? 'rounds ' : 'round ') + (extra || merges ? rounds.join(', ') : and(rounds))] : []), ...(extra ? [many(extra, run.sent ? 'other change' : 'extra commit')] : []), ...(merges ? [many(merges, 'merge')] : [])])
 }
 function again(s) {
   const list = inTheWay(s)

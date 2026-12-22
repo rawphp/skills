@@ -3,7 +3,7 @@
 // all. A run opens on it when it has no start and now to show, as one without fixed views, whose rounds shot different screens.
 const EVERY = { id: 'every', name: 'Every round' } // stands among the views of the opening
 let every = !face
-const wallViews = () => steps.map((s, i) => s.kind === 'round' ? (follow ? changed[i][0] : view.hits[i] && view) || null : null)
+const wallViews = () => steps.map((s, i) => { const v = s.kind === 'round' && (follow ? changed[i][0] : view.hits[i] && view); return v && came(v.frames[i]) ? v : null })
 const wallOn = () => every && !cur() && !timer && (follow || !run.fixed) && wallViews().some(Boolean)
 // The rounds' own shots may be of any screen: only one the round took before it started counts as before.
 const wasAt = (v, i) => v.own ? v.before?.[i] : beforeAt(v, i)[0]
@@ -26,7 +26,7 @@ function cutsOf(i, v, wide) {
   if (!cuts.has(key)) cuts.set(key, queue = queue.then(async () => {
     if (!wallOn()) return void cuts.delete(key) // somebody moved on: later, when they are back
     const frame = v.frames[i], old = wasAt(v, i), part = frame.w ? closeUp(frame, v.areas[i]) : [0, 0, 1], size = Math.round(wide * Math.min(2, devicePixelRatio))
-    return Promise.all([cutOut(frame, part, size), old && old.src !== frame.src ? cutOut(old, alike(frame, old) ? part : [0, 0, 1], size) : null])
+    return Promise.all([cutOut(frame, part, size), old && old.src !== frame.src ? cutOut(old, alike(frame, old) ? part : [0, 0, 1], size).catch(() => null) : null])
   }).catch(() => null))
   return cuts.get(key)
 }

@@ -102,6 +102,16 @@ async function toClipboard(text) {
   try { await navigator.clipboard.writeText(text); return true } catch { return false }
 }
 
+// The button that copies the text to send, and where to paste it. Where copying fails the text shows, to be copied by hand.
+function sending(name, done, text, note) {
+  const copy = el('button', { type: 'button', id: 'copy', className: 'go', textContent: name, onclick: async () => {
+    const plain = $('plain')
+    if (await toClipboard(text())) { copy.textContent = done; $('say').textContent = 'Copied' }
+    else { plain.hidden = false; plain.value = text(); plain.select() }
+  } })
+  return [el('div', { className: 'send' }, copy, el('span', { className: 'note', textContent: note })), el('textarea', { id: 'plain', hidden: true, readOnly: true, ariaLabel: 'Text to copy' })]
+}
+
 // The last screen: what goes and what should change, with a picture each, and the request to paste.
 function openFinish() {
   play(false)
@@ -124,23 +134,21 @@ function drawFinish() {
     el('div', { className: 'row' }, button(open.length < toDecide.length ? 'Go on deciding' : 'Start deciding', () => { $('finish').close(); toNext() }),
       button('Keep ' + (out.length + stay.length ? 'the other ' : 'all ') + open.length, () => { change(cur(), 'Kept ' + open.length + ' more', () => open.forEach((s) => kept.add(s.sha))); redraw(); $('finish').querySelector('h2').focus() })))
   if (out.length) {
-    parts.push(el('h3', { textContent: 'Dropping ' + out.length }), sayWork(out), el('ul', { className: 'outs' }, ...out.map((s) => {
+    parts.push(el('h3', { textContent: 'Dropping ' + out.length }), ...(run.sent ? [] : [sayWork(out)]), el('ul', { className: 'outs' }, ...out.map((s) => {
       const i = steps.indexOf(s)
       const back = button('Keep', () => { decide(i, 'keep'); $('finish').querySelector('h2').focus() })
       back.setAttribute('aria-label', 'Keep ' + short(s) + ' after all')
-      return line(s, sentence(ease(s)) + (comesOut(s) ? '' : ', ' + again(s)), back, takeAlong(i))
+      return line(s, run.sent ? '' : sentence(ease(s)) + (comesOut(s) ? '' : ', ' + again(s)), back, takeAlong(i))
     })))
   }
   if (edits.length) parts.push(el('h3', { textContent: 'Changing ' + edits.length }), el('ul', { className: 'outs' }, ...edits.map((s) => line(s))))
   const over = back && !open.length // nothing is left to say but yes
-  if (out.length + edits.length || over) {
-    const copy = button(edits.length ? 'Copy request' : out.length ? 'Copy drop request' : 'Copy the go-ahead', async () => {
-      const text = out.length + edits.length ? request() : goAhead(), plain = $('plain')
-      if (await toClipboard(text)) { copy.textContent = 'Copied. Paste it to Claude'; $('say').textContent = 'Copied' }
-      else { plain.hidden = false; plain.value = text; plain.select() }
-    }, { id: 'copy', className: 'go' })
+  if (run.sent) {
+    if (out.length + edits.length + stay.length) parts.push(...(out.length + edits.length ? [] : [el('p', { textContent: 'Nothing to drop.' })]), ...sending('Copy my answers', 'Copied. Now paste it', reply, 'Paste it into a message to whoever sent you this page.'))
+  } else if (out.length + edits.length || over) {
     if (!(out.length + edits.length)) parts.push(el('p', { textContent: run.branch + ' is the app with what you kept and the changes you asked for.' }))
-    parts.push(el('div', { className: 'send' }, copy, el('span', { className: 'note', textContent: 'Paste it to Claude to ' + (!(out.length + edits.length) ? 'open the pull request.' : (out.length ? 'take ' + (out.length === 1 ? 'it' : 'these') + ' out' + (edits.length ? ' and make your changes' : '') : 'make ' + (edits.length === 1 ? 'this change' : 'these changes')) + ' on a new branch.') })), el('textarea', { id: 'plain', hidden: true, readOnly: true, ariaLabel: 'Request' }))
+    parts.push(...sending(edits.length ? 'Copy request' : out.length ? 'Copy drop request' : 'Copy the go-ahead', 'Copied. Paste it to Claude', out.length + edits.length ? request : goAhead,
+      'Paste it to Claude to ' + (!(out.length + edits.length) ? 'open the pull request.' : (out.length ? 'take ' + (out.length === 1 ? 'it' : 'these') + ' out' + (edits.length ? ' and make your changes' : '') : 'make ' + (edits.length === 1 ? 'this change' : 'these changes')) + ' on a new branch.')))
   } else if (!open.length) parts.push(el('p', { textContent: 'Nothing to drop. ' + run.branch + ' is what you want as it is.' }))
   parts.push(el('div', { className: 'row end' }, out.length + stay.length ? button('Clear all choices', () => { change(cur(), 'Cleared all choices', () => { dropped.clear(); kept.clear() }); redraw(); $('finish').querySelector('h2').focus() }, { id: 'reset' }) : null,
     undone.length ? button('Undo', () => { undo(); $('finish').querySelector('h2').focus() }) : null, button('Close', () => $('finish').close())))

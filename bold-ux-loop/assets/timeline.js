@@ -8,9 +8,11 @@ const steps = run.steps
 
 const load = (key) => { try { return JSON.parse(localStorage.getItem(key)) } catch { return null } }
 
-const label = (s) => s.kind === 'start' ? 'Start' : s.answers.length ? 'Your change' : s.kind === 'round' ? 'Round ' + s.n : s.kind === 'merge' ? 'Merge' : s.kind === 'revert' ? 'Taken out' : s.kind === 'rest' ? 'After the rounds' : 'Extra commit'
+const label = (s) => s.kind === 'start' ? 'Start' : s.answers.length ? 'Your change' : s.kind === 'round' ? 'Round ' + s.n : s.kind === 'merge' ? 'Merge' : s.kind === 'revert' ? 'Taken out' : s.kind === 'rest' ? 'After the rounds' : run.sent ? 'Other change' : 'Extra commit'
 
 /*RETURN*/
+/*LOST*/
+/*SENT*/
 /*REVIEW*/
 /*SAY*/
 /*PICK*/
@@ -38,7 +40,7 @@ const narrow = matchMedia('(max-width:900px),(max-height:500px)') // a phone, ei
 // Decoded pictures are kept, so a swap is instant and the eye catches the change.
 const cache = new Map()
 const image = (src) => {
-  if (!cache.has(src)) { const i = new Image(); i.src = src; i.alt = ''; i.draggable = false; cache.set(src, i) }
+  if (!cache.has(src)) { const i = new Image(); i.onerror = () => miss(src); i.src = src; i.alt = ''; i.draggable = false; cache.set(src, i) }
   return cache.get(src)
 }
 
@@ -174,12 +176,15 @@ function sayChange(found) {
 const unshot = (i) => i > 0 && !run.views.some((v) => v.frames[i])
 let lookAt = -1
 function drawStage(flipped = 0) {
+  // Without the picture that tells most, the next one the round has.
+  if (follow && cur() && lost.has(view.frames[cur()]?.src)) view = worth(cur())[0] ?? view
   const i = cur(), over = !i && !timer && hasNow(view), shown = view.at[over ? newest : i], stage = $('stage')
   stage.turn = null; stage.cut = flipped; stage.both = false
   drawSet()
   $('whole').hidden = !i && follow
   $('app').classList.toggle('listing', atRest())
   if (atRest()) return drawRest()
+  if (alone) { $('app').style.setProperty('--tall', .75); return stage.replaceChildren(noPictures()) }
   if (wallOn()) return drawWall()
   // On a phone the picture is as wide as the page, so its shape sets how tall the stage is.
   const size = view.frames[shown]
@@ -188,10 +193,14 @@ function drawStage(flipped = 0) {
   if (unshot(i) && follow && !timer && lookAt !== i) return stage.replaceChildren(el('div', { className: 'none' }, el('p', { textContent: 'No screenshot was taken of this round. The notes say what it did.' }),
     el('button', { type: 'button', textContent: 'Show the app at ' + label(steps[shown]).toLowerCase(), onclick: () => { lookAt = i; drawStage() } })))
   const frame = view.frames[shown], hit = i > 0 && shown === i, name = view.name + ', '
+  if (!came(frame)) return stage.replaceChildren(nothing(over ? 'This picture is missing' : 'The picture of ' + label(steps[shown]).toLowerCase() + ' is missing', 'It did not come along with this page. ' + (i ? 'The notes say what the round did.' : 'Others may still show.')))
   if (frame.video) { setCut(stage, 0); return stage.replaceChildren(clip(frame, view.name)) }
   const found = over && back ? between(view) : hit ? view.areas[i] : null
   const since = hit && view.gap[i] ? ' since ' + label(steps[view.prev[i]]).toLowerCase() : ''
-  const what = !i ? !over ? 'Start' : spans.includes(view) ? back ? 'Before your review and now' : 'The start and now' : 'The same now as ' + (back ? 'before your review' : 'at the start')
+  let [left, leftCaption] = over ? [wasThen(view), back ? 'Before your review' : 'Start'] : hit ? beforeAt(view, shown) : [null]
+  const noOld = left && !came(left)
+  if (noOld || left?.src === frame.src) left = null
+  const what = noOld ? (over ? 'Now' : 'After') + '. The picture from before is missing' : !i ? !over ? 'Start' : spans.includes(view) ? back ? 'Before your review and now' : 'The start and now' : 'The same now as ' + (back ? 'before your review' : 'at the start')
     : !hit ? !view.frames[i] ? 'No screenshot at this step. Showing ' + label(steps[shown]).toLowerCase()
       : (changed[i].length ? 'This screen did not change' : liveAt(i) ? LIVE : 'No screen changed at this step') + '. Same as ' + label(steps[shown]).toLowerCase()
     : view.live[i] ? LIVE
@@ -201,8 +210,6 @@ function drawStage(flipped = 0) {
     : view.prev[i] < 0 ? 'First picture of this screen' : 'Changed' + since
   // The picture's name, where no small picture or list says it.
   const named = follow && !view.own && !$('set').querySelector('[aria-current=true]') ? view.name + '. ' : ''
-  let [left, leftCaption] = over ? [wasThen(view), back ? 'Before your review' : 'Start'] : hit ? beforeAt(view, shown) : [null]
-  if (left?.src === frame.src) left = null
   const inPlace = left && alike(frame, left), two = (over || both) && !!left && (!inPlace || roomForTwo(frame)), says = hit && shotWords.has(frame.src) ? tell(shotWords.get(frame.src), left && shotWords.get(left.src)) : el('span', {}, over && two ? 'Now' : named + what)
   stage.two = two
   stage.both = both && !over && !!left
@@ -281,13 +288,13 @@ function drawSide() {
   } else if (s.gone >= 0 && !askOf(s)) out.push(el('p', { className: 'note', textContent: 'Taken out later in this branch.' }))
 
   if (s.loose) out.push(el('details', {}, el('summary', { textContent: 'Loose ends' }), prose(s.loose)))
-  out.push(commitLink(s))
   const meta = []
   if (s.fileCount) meta.push(s.fileCount + (s.fileCount === 1 ? ' file' : ' files') + ', +' + s.added + ' −' + s.removed)
   if (!s.sha) meta.push('This commit is not on ' + run.branch)
   else if (s.url && !s.pushed) meta.push('Not on a remote branch here, so the GitHub link may not open')
   if (s.screens) meta.push('Screens: ' + s.screens.replaceAll('`', ''))
-  out.push(el('p', { className: 'meta prose', textContent: meta.join('\n') }))
+  const code = [commitLink(s), el('p', { className: 'meta prose', textContent: meta.join('\n') })]
+  out.push(...(run.sent ? [el('details', {}, el('summary', { textContent: 'For developers' }), ...code)] : code))
   $('side').replaceChildren(...out)
   $('side').scrollTop = 0
 }
@@ -318,7 +325,7 @@ function closeUp(frame, found) {
 }
 function close(i) {
   const v = changed[i][0], f = v?.frames[i]
-  return f ? cutTo(f, f.w ? closeUp(f, v.areas[i]) : [0, 0, 1]) : el('span', { className: 'close' })
+  return came(f) ? cutTo(f, f.w ? closeUp(f, v.areas[i]) : [0, 0, 1]) : el('span', { className: 'close' })
 }
 function cutTo(f, [x, y, w]) {
   const box = el('span', { className: 'close' }), img = el('img', { alt: '', loading: 'lazy', decoding: 'async', draggable: false, src: f.src })

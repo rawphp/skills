@@ -8,7 +8,8 @@ One HTML page per run. It steps through every round from the start state to the 
    `find ~/EA/projects ~/.cache -maxdepth 7 \( -name node_modules -o -name vendor -o -name .git \) -prune -o -name RUNBOOK.md -print`
    Several matches: take the newest run in the project the user is talking about, and say which.
 2. Build it: `node ~/EA/skills/bold-ux-loop/scripts/timeline.mjs <loop>`. If it prints a `NOTE` that a review was carried out, build again with the `--branch` it names. Add `--repo`, `--branch` or `--base` only when it says it can't work one out.
-3. Open it: `open <loop>/timeline.html`. It loads its pictures from the loop folder, so to share it, send the folder. The build also writes `timeline-latest.js`, by which a page that is open learns of a newer one.
+3. Open it: `open <loop>/timeline.html`. It loads its pictures from the loop folder, so the page alone is no use to anybody else. The build also writes `timeline-latest.js`, by which a page that is open learns of a newer one.
+4. For a colleague, a client or anybody else, build with `--send`: it also writes a zip in the loop folder with the page and its pictures, and nothing else of the run. Don't send the loop folder itself: its `BRIEF.md`, `RUNBOOK.md` and `scratch/` are private. The copy says what it is, leaves out merge costs, and its **Finish** gives a reply to send back. Tell the user its size, to unpack it before opening, that it is for a computer (a phone's file viewer may not show the pictures), and that the rounds' notes and screenshots go along as they are, so look through them first.
 
 Tell the user this much, no more: it opens on the whole run, start and now. Scroll, the arrow keys or the film at the bottom go through the rounds. `K` keeps, `D` drops, `C` says what to change and a press on the picture marks where. `B` flips before and after, `V` shows the next picture. The list at the top keeps to one screen; **Play** goes through it. **Finish** copies the request to paste back. The page saves as they go and picks up where they stopped. For a long run, suggest **Every round** first.
 
@@ -28,6 +29,7 @@ What they may ask about:
 | A picture pressed, or two fingers on it | It opens close up at the change. Pinch, drag, press twice for closer or the full width. Words written there mark a place more exactly than on the page. |
 | New, or a number in the tab's title | Landed since they were last here, in this browser, and not looked at yet. |
 | "Round 7 is in", "Up to date" | A page left open finds each rebuild by itself, within about 20 seconds. In the background it updates and keeps their place; while they look it offers **Show it**. With everything decided it waits, and opens the next round when it lands. Built with `--done` (the loop's last build), it stops waiting; without it, that takes 2 to 12 quiet hours. |
+| "The pictures are not here", "is missing" | The page was opened without its folder, or without some of the pictures. From a zip: unpack first. Otherwise make a copy with `--send`. |
 | Undecided steps | They stay in. |
 | "2 taken out, 1 changed", "Not done" | Built from the picked branch, the page opens on the user's last request, in their words, and what each part of it became. Before is how the app stood before that review. Not done: no commit names that round; the next request has it again. |
 
@@ -47,6 +49,10 @@ The user marks changes as Drop and pastes the request the viewer's Finish screen
 3. In a worktree on the picked branch, run the repo's full gate. Tests the dropped round added go with it; a test from a kept round that now fails is a real break to fix in its own commit.
 4. Start the app from that worktree (Set up, step 4) and run `node ~/EA/skills/bold-ux-loop/scripts/capture.mjs <loop> --worktree <path>`, then `timeline.mjs <loop> --branch <branch>-picked`. The page now opens on before the review and now. Look at each view and check that what was dropped is gone and nothing kept went with it. Then `open <loop>/timeline.html`, in the browser they reviewed in; a page they still have open offers it. It keeps their choices and asks only about what is new.
 5. When they say it is right (Finish copies a go-ahead when nothing is left), open the PR from the picked branch, or if a PR is already open from the loop branch and the user wants the drops in it, fast-forward the loop branch to the picked one and push. Name the dropped rounds in the body.
+
+## Answers to a copy
+
+A text that starts "My answers on ..." comes from somebody who got a `--send` copy. It is their opinion, not the user's decision: say in a few lines what they want dropped and changed, and ask the user which to carry out, unless they already said. Then find the loop folder of that branch (Show a run, step 1) and go on as below and above, with `drop.mjs <loop> <the Drop hashes> --branch <branch>`. A `Where:` path is relative to the loop folder.
 
 ## Change what stays
 
