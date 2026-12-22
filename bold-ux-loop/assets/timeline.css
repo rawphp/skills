@@ -83,7 +83,7 @@ body.plain .areas{display:none}.gliding .areas{visibility:hidden}
 #set button{flex:none;background:none;padding:0;border-radius:6px;font-size:.8125rem;line-height:1.125rem;color:var(--soft);text-align:left}#set button:hover{color:var(--ink)}#set button:focus-visible{outline-offset:-2px}
 @media(min-width:56.26em){#set:not([hidden])+#stage{padding-left:12px}}
 .thumb{position:relative;display:block;height:52px;margin:0 4px;border-radius:4px;overflow:hidden;background:var(--bg);box-shadow:var(--edge)}
-.thumb :is(img,video){display:block;width:100%;height:100%;object-fit:cover;object-position:top}
+.thumb :is(canvas,video){display:block;width:100%;height:100%;object-fit:cover;object-position:top}
 .four{display:grid;grid-template:1fr 1fr/1fr 1fr;gap:2px;height:100%}
 .clip::after{content:"";position:absolute;inset:0;margin:auto;width:24px;height:24px;border-radius:50%;background:var(--bg)}.clip::before{content:"";position:absolute;z-index:1;inset:0;margin:auto;left:3px;width:9px;height:11px;background:var(--ink);clip-path:polygon(0 0,100% 50%,0 100%)}
 .name{display:block;margin-top:5px;padding:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -174,6 +174,8 @@ footer{grid-area:bar;padding:4px 16px max(6px,env(safe-area-inset-bottom));displ
 #range{position:absolute;inset:0;width:100%;margin:0;opacity:0;pointer-events:none}
 #scrub:has(:focus-visible) .now .cell{outline:2px solid var(--soft);outline-offset:6px}
 @media(prefers-reduced-motion:reduce){.frame,.cell,.wall .old{transition:none}}
+/* The picture just decided on, on its way into the film. */
+.flight{position:fixed;z-index:4;pointer-events:none;will-change:transform;box-shadow:0 0 0 5px var(--is,transparent),0 8px 40px #0004}.flight.keep{--is:var(--keep)}.flight.drop{--is:var(--drop)}.flight.drop img{filter:grayscale(1)}.flight img{display:block;width:100%;height:100%}
 #peek{position:absolute;bottom:82px;width:220px;transform:translateX(-50%);background:var(--bg);border-radius:10px;padding:6px;font-size:.8125rem;box-shadow:var(--edge),0 6px 24px #0003;pointer-events:none;z-index:2}
 #peek span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
 #peek img{width:100%;height:120px;object-fit:cover;object-position:top;display:block;margin-bottom:4px;border-radius:5px}

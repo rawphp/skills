@@ -37,12 +37,16 @@ const narrow = matchMedia('(max-width:56.25em),(max-height:31.25em)') // a phone
 /*STRIP*/
 /*WALL*/
 /*ZOOM*/
+/*LAND*/
 
-// Decoded pictures are kept, so a swap is instant and the eye catches the change.
+// The pictures near the one on show are kept, so a swap is instant and the eye catches the change. All of a long run would take over a gigabyte.
 const cache = new Map()
 const image = (src) => {
-  if (!cache.has(src)) { const i = new Image(); i.onerror = () => miss(src); i.src = src; i.alt = ''; i.draggable = false; cache.set(src, i) }
-  return cache.get(src)
+  let i = cache.get(src)
+  if (!i) { i = new Image(); i.onerror = () => miss(src); i.src = src; i.alt = ''; i.draggable = false }
+  cache.delete(src); cache.set(src, i) // the last one used goes last
+  if (cache.size > 12) cache.delete(cache.keys().next().value)
+  return i
 }
 
 // Most of it changed: outlines would only be in the way.
@@ -391,6 +395,12 @@ addEventListener('scroll', () => {
   const p = Math.max(0, Math.min(order.length - 1, Math.round(scrollY / STEP)))
   if (p !== pos) { pos = p; one = -1; draw() }
 }, { passive: true })
+// The wheel comes to rest on the step, so that the next notch always reaches another one.
+let rested = 0
+addEventListener('scrollend', () => {
+  if (pos !== rested) scrollTo(0, pos * STEP)
+  rested = pos
+})
 for (const kind of ['wheel', 'touchstart']) addEventListener(kind, () => timer && play(false), { passive: true })
 /*KEYS*/
 $('whole').onclick = () => { play(false); bigFirst(false); jump(0); toHeading() }
@@ -399,8 +409,8 @@ $('next').onclick = () => { play(false); jump(pos + 1) }
 $('play').onclick = () => play(!timer)
 $('views').onchange = (e) => { const v = run.views.find((v) => v.id === e.target.value); v ? followOn(v) : leave() }
 $('mark').onchange = () => document.body.classList.toggle('plain', !$('mark').checked)
-for (const what of ['keep', 'drop']) $(what).onclick = (e) => { if (e.detail) $(what).blur(); choose(what) }
-$('undo').onclick = undo
+for (const what of ['keep', 'drop']) $(what).onclick = (e) => { if (e.detail) $(what).blur(); if (meant(e)) choose(what) }
+$('undo').onclick = (e) => { if (meant(e)) undo() }
 $('todo').onclick = toNext
 $('done').onclick = openFinish
 addEventListener('resize', () => {

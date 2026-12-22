@@ -24,7 +24,7 @@ What they may ask about:
 | Play | Goes through the steps on the film, each change fading in. |
 | Before, Both, After | The step's picture without the change, with a line to drag between the two (side by side for phone screens), and with it. Both stays on from step to step. |
 | "comes out cleanly", "hand merge" under Drop | Whether later rounds changed the same lines, and how many places. Arrows on the film go to those rounds. It knows lines of code only: a later round can still use a dropped feature. |
-| Film | Green bar: kept. Sunk with a red line: dropped. Dot: a round nothing in the pictures shows. The last stop, `+11`: fixes, tests, docs and merges no picture shows. |
+| Film | Each choice flies to its place there. Green bar: kept. Sunk, red line: dropped. Dot: a round no picture shows. The last stop, `+11`: commits no picture shows. |
 | "11 commits no picture shows", "The other 35 changes" | The last stop: Keep or Drop answers for all that are left; press one to decide on it alone. |
 | "The 8 biggest" | From 14 changes on: the most new on screen, or the hardest to take out later. No verdict. **Whole run** goes back to every round. |
 | A picture pressed, or two fingers on it | It opens close up at the change. Pinch, drag, press twice. Words written there mark a place more exactly than on the page. |

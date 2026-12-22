@@ -50,7 +50,8 @@ function decide(i, what) {
 // After a choice: on to the next step left, or stay where a choice was changed.
 function settled(i, was) {
   const next = was || $('finish').open ? -1 : nextLeft(i)
-  if (next >= 0) { play(false); goTo(next, true) } else redraw()
+  const picture = next >= 0 && onStage()
+  if (next >= 0) { play(false); goTo(next, true); land(picture, i) } else redraw()
   if (!was && !$('finish').open && !left().length && !going()) openFinish()
   tellStep(undone.at(-1).says + '. ' + tally())
 }
@@ -60,6 +61,7 @@ function undo() {
   dropped = new Set(last.dropped); kept = new Set(last.kept); lastSha = last.lastSha
   save()
   goTo(last.i, last.all)
+  if (!last.all) land(onStage(), last.i, true)
   tellStep('Undone. ' + tally())
 }
 function toNext() {

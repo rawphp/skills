@@ -42,11 +42,14 @@ function drawTicks() {
 }
 // Part of a picture, as closeUp gives it, drawn small.
 async function cutOut(frame, [x, y, share], wide) {
-  const img = el('img', { src: frame.src }), small = el('canvas', { width: wide, height: Math.round(wide / 1.6) }), pen = small.getContext('2d')
-  await img.decode().catch((e) => { if (img.complete && !img.naturalWidth) miss(frame.src); throw e })
-  const w = img.naturalWidth
-  pen.imageSmoothingQuality = 'high'
-  pen.drawImage(img, x * w, y * w, share * w, share * w / 1.6, 0, 0, small.width, small.height)
+  const img = el('img', { src: frame.src }), small = el('canvas', { width: wide, height: Math.round(wide / 1.6) })
+  await new Promise((done, fail) => { img.onload = done; img.onerror = () => { miss(frame.src); fail() } })
+  await new Promise((done) => window.requestIdleCallback ? requestIdleCallback(done, { timeout: 500 }) : setTimeout(done)) // not while something moves
+  // Through a bitmap, which lets go of the large picture at once. Drawn from the image itself, all of them stay in memory.
+  const w = img.naturalWidth, high = Math.min(share * w / 1.6, img.naturalHeight - y * w)
+  const part = await createImageBitmap(img, x * w, y * w, share * w, high, { resizeWidth: small.width, resizeHeight: Math.max(1, Math.round(small.width * high / share / w)), resizeQuality: 'high' })
+  small.getContext('2d').drawImage(part, 0, 0)
+  part.close()
   return small
 }
 // One picture at a time, the nearest first, each drawn once at the size it has here: sixty full screenshots would not stay smooth.

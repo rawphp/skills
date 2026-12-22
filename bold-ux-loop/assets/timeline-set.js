@@ -28,6 +28,20 @@ function nextChanged() {
   pick(list[(at + 1) % list.length])
   if (held) $('set').querySelector('[aria-current=true]')?.focus()
 }
+// Drawn small once, one after the other: a dozen screenshots at full size beside every step would fill the memory.
+const minis = new Map()
+let drawn = Promise.resolve()
+function mini(f, key = f.src) {
+  if (minis.has(key)) return minis.get(key)
+  const hole = el('canvas'), share = f.w ? Math.min(1, f.h * 1.6 / f.w) : 1
+  drawn = drawn.then(async () => {
+    if (!hole.isConnected) return // somebody moved on
+    const small = await cutOut(f, [(1 - share) / 2, 0, share], 168)
+    minis.set(key, small)
+    hole.replaceWith(small)
+  }).catch(() => {})
+  return hole
+}
 function drawSet() {
   const i = cur(), box = $('set'), list = listing() ? [] : worth(i), now = onShow(), there = list.some((v) => inSet(v).src === now)
   const shown = list.length > 1 || (list.length && !there) ? list : []
@@ -37,7 +51,7 @@ function drawSet() {
     box.step = i
     box.replaceChildren(...shown.map((v) => {
       const p = inSet(v), name = v.own ? own[i].find((o) => o.id === p.src)?.name ?? v.name : v.name
-      const small = v === EVERY ? el('span', { className: 'four' }, ...wallViews().flatMap((w, n) => w ? [el('img', { src: w.frames[n].src, alt: '', draggable: false, decoding: 'async' })] : []).slice(0, 4)) : p.video ? el('video', { src: p.src + '#t=.1', muted: true, preload: 'metadata', tabIndex: -1 }) : el('img', { src: p.src, alt: '', draggable: false, decoding: 'async' })
+      const small = v === EVERY ? el('span', { className: 'four' }, ...wallViews().flatMap((w, n) => w ? [mini(w.frames[n], 'four ' + w.frames[n].src)] : []).slice(0, 4)) : p.video ? el('video', { src: p.src + '#t=.1', muted: true, preload: 'metadata', tabIndex: -1 }) : mini(p)
       return el('button', { type: 'button', title: shotWords.get(p.src)?.replaceAll('`', '') ?? name, onclick: () => pick(v) }, el('span', { className: p.video ? 'thumb clip' : 'thumb' }, small), el('span', { className: 'name', textContent: name }))
     }))
     box.scrollTop = box.scrollLeft = 0

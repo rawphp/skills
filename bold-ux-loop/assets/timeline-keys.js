@@ -75,6 +75,8 @@ const KEYS = { k: 'keep', d: 'drop' }
 addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey || /^(SELECT|TEXTAREA)$/.test(e.target.tagName)) return
   if ($('finish').open) return
+  // Held down: the arrows go on, but a choice or a turn is one press each.
+  if (e.repeat && /^(.|Enter)$/.test(e.key)) return $('zoom').open || e.preventDefault()
   const at = $('zoom').open ? $('zoom') : $('stage'), key = e.key.toLowerCase()
   if (key === 'b' && at.turn) {
     const to = at.cut === 1 ? 0 : 1
