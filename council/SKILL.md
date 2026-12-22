@@ -1,6 +1,6 @@
 ---
 name: council
-description: 'Put one question to several different models (Claude, Gemini, Grok, Sol and GLMu) and return the position they agree on. Use for council, council of advisors, ask the council, cross-model consensus, or a second opinion from other models on a decision, plan or design. Also use when a skill run with no person in the session (review-gate, review-loop, factory, any headless run) reaches a decision it would otherwise take to the person. Differentiator: separate models called through their own CLIs that must converge — party-mode is personas on one model and keeps them disagreeing.'
+description: 'Put one question to several different models (Claude, Gemini, Grok, GPT and GLMu) and return the position they agree on. Use for council, council of advisors, ask the council, cross-model consensus, or a second opinion from other models on a decision, plan or design. Also use when a skill run with no person in the session (review-gate, review-loop, factory, any headless run) reaches a decision it would otherwise take to the person. Differentiator: separate models called through their own CLIs that must converge — party-mode is personas on one model and keeps them disagreeing.'
 argument-hint: "<question or decision>  [--rounds=N]"
 ---
 
@@ -19,12 +19,12 @@ Tom has cleared this skill to call Grok from Claude. That exception covers this 
 | claude | Claude Fable 5.2 | `ccp` (Tom's proxy wrapper) or `claude`, `--bare` |
 | gemini | Gemini 4 Neon | `agy` |
 | grok | Grok | `grok` |
-| sol | GPT-6.2 Sol | `codex exec`, read-only sandbox, no user config, MCP or apps |
+| codex | the `model` in `~/.codex/config.toml` (GPT-6.3 Astra on 2026-12-23) | `codex exec`, read-only sandbox, no other user config, MCP or apps |
 | glmu | GLM 5.3 via Venice | SSH to `glmu@foundry-w5`, whose login shell is `scripts/glmu-serve` |
 
-Every seat runs under a clean environment with flags that block file writes, shell commands and MCP. Each flag set was checked by asking the seat to write a file and run a command, then looking at the disk. Change a seat's flags only after repeating that check. Claude and Grok have read and web tools only. Gemini and Sol can still start subagents, which hit the same blocks. Known gap: Gemini's `schedule` tool still works, and a scheduled task runs later as a background sidecar that may not carry this run's deny rules. Only the brief's "advise only" lines stop a seat from using it. GLMu has no tools at all, so a brief has to paste any text GLMu needs rather than give file paths.
+Every seat runs under a clean environment with flags that block file writes, shell commands and MCP. Each flag set was checked by asking the seat to write a file and run a command, then looking at the disk. Change a seat's flags only after repeating that check. Claude and Grok have read and web tools only. Gemini and Codex can still start subagents, which hit the same blocks. Known gap: Gemini's `schedule` tool still works, and a scheduled task runs later as a background sidecar that may not carry this run's deny rules. Only the brief's "advise only" lines stop a seat from using it. GLMu has no tools at all, so a brief has to paste any text GLMu needs rather than give file paths.
 
-`scripts/ask.sh --seats` lists what is reachable. Run with every available seat. Sol is always a seat when it is listed: the global "Codex is unavailable" rule does not apply here. Fewer than two seats: stop and tell Tom, because one model is not a council.
+`scripts/ask.sh --seats` lists what is reachable. Run with every available seat. Codex is always a seat when it is listed: the global "Codex is unavailable" rule does not apply here. Fewer than two seats: stop and tell Tom, because one model is not a council.
 
 ## Workflow
 
@@ -91,7 +91,7 @@ Lead with the result, then show how it was reached:
 
 **Dissent:** <any BLOCKING item still standing, with the seat's reason> (or "none")
 
-Seats: claude, gemini, grok, sol, glmu. Rounds: N. Transcripts: <$RUN>
+Seats: claude, gemini, grok, codex (<model>), glmu. Rounds: N. Transcripts: <$RUN>
 ```
 
 Name the models in the report. Anonymity was for the seats, not for Tom. When a seat dropped out, say so and how many seats the result rests on: agreement among fewer seats is not a full review. When the rounds run out without agreement, report the majority position and the dissent side by side. Never write a consensus the seats did not reach.

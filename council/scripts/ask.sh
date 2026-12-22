@@ -17,7 +17,7 @@ if [ -n "${COUNCIL_SEAT:-}" ]; then
   exit 4
 fi
 
-SEATS="claude gemini grok sol glmu"
+SEATS="claude gemini grok codex glmu"
 LIMIT="${COUNCIL_SEAT_TIMEOUT:-900}"
 CLEAN_PATH="$HOME/.local/bin:$HOME/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 
@@ -27,13 +27,19 @@ bin_for() {
     claude) set -- ccp claude ;;  # ccp is Tom's wrapper that routes claude through the trilogy-mac proxy
     gemini) set -- agy ;;
     grok)   set -- grok ;;
-    sol)    set -- codex ;;
+    codex|sol) set -- codex ;;    # sol: only for rosters written before the seat was renamed
     glmu)   set -- ssh ;;         # GLM 5.3 via Venice, through glmu@foundry-w5 (see glmu-serve)
     *)      return 1 ;;
   esac
   local name
   for name; do PATH="$CLEAN_PATH" command -v "$name" && return 0; done
   return 1
+}
+
+# The model Tom's own Codex uses. The seat ignores the rest of his config, so a model named here
+# would stay behind when he changes his default.
+codex_model() {
+  sed -n '/^\[/q; s/^model *= *"\(.*\)".*/\1/p' "$HOME/.codex/config.toml" | grep .
 }
 
 # run_seat <seat> <binary> <prompt-file>: the seat's answer on stdout.
@@ -57,12 +63,15 @@ run_seat() {
       timeout "$LIMIT" "${clean[@]}" "$2" --permission-mode bypassPermissions \
         --tools read_file,list_dir,grep,web_search,web_fetch --disallowed-tools search_tool,use_tool \
         --no-subagents --no-memory -p <"$3" ;;
-    sol)
+    codex|sol)
       # codex prints an event log on stdout; the answer comes from the -o file. MCP servers and apps
       # run outside the read-only sandbox, so the user config (which defines them) and apps stay off.
-      local answer status
+      local answer status model=gpt-6.2-sol
+      if [ "$1" = codex ]; then
+        model="$(codex_model)" || { echo "no model in ~/.codex/config.toml" >&2; return 1; }
+      fi
       answer="$(mktemp)"
-      timeout "$LIMIT" "${clean[@]}" "$2" exec -m gpt-6.2-sol -s read-only --skip-git-repo-check \
+      timeout "$LIMIT" "${clean[@]}" "$2" exec -m "$model" -s read-only --skip-git-repo-check \
         --ignore-user-config --disable apps --disable plugins --disable computer_use --disable browser_use \
         -o "$answer" - <"$3" >/dev/null
       status=$?
