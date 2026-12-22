@@ -6,16 +6,19 @@ import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { changedAreas, pngSize } from './changes.mjs'
 import { git, listFiles, loadRun, parseArgs, tryGit, undo } from './run.mjs'
 
 const { loop, flags } = parseArgs(process.argv.slice(2), 'usage: timeline.mjs <loop folder> [--branch <ref>] [--base <ref>] [--repo <path>]')
 const run = await loadRun(loop, flags)
 const { repo, steps } = run
 
-const picture = (file) => ({
-  src: relative(loop, file).split('/').map(encodeURIComponent).join('/'),
-  hash: createHash('sha1').update(readFileSync(file)).digest('hex').slice(0, 12),
-})
+const files = new Map() // hash -> a file with that picture
+const picture = (file) => {
+  const bytes = readFileSync(file), hash = createHash('sha1').update(bytes).digest('hex').slice(0, 12)
+  files.set(hash, file)
+  return { src: relative(loop, file).split('/').map(encodeURIComponent).join('/'), hash, ...pngSize(bytes) }
+}
 
 // --- git facts per step ---
 const github = tryGit(repo, 'remote', 'get-url', 'origin')?.match(/github[^:/]*[:/]([^/]+\/[^/]+?)(?:\.git)?$/)?.[1]
@@ -72,7 +75,7 @@ const hero = (list) => {
     ?? [...(plain.length ? plain : done.length ? done : stills)].sort((a, b) => b.at - a.at)[0] ?? null
 }
 const before = (list) => list.find((s) => s.label === 'before') ?? list.find((s) => /^(before|start|walk)/.test(s.label) && !s.video) ?? null
-const strip = (s) => s && { src: s.src, hash: s.hash }
+const strip = (s) => s && { src: s.src, hash: s.hash, w: s.w, h: s.h }
 for (const s of steps) s.shots = (shots.get(s.round?.n) ?? []).map(({ label, video, src }) => ({ label, video, src }))
 
 const fixed = views.length > 0
@@ -99,8 +102,17 @@ if (shots.size) {
   }
 }
 
+// --- where each picture changed --- (answers from the last build are reused: only new pictures cost time)
+const COMPARED = 1 // raise it when changes.mjs gives different answers
+const out = join(loop, 'timeline.html')
+let last = null
+try { last = JSON.parse(readFileSync(out, 'utf8').match(/^const run = (.*)$/m)[1]) } catch {}
+const chain = (list) => list.filter(Boolean).map(({ hash }) => ({ hash, file: files.get(hash) }))
+const changes = await changedAreas(views.flatMap((v) => (v.before ? v.frames.map((f, i) => chain([v.before[i], f])) : v.own ? [] : [chain(v.frames)])),
+  last?.compared === COMPARED ? last.changes : {})
+
 const data = {
-  title: run.title, loop, branch: run.branch, github: github ?? null, fixed, views,
+  title: run.title, loop, branch: run.branch, github: github ?? null, fixed, views, compared: COMPARED, changes,
   dropScript: join(dirname(fileURLToPath(import.meta.url)), 'drop.mjs'),
   steps: steps.map(({ round, files, mergedFiles, merge, ...s }) => ({
     ...s, n: round?.n ?? null, title: round?.title ?? s.subject, screens: round?.screens ?? '', what: round?.what ?? '', loose: round?.loose ?? '',
@@ -108,7 +120,6 @@ const data = {
   })),
 }
 const template = readFileSync(new URL('../assets/timeline.html', import.meta.url), 'utf8')
-const out = join(loop, 'timeline.html')
 writeFileSync(out, template.replace('/*DATA*/null', () => JSON.stringify(data).replace(/</g, '\\u003c')))
 
 const uncaptured = fixed ? steps.filter((s) => s.sha && !existsSync(join(frameDir, s.sha))) : []

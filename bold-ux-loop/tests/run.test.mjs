@@ -1,30 +1,11 @@
 // node --test tests/   (capture test needs PLAYWRIGHT_DIR=<folder whose node_modules has playwright>)
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { execFileSync, spawnSync } from 'node:child_process'
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
-import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parseLog } from '../scripts/run.mjs'
-
-const script = (name) => new URL(`../scripts/${name}`, import.meta.url).pathname
-const node = (name, ...args) => spawnSync('node', [script(name), ...args], { encoding: 'utf8' })
-const page = (title, rows) => `<!doctype html><title>x</title><h1>${title}</h1>\n<!-- a -->\n<!-- b -->\n<!-- c -->\n<!-- d -->\n<p>${rows}</p>\n`
-
-function makeRun() {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), 'bold-')))
-  const repo = join(root, 'app'), loop = join(root, 'loop')
-  mkdirSync(repo); mkdirSync(join(repo, 'docs')); mkdirSync(join(loop, 'shots'), { recursive: true })
-  const git = (...a) => execFileSync('git', ['-C', repo, ...a], { encoding: 'utf8' }).trim()
-  git('init', '-q', '-b', 'main'); git('config', 'user.email', 't@example.test'); git('config', 'user.name', 'T')
-  git('remote', 'add', 'origin', 'git@github.com:acme/app.git')
-  const commit = (file, text, message) => { writeFileSync(join(repo, file), text); git('add', '.'); git('commit', '-qm', message); return git('rev-parse', 'HEAD') }
-  const base = commit('index.html', page('Old', 'one'), 'base')
-  git('switch', '-qc', 'ux/bold-loop')
-  return { root, repo, loop, git, commit, base }
-}
-const data = (loop) => JSON.parse(readFileSync(join(loop, 'timeline.html'), 'utf8').match(/^const run = (.*)$/m)[1])
+import { data, makeRun, node, page, png, script } from './made-up.mjs'
 
 test('parseLog reads the wordings past runs used', () => {
   const [a, b] = parseLog('# T\n\n## 1: First\nCommit `abc1234`. Screens: Home, `x.ts`. Shots: s.png\nWhy it changed.\nLoose ends from 1:\n- one\n\n## 2: Second\nCommit def5678.\nBody.\n')
@@ -90,6 +71,23 @@ test('a loop folder inside the repo still names files from the repo root', () =>
   assert.deepEqual(steps[1].clash, ['docs/a.txt'])
   assert.deepEqual(steps[1].blockers, [2])
   assert.equal(git('status', '--porcelain'), '')
+})
+
+test('the build says where a picture changed, and reuses its answers', () => {
+  const { loop, git, commit, base } = makeRun()
+  const shots = [[base, png(960, 600)], [commit('a.txt', 'a', 'one'), png(960, 600, [480, 300, 120, 60, 0])], [commit('b.txt', 'b', 'two'), png(960, 600, [480, 300, 120, 60, 4])], [commit('c.txt', 'c', 'three'), png(960, 800, [480, 300, 120, 60, 4])]]
+  writeFileSync(join(loop, 'LOG.md'), `# Loop\n\n## 1: One\nCommit ${shots[1][0]}.\nA.\n`)
+  for (const [sha, picture] of shots) { mkdirSync(join(loop, 'frames', sha), { recursive: true }); writeFileSync(join(loop, 'frames', sha, 'home.png'), picture) }
+  const build = () => { const r = node('timeline.mjs', loop, '--repo', join(loop, '../app'), '--branch', 'ux/bold-loop', '--base', base); assert.equal(r.status, 0, r.stderr); return data(loop) }
+  const d = build(), f = d.views[0].frames, between = (a, b) => d.changes[`${f[a].hash} ${f[b].hash}`]
+  assert.deepEqual(between(0, 1), { area: 0.0125, boxes: [[0.5, 0.5, 0.125, 0.1]] })
+  assert.deepEqual(between(1, 2).boxes, [], 'a shade nobody can see is not a change')
+  assert.deepEqual(between(2, 3).boxes, [[0, 0.75, 1, 0.25]], 'the page grew at the bottom')
+
+  // An answer from the last build is kept, so only new pictures cost time.
+  const file = join(loop, 'timeline.html')
+  writeFileSync(file, readFileSync(file, 'utf8').replace('"area":0.0125', '"area":0.77'))
+  assert.equal(Object.values(build().changes)[0].area, 0.77)
 })
 
 test('a rebased round is matched by subject', () => {

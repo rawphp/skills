@@ -10,7 +10,7 @@ One HTML page per run. It steps through every commit from the start state to the
 2. Build it: `node ~/EA/skills/bold-ux-loop/scripts/timeline.mjs <loop>`. Add `--repo`, `--branch` or `--base` only when it says it can't work one out.
 3. Open it: `open <loop>/timeline.html`. It loads its pictures from the loop folder, so to share it, send the folder.
 
-Tell the user the controls in one line: scroll, drag the line, or arrow keys to move through time; buttons at the top switch views; `D` drops the current change.
+Tell the user the controls in one line: scroll, drag the line, or arrow keys to move through time; each step opens on the view it changed most, with the changes outlined; `V` goes to the next view it changed, and `D` drops it. A button at the top stays on one view; **What changed** goes back to following.
 
 **Runs with no `frames/` folder** predate fixed views. The viewer shows each round's own screenshots instead, so the screen may differ from step to step. Say that. To get true same-screen history for one, write a `views.mjs`, then for each commit in turn check it out in a throwaway worktree, start the app from it, and run `capture.mjs <loop> --worktree <path>`. That is slow; offer it, don't start it unasked.
 
@@ -35,6 +35,7 @@ The user marks changes as Drop and pastes the request the viewer copies, or just
 | `LOG.md` | which commit is which round, its title, screens and notes |
 | `frames/<full sha>/<view id>.png` | the fixed views, from `capture.mjs` |
 | `shots/round-NN-<label>.png` (or `.webm`, `.mp4`) | each round's own shots; `before` and `after` are the pair it compares |
+| the pictures themselves | where each one differs from the one before (`changes.mjs`, at build time; a rebuild only compares new ones) |
 | `views.mjs` | view names, repo, branch and base |
 
-Tests: `node --test ~/EA/skills/bold-ux-loop/tests/run.test.mjs` with `PLAYWRIGHT_DIR=<a folder whose node_modules has playwright>`.
+Tests: `node --test ~/EA/skills/bold-ux-loop/tests/*.test.mjs` with `PLAYWRIGHT_DIR=<a folder whose node_modules has playwright>`.
