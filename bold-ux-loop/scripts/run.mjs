@@ -100,14 +100,17 @@ export async function loadRun(loop, flags = {}) {
   const tip = git(repo, 'rev-parse', `${branch ?? lastSha ?? fail('no branch and no round commit found; pass --branch')}^{commit}`)
   const base = git(repo, 'rev-parse', `${flags.base ?? config?.base ?? `${known[0].sha}^1`}^{commit}`)
 
-  return { loop, config, repo, branch: branch ?? tip.slice(0, 9), tip, base, rounds, title: logText.match(/^# (.+)$/m)?.[1] ?? basename(loop), steps: readSteps(repo, base, tip, rounds) }
+  // The branch the loop itself worked on, when another one is asked for.
+  const home = config?.branch ?? (flags.branch && lastSha ? inferBranch(repo, notes, lastSha) : branch)
+
+  return { loop, config, repo, home, branch: branch ?? tip.slice(0, 9), tip, base, rounds, title: logText.match(/^# (.+)$/m)?.[1] ?? basename(loop), steps: readSteps(repo, base, tip, rounds) }
 }
 
 function readSteps(repo, base, tip, rounds) {
   const read = (...range) => git(repo, 'log', '--first-parent', '--format=%H%x1f%P%x1f%aI%x1f%s%x1f%b%x1e', ...range)
     .split('\x1e').map((r) => r.trim()).filter(Boolean).map((r) => {
       const [sha, parents, date, subject, body] = r.split('\x1f')
-      return { sha, date, subject, merge: parents.includes(' '), reverts: body?.match(/This reverts commit ([0-9a-f]{40})/)?.[1] ?? null }
+      return { sha, date, subject, merge: parents.includes(' '), reverts: body?.match(/This reverts commit ([0-9a-f]{40})/)?.[1] ?? null, changes: [...(body ?? '').matchAll(/This changes commit ([0-9a-f]{7,40})/g)].map((m) => m[1]) }
     })
   const commits = base === tip ? [] : read('--reverse', `${base}..${tip}`)
   const unmatched = new Map(rounds.map((r) => [r.n, r]))

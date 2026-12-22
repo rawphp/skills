@@ -2,24 +2,31 @@
 // Joined into timeline.js. For somebody who did not watch the run: the app at the start and now in one picture, and
 // every round by name beside it.
 const newest = steps.length - 1
-// The views the run changed, and of those the ones that look different now than at the start, the most different first.
-const reworked = run.views.filter((v) => !v.own && v.hits.some((hit, i) => hit && i && v.prev[i] >= 0 && !v.live[i]))
-const between = (v) => { const now = v.frames.findLast(Boolean); return v.frames[0] && run.changes[v.frames[0].hash + ' ' + now.hash] }
+// Where the run is compared from: the start, or how it stood before the review that has been carried out.
+const from = back?.at ?? 0
+const wasThen = (v) => v.frames.slice(0, from + 1).findLast(Boolean)
+// The views changed since, and of those the ones that look different now, the most different first.
+const reworked = run.views.filter((v) => !v.own && v.hits.some((hit, i) => hit && i > from && v.prev[i] >= 0 && !v.live[i]))
+function between(v) {
+  const was = wasThen(v), now = v.frames.findLast(Boolean), i = v.frames.lastIndexOf(now)
+  // One step apart: what changed there is known without the live content.
+  return back && was && v.frames.slice(0, i).findLast(Boolean) === was ? v.areas[i] : was && run.changes[was.hash + ' ' + now.hash]
+}
 const apart = (v) => { const found = between(v); return found && !any(found) ? 0 : found?.area ?? 1 }
-const spans = reworked.filter((v) => v.frames[0] && v.frames[0].hash !== v.frames[v.at[newest]].hash && apart(v)).sort((a, b) => apart(b) - apart(a))
+const spans = reworked.filter((v) => wasThen(v) && wasThen(v).hash !== v.frames[v.at[newest]].hash && apart(v)).sort((a, b) => apart(b) - apart(a))
 // Views are listed in order of importance, so the first with about the biggest difference leads.
 const face = run.views.find((v) => spans.includes(v) && apart(v) >= apart(spans[0]) / 2)
 if (face) { spans.splice(spans.indexOf(face), 1); spans.unshift(face); leads[0] = face }
 // The rounds' own shots may be of any screen, so they cannot stand for the start and now of one.
-const hasNow = (v) => newest > 0 && !v.own && !!v.frames[0]
+const hasNow = (v) => newest > 0 && !v.own && !!wasThen(v)
 // The views worth going through at a step.
-const worth = (i) => i ? setOf[i] : face && wallViews().some(Boolean) ? [EVERY, ...spans] : spans
+const worth = (i) => i ? setOf[i] : !face || !wallViews().some(Boolean) ? spans : back ? [...spans, EVERY] : [EVERY, ...spans]
 
 // A step is new when the page was opened before without it, and stays new until somebody has been there.
 // Opened before the first round there was nothing to compare with, so then none is.
 const isNew = new Set(), unseen = new Set()
 {
-  const last = load(KEY + ':seen'), known = new Set(last?.known)
+  const last = stored(':seen'), known = new Set(last?.known)
   for (const { sha } of toDecide) if (known.size && (!known.has(sha) || last.unseen?.includes(sha))) { isNew.add(sha); unseen.add(sha) }
   saveSeen()
 }
@@ -31,8 +38,8 @@ const visit = (s) => { if (unseen.delete(s.sha)) saveSeen() }
 const count = (n, word) => n + ' ' + word + (n === 1 ? '' : 's')
 const day = (d) => d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }), clock = (d) => d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
 const moment = (d) => day(d) + ', ' + clock(d)
-function row(s) {
-  const what = choice(s), fresh = isNew.has(s.sha), says = what === 'drop' ? 'Dropped' : noteOf(s) ? 'To change' : what === 'keep' ? 'Kept' : s.gone >= 0 ? 'Taken out' : fresh ? 'New' : ''
+function roundRow(s) {
+  const what = choice(s), fresh = isNew.has(s.sha), says = what === 'drop' ? 'Dropped' : noteOf(s) ? 'To change' : what === 'keep' ? 'Kept' : s.gone >= 0 ? 'Taken out' : askOf(s)?.by.length ? 'Changed' : fresh ? 'New' : ''
   const b = el('button', { className: ['told-round', fresh && 'new', what].filter(Boolean).join(' '), onclick: () => { play(false); goTo(steps.indexOf(s)); $('side').querySelector('h2').focus() } },
     el('span', { className: 'n', textContent: s.kind === 'round' ? s.n : '' }), el('strong', { textContent: s.title }), says ? el('span', { className: 'says', textContent: says }) : null)
   b.setAttribute('aria-label', label(s) + ': ' + s.title + (says ? ', ' + says.toLowerCase() : ''))
@@ -44,17 +51,17 @@ function opening() {
   const link = commitLink(start)
   if (!rest.length) return [el('div', { className: 'kind', textContent: 'Start, ' + moment(new Date(start.date)) }), el('h2', { tabIndex: -1, textContent: 'No rounds yet' }),
     el('p', { className: 'prose', textContent: 'This is the app before the loop changes anything' + (run.views.length > 1 ? ', in ' + run.views.length + ' views. Pick one at the top.' : '.') + ' Each round that lands adds a step here, for you to keep or drop.' }), built, link]
-  const from = new Date(start.date), to = new Date(rest.findLast((s) => s.date)?.date ?? start.date), all = run.views.filter((v) => !v.own).length
+  const began = new Date(start.date), to = new Date(rest.findLast((s) => s.date)?.date ?? start.date), all = run.views.filter((v) => !v.own).length
   const out = [], fresh = toDecide.filter((s) => isNew.has(s.sha))
   if (fresh.length) {
     const only = fresh.every((s) => s.kind === 'round')
     out.push(el('div', { id: 'landed' }, el('p', { textContent: count(fresh.length, only ? 'new round' : 'new change') + ' since you last opened this page' }),
       el('button', { textContent: 'Go to ' + (fresh.length > 1 ? 'the first' : 'it'), onclick: () => { play(false); goTo(steps.indexOf(fresh[0])) } })))
   }
-  out.push(el('div', { className: 'kind', textContent: moment(from) + ' to ' + (day(from) === day(to) ? clock(to) : moment(to)) }),
+  out.push(el('div', { className: 'kind', textContent: moment(began) + ' to ' + (day(began) === day(to) ? clock(to) : moment(to)) }),
     el('h2', { tabIndex: -1, textContent: count(rounds.length, 'round') + (all ? ' changed ' + reworked.length + ' of ' + count(all, 'view') : '') }),
-    el('ol', { className: 'story' }, ...rounds.map(row)))
-  if (others.length) out.push(el('details', { open: others.some((s) => isNew.has(s.sha)) }, el('summary', { textContent: count(others.length, 'other commit') }), el('ol', { className: 'story' }, ...others.map(row))))
+    el('ol', { className: 'story' }, ...rounds.map(roundRow)))
+  if (others.length) out.push(el('details', { open: others.some((s) => isNew.has(s.sha)) }, el('summary', { textContent: count(others.length, 'other commit') }), el('ol', { className: 'story' }, ...others.map(roundRow))))
   out.push(built, link)
   return out
 }

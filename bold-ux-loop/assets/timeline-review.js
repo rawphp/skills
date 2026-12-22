@@ -2,11 +2,10 @@
 // Joined into timeline.js. Every droppable step is undecided until somebody says Keep or Drop.
 const canDrop = (s) => !!s.sha && (s.kind === 'round' || s.kind === 'extra') && s.gone < 0
 const toDecide = steps.filter(canDrop)
-const load = (key) => { try { return JSON.parse(localStorage.getItem(key)) } catch { return null } }
 const known = (list) => new Set((Array.isArray(list) ? list : []).filter((sha) => toDecide.some((s) => s.sha === sha)))
 // The drops have their own key, as they had before a Keep was saved too.
-let dropped = known(load(KEY))
-const saved = load(KEY + ':kept')
+let dropped = known(stored(''))
+const saved = stored(':kept')
 let kept = known(saved?.shas)
 let lastSha = saved?.at ?? [...dropped].at(-1) // the step last decided, to go on from
 let undone = [] // how things stood before each choice made since the page was opened
@@ -15,7 +14,7 @@ let resumed = -1 // the step the page opened on because the review had stopped t
 const isLeft = (s) => canDrop(s) && !dropped.has(s.sha) && !kept.has(s.sha)
 const left = () => toDecide.filter(isLeft)
 const choice = (s) => dropped.has(s.sha) ? 'drop' : kept.has(s.sha) ? 'keep' : null
-const short = (s) => s.kind === 'round' ? 'round ' + s.n : s.sha.slice(0, 7)
+const short = (s) => s.kind === 'round' ? 'round ' + s.n : s.answers.length ? 'your change' : s.sha.slice(0, 7)
 
 function change(i, says, apply) {
   undone.push({ dropped: [...dropped], kept: [...kept], lastSha, i, says })
@@ -82,7 +81,8 @@ function drawReview() {
   $('ease').textContent = can ? ease(s) : ''
   $('dropsum').replaceChildren(el('strong', { textContent: tally() }))
   $('todo').hidden = !open || isLeft(s)
-  $('todo').textContent = open < toDecide.length ? 'Next to decide' : 'Start deciding'
+  const mine = left().every((x) => x.answers.length) // all that is left is what the review asked for
+  $('todo').textContent = back && !cur() && open && mine ? 'Look at your change' + (open > 1 ? 's' : '') : open < toDecide.length ? 'Next to decide' : 'Start deciding'
   $('done').classList.toggle('go', !open)
   if ($('finish').open) drawFinish()
 }
@@ -114,7 +114,7 @@ function drawFinish() {
   // One change: its picture and name, the words written about it, and what else to say.
   const line = (s, says, ...more) => el('li', { className: 'out' }, el('button', { type: 'button', className: 'open', onclick: () => go(s) }, spotted(steps.indexOf(s)), el('span', { className: 'about' }, el('span', { className: 'kind', textContent: label(s) }), el('strong', { textContent: s.title }),
     noteOf(s) ? el('span', { className: 'words', textContent: noteOf(s).text.trim() }) : null, says ? el('span', { className: 'note', textContent: says }) : null)), ...more)
-  const parts = [el('h2', { tabIndex: -1, textContent: open.length === toDecide.length ? 'Nothing decided yet' : open.length ? open.length + ' of ' + toDecide.length + ' left to decide' : toDecide.length === 1 ? 'Decided' : 'All ' + toDecide.length + ' decided' })]
+  const parts = [el('h2', { tabIndex: -1, textContent: back && !open.length && !out.length && !edits.length ? 'Your review is done' : open.length === toDecide.length ? 'Nothing decided yet' : open.length ? open.length + ' of ' + toDecide.length + ' left to decide' : toDecide.length === 1 ? 'Decided' : 'All ' + toDecide.length + ' decided' })]
   if (open.length) parts.push(
     el('p', { textContent: 'You can stop here. What you have not decided stays in, and this page remembers where you were.' }),
     el('div', { className: 'row' }, button(open.length < toDecide.length ? 'Go on deciding' : 'Start deciding', () => { $('finish').close(); toNext() }),
@@ -128,13 +128,15 @@ function drawFinish() {
     })))
   }
   if (edits.length) parts.push(el('h3', { textContent: 'Changing ' + edits.length }), el('ul', { className: 'outs' }, ...edits.map((s) => line(s))))
-  if (out.length + edits.length) {
-    const copy = button(edits.length ? 'Copy request' : 'Copy drop request', async () => {
-      const text = request(), plain = $('plain')
+  const over = back && !open.length // nothing is left to say but yes
+  if (out.length + edits.length || over) {
+    const copy = button(edits.length ? 'Copy request' : out.length ? 'Copy drop request' : 'Copy the go-ahead', async () => {
+      const text = out.length + edits.length ? request() : goAhead(), plain = $('plain')
       if (await toClipboard(text)) { copy.textContent = 'Copied. Paste it to Claude'; $('say').textContent = 'Copied' }
       else { plain.hidden = false; plain.value = text; plain.select() }
     }, { id: 'copy', className: 'go' })
-    parts.push(el('div', { className: 'send' }, copy, el('span', { className: 'note', textContent: 'Paste it to Claude to ' + (out.length ? 'take ' + (out.length === 1 ? 'it' : 'these') + ' out' + (edits.length ? ' and make your changes' : '') : 'make ' + (edits.length === 1 ? 'this change' : 'these changes')) + ' on a new branch.' })), el('textarea', { id: 'plain', hidden: true, readOnly: true, ariaLabel: 'Request' }))
+    if (!(out.length + edits.length)) parts.push(el('p', { textContent: run.branch + ' is the app with what you kept and the changes you asked for.' }))
+    parts.push(el('div', { className: 'send' }, copy, el('span', { className: 'note', textContent: 'Paste it to Claude to ' + (!(out.length + edits.length) ? 'open the pull request.' : (out.length ? 'take ' + (out.length === 1 ? 'it' : 'these') + ' out' + (edits.length ? ' and make your changes' : '') : 'make ' + (edits.length === 1 ? 'this change' : 'these changes')) + ' on a new branch.') })), el('textarea', { id: 'plain', hidden: true, readOnly: true, ariaLabel: 'Request' }))
   } else if (!open.length) parts.push(el('p', { textContent: 'Nothing to drop. ' + run.branch + ' is what you want as it is.' }))
   parts.push(el('div', { className: 'row end' }, out.length + stay.length ? button('Clear all choices', () => { change(cur(), 'Cleared all choices', () => { dropped.clear(); kept.clear() }); redraw(); $('finish').querySelector('h2').focus() }, { id: 'reset' }) : null,
     undone.length ? button('Undo', () => { undo(); $('finish').querySelector('h2').focus() }) : null, button('Close', () => $('finish').close())))
@@ -142,7 +144,7 @@ function drawFinish() {
 }
 // Half done: open on the next step to decide. All decided: show what to send.
 function resume() {
-  if (left().length === toDecide.length) return
+  if (left().length === toDecide.length || justBack) return
   if (!left().length) return openFinish()
   resumed = nextLeft(steps.findIndex((s) => s.sha === lastSha))
   goTo(resumed)

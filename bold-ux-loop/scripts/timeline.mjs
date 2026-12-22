@@ -45,6 +45,24 @@ let last = null
 try { last = JSON.parse(readFileSync(out, 'utf8').match(/^const run = (.*)$/m)[1]) } catch {}
 await findTies(repo, run.tip, steps, last)
 
+// A branch made from another one after a review: the commits after that one's tip are the review carried out.
+function findReview() {
+  for (const from of new Set([run.branch.replace(/^origin\/|-picked$/g, ''), run.home])) {
+    if (!from || from === run.branch) continue
+    const fork = tryGit(repo, 'merge-base', from, run.tip) ?? tryGit(repo, 'merge-base', `origin/${from}`, run.tip)
+    const at = steps.findIndex((s) => s.sha && s.sha === fork)
+    if (at > 0 && steps.slice(at + 1).some((s) => s.sha)) return { from, at, sha: fork }
+  }
+  // The old branch may have been moved up to the new one since.
+  const at = last?.review && last.branch === run.branch ? steps.findIndex((s) => s.sha === last.review.sha) : -1
+  return at > 0 ? { ...last.review, at } : null
+}
+const review = findReview()
+for (const s of steps) {
+  s.answers = (s.changes ?? []).map((sha) => steps.findIndex((o) => o.sha?.startsWith(sha))).filter((i) => i > 0)
+  delete s.changes
+}
+
 // --- pictures ---
 const views = []
 const frameDir = join(loop, 'frames')
@@ -121,14 +139,14 @@ if (shots.size) {
 // --- where each picture changed --- (answers from the last build are reused: only new pictures cost time)
 const COMPARED = 4 // raise it when changes.mjs gives different answers
 const chain = (list) => list.filter(Boolean).map(({ hash }) => ({ hash, file: files.get(hash) }))
-// A fixed view is also compared from the start to now, for the page's opening.
-const ends = (list) => (list[0] ? [list[0], list.findLast(Boolean)] : [])
+// A fixed view is also compared from the start, or from before the review, to now, for the page's opening.
+const ends = (list) => { const was = list.slice(0, (review?.at ?? 0) + 1).findLast(Boolean); return was ? [was, list.findLast(Boolean)] : [] }
 const pairs = steps.flatMap((s) => s.shots.filter((p) => p.old).map((p) => chain([p.old, p])))
 const changes = await changedAreas([...pairs, ...views.flatMap((v) => (v.before ? v.frames.map((f, i) => chain([v.before[i], f])) : v.own ? [] : [chain(v.frames), chain(ends(v.frames))]))],
   last?.compared === COMPARED ? last.changes : {})
 
 const data = {
-  title: run.title, loop, branch: run.branch, github: github ?? null, fixed, views, compared: COMPARED, changes, tied: TIED, tip: run.tip, built: new Date().toISOString(),
+  title: run.title, loop, branch: run.branch, review, github: github ?? null, fixed, views, compared: COMPARED, changes, tied: TIED, tip: run.tip, built: new Date().toISOString(),
   dropScript: join(dirname(fileURLToPath(import.meta.url)), 'drop.mjs'),
   steps: steps.map(({ round, files, mergedFiles, merge, ...s }) => ({
     ...s, n: round?.n ?? null, title: round?.title ?? s.subject, screens: round?.screens ?? '', what: round?.what ?? '', notes: digest(round?.what ?? ''), loose: round?.loose ?? '',
@@ -136,10 +154,11 @@ const data = {
   })),
 }
 const asset = (name) => readFileSync(new URL(`../assets/timeline${name}`, import.meta.url), 'utf8')
-const template = asset('.html').replace('/*CSS*/', () => asset('.css')).replace('/*JS*/', () => asset('.js')).replace('/*REVIEW*/', () => asset('-review.js')).replace('/*SAY*/', () => asset('-say.js')).replace('/*PICK*/', () => asset('-pick.js')).replace('/*COST*/', () => asset('-cost.js')).replace('/*OPENING*/', () => asset('-opening.js')).replace('/*STRIP*/', () => asset('-strip.js')).replace('/*SET*/', () => asset('-set.js')).replace('/*WALL*/', () => asset('-wall.js')).replace('/*ZOOM*/', () => asset('-zoom.js'))
+const template = asset('.html').replace('/*CSS*/', () => asset('.css')).replace('/*JS*/', () => asset('.js')).replace('/*RETURN*/', () => asset('-return.js')).replace('/*REVIEW*/', () => asset('-review.js')).replace('/*SAY*/', () => asset('-say.js')).replace('/*PICK*/', () => asset('-pick.js')).replace('/*COST*/', () => asset('-cost.js')).replace('/*OPENING*/', () => asset('-opening.js')).replace('/*STRIP*/', () => asset('-strip.js')).replace('/*SET*/', () => asset('-set.js')).replace('/*WALL*/', () => asset('-wall.js')).replace('/*ZOOM*/', () => asset('-zoom.js'))
 writeFileSync(out, template.replace('/*DATA*/null', () => JSON.stringify(data).replace(/</g, '\\u003c')))
 
 const uncaptured = fixed ? steps.filter((s) => s.sha && !existsSync(join(frameDir, s.sha))) : []
 console.log(`${out}\n${steps.length - 1} steps after the start, ${views.length} views${fixed ? '' : ' (no fixed views in this run: using the rounds\' own shots)'}`)
+if (!review && tryGit(repo, 'rev-parse', '--verify', `refs/heads/${run.branch}-picked`)) console.log(`NOTE a review of this run was carried out: to show it, add --branch ${run.branch}-picked`)
 if (uncaptured.length) console.log(`WARN no frames for ${uncaptured.length} steps: ${uncaptured.map((s) => s.sha.slice(0, 9)).join(' ')}`)
 if (!views.length) { console.log('FAIL no pictures found'); process.exit(1) }

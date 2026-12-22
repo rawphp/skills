@@ -2,7 +2,7 @@
 // Joined into timeline.js. One note per step, saved as it is typed. While it is being written, a press on the picture marks the place.
 const field = $('words')
 // By commit, so a note outlives a rebuild: { text, at: { src, side, view, x, y, tall } }, with x and y as shares of that picture.
-const told = (() => { const all = load(KEY + ':notes'); return all && typeof all === 'object' && !Array.isArray(all) ? all : {} })()
+const told = stillAsked(stored(':notes'))
 const saveTold = () => { try { localStorage.setItem(KEY + ':notes', JSON.stringify(told)) } catch {} }
 const noteOf = (s) => { const n = told[s.sha]; return n?.text?.trim() ? n : null }
 const toChange = () => toDecide.filter((s) => noteOf(s) && !dropped.has(s.sha))

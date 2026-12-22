@@ -6,8 +6,11 @@ const STEP = 170 // px of scroll per step: one wheel notch or a short swipe
 const KEY = 'bold-ux-loop:' + run.loop + ':' + run.branch
 const steps = run.steps
 
-const label = (s) => s.kind === 'start' ? 'Start' : s.kind === 'round' ? 'Round ' + s.n : s.kind === 'merge' ? 'Merge' : s.kind === 'revert' ? 'Taken out' : 'Extra commit'
+const load = (key) => { try { return JSON.parse(localStorage.getItem(key)) } catch { return null } }
 
+const label = (s) => s.kind === 'start' ? 'Start' : s.answers.length ? 'Your change' : s.kind === 'round' ? 'Round ' + s.n : s.kind === 'merge' ? 'Merge' : s.kind === 'revert' ? 'Taken out' : 'Extra commit'
+
+/*RETURN*/
 /*REVIEW*/
 /*SAY*/
 /*PICK*/
@@ -173,9 +176,9 @@ function drawStage(flipped = 0) {
   if (shown < 0) return stage.replaceChildren(el('div', { className: 'none' }, el('p', { textContent: 'No screenshot of this view yet at this step. It starts at ' + label(steps[view.at.findIndex((x) => x >= 0)]).toLowerCase() + '.' })))
   const frame = view.frames[shown], mode = over ? 'start' : $('mode').value, hit = i > 0 && shown === i, name = view.name + ', '
   if (frame.video) { setCut(stage, 0); return stage.replaceChildren(clip(frame, view.name)) }
-  const found = hit && mode !== 'start' ? view.areas[i] : null
+  const found = over && back ? between(view) : hit && mode !== 'start' ? view.areas[i] : null
   const since = hit && view.gap[i] ? ' since ' + label(steps[view.prev[i]]).toLowerCase() : ''
-  const what = !i ? !over ? 'Start' : spans.includes(view) ? 'The start and now' : 'This view is the same now as at the start'
+  const what = !i ? !over ? 'Start' : spans.includes(view) ? back ? 'Before your review and now' : 'The start and now' : 'This view is the same now as ' + (back ? 'before your review' : 'at the start')
     : !hit ? !view.frames[i] ? 'No screenshot at this step. Showing ' + label(steps[shown]).toLowerCase()
       : (changed[i].length ? 'This view did not change' : liveAt(i) ? LIVE : 'No view changed at this step') + '. Same as ' + label(steps[shown]).toLowerCase()
     : view.live[i] ? LIVE
@@ -186,17 +189,17 @@ function drawStage(flipped = 0) {
   let left = null, leftCaption
   if (mode === 'start') {
     const f = view.frames.findIndex(Boolean)
-    if (f !== shown) { left = view.frames[f]; leftCaption = 'First: ' + label(steps[f]).toLowerCase() }
+    if (over) { left = wasThen(view); leftCaption = back ? 'Before your review' : 'Start' }
+    else if (f !== shown) { left = view.frames[f]; leftCaption = 'First: ' + label(steps[f]).toLowerCase() }
   } else if (mode === 'before' || hit) [left, leftCaption] = beforeAt(view, shown)
   if (left?.src === frame.src) left = null
-  if (over) leftCaption = 'Start'
   const inPlace = left && alike(frame, left), two = mode !== 'one' && !!left && (!inPlace || roomForTwo(frame)), says = hit && mode !== 'start' && shotWords.has(frame.src) ? tell(shotWords.get(frame.src), left && shotWords.get(left.src)) : el('span', {}, over && two ? 'Now' : what)
   stage.two = two
   const alt = name + (over ? 'now' : label(steps[shown]))
   if (stage.two) stage.replaceChildren(figure(left, found, name + leftCaption, null, true, leftCaption), figure(frame, found, alt, inPlace ? left : null, false, says))
   else if (left && mode !== 'one') {
     const now = figure(frame, found, alt, left, false, says)
-    divide(now, mode === 'start' ? 'Start' : 'Before', mode === 'start' ? 'Now' : 'After', leftCaption)
+    divide(now, mode === 'start' && !(over && back) ? 'Start' : 'Before', mode === 'start' ? 'Now' : 'After', leftCaption)
     stage.replaceChildren(now)
     // The divider starts in the middle of the biggest change, so both sides of it show at once.
     const [x, , w] = mainPlace(over ? between(view) : found).at ?? [0, 0, 1]
@@ -242,13 +245,14 @@ function drawSide() {
   const s = steps[cur()], out = []
   visit(s)
   drawCost(s)
-  if (!cur()) { $('side').replaceChildren(...opening()); $('side').scrollTop = 0; return }
+  if (!cur()) { $('side').replaceChildren(...(back ? answered() : opening())); $('side').scrollTop = 0; return }
   if (cur() === resumed) {
     const landed = left().filter((d) => isNew.has(d.sha)).length
     out.push(el('p', { id: 'resumed', textContent: 'Welcome back. ' + (toDecide.length - left().length) + ' decided, ' + left().length + ' left' + (landed ? ', ' + landed + ' of them new' : '') + '. This is the next one.' }))
   }
   out.push(el('div', { className: 'kind', textContent: label(s) + (s.date ? ', ' + new Date(s.date).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '') + (isNew.has(s.sha) ? ', new since last time' : '') }))
   out.push(el('h2', { tabIndex: -1, className: s.title.length > 70 ? 'long' : '', textContent: s.title }))
+  out.push(...reminder(s))
   if (s.what) out.push(...drawNotes(s))
   if (narrow.matches) out.push(costBox)
   else if (costBox.parentNode !== $('review')) $('review').prepend(costBox)
@@ -257,7 +261,7 @@ function drawSide() {
     if (s.clash.length && comesOut(s)) says.push('It clashed only with later work you are dropping too.')
     if (dropped.has(s.sha)) says.push('Later screenshots still show this change, because they were taken with it in.')
     if (says.length) out.push(el('p', { className: 'note', textContent: says.join(' ') }))
-  } else if (s.gone >= 0) out.push(el('p', { className: 'note', textContent: 'Taken out later in this branch.' }))
+  } else if (s.gone >= 0 && !askOf(s)) out.push(el('p', { className: 'note', textContent: 'Taken out later in this branch.' }))
 
   if (s.loose) out.push(el('details', {}, el('summary', { textContent: 'Loose ends' }), prose(s.loose)))
   out.push(commitLink(s))

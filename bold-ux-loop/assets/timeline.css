@@ -116,6 +116,12 @@ summary{cursor:pointer;min-height:36px;padding:7px 0}summary::marker{color:var(-
 .told-round:hover{background:var(--fill)}
 .told-round strong{font-weight:400;overflow-wrap:anywhere}.told-round .n,.says{color:var(--soft);font-variant-numeric:tabular-nums;font-size:13px}.told-round .n{text-align:right}
 .told-round.new :is(strong,.says){color:var(--ink);font-weight:600}.told-round.keep .says{color:var(--keep)}.told-round.drop .says{color:var(--drop)}
+/* After a review: each request, in the words it was made in, with the place as it is now. */
+.answers{list-style:none;margin:0 -8px 14px;padding:0}
+.done{display:flex;align-items:flex-start;gap:12px;width:100%;background:none;padding:8px;text-align:left;line-height:1.35}
+.done:hover,.done[aria-current=true]{background:var(--fill)}
+.done .close{flex:none;width:96px;margin-top:2px;border-radius:6px;box-shadow:var(--edge)}
+.done :is(.kind,strong,.note){display:block;margin:0;overflow-wrap:anywhere}.done strong{font-weight:600}
 #landed,#resumed{margin:0 0 16px;padding:10px 12px;border-radius:10px;background:var(--fill);line-height:1.4}
 #landed{display:flex;align-items:center;gap:10px}#landed p{flex:1;margin:0}#landed button{flex:none}
 html.empty aside{border-radius:14px;margin-bottom:16px}
