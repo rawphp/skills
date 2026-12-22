@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { decode } from '../scripts/changes.mjs'
 import { data, lines, makeRun, node, png } from './made-up.mjs'
 
@@ -210,6 +210,54 @@ test('a review goes round by round, is picked up where it stopped, and ends on w
   assert.doesNotMatch(await finish.innerText(), /Round title [134]/, 'only what goes; the opening lists the rest')
   await finish.getByRole('button', { name: /^Keep round 2/ }).click()
   assert.match(await finish.textContent(), /Nothing to drop/)
+})
+
+test('words and a place go with Keep or Drop, are there when you come back, and are in what you send', { skip }, async () => {
+  const page = await open(1), field = page.getByRole('textbox', { name: /what to change/i }), title = () => page.locator('#side h2').textContent()
+  const spot = await page.locator('#keep').boundingBox(), box = await page.locator('#stage .shot').boundingBox()
+  await page.keyboard.press('c')
+  await page.keyboard.type('Make the back door wider')
+  await page.mouse.click(box.x + box.width * .5, box.y + box.height * .7)
+  assert.equal(await page.locator('#zoom').isVisible(), false, 'while you write, a press marks the place')
+  await page.keyboard.type('!')
+  assert.match(await title(), /Round title 1/, 'letters are words here, not Keep and Drop')
+  assert.ok(await light(page, box, .5, .7) < 60, 'the mark is where you pressed')
+  assert.deepEqual(await page.locator('#keep').boundingBox(), spot, 'the field grows away from Keep and Drop')
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('b')
+  assert.equal(await light(page, box, .5, .7), 255, 'the mark belongs to the picture from after')
+  await page.keyboard.press('k')
+  assert.match(await title(), /Round title 2/)
+  assert.equal(await field.inputValue(), '', 'each round has its own words')
+  await field.click()
+  await page.keyboard.type('It hides'); await page.keyboard.press('Shift+Enter'); await page.keyboard.type('the total')
+  await page.locator('#drop').click()
+
+  await page.reload()
+  await page.keyboard.press('Home'); await page.keyboard.press('ArrowRight')
+  assert.equal(await field.inputValue(), 'Make the back door wider!')
+  assert.ok(await light(page, box, .5, .7) < 60)
+  await page.locator('#stage .pic').click()
+  assert.equal(await page.locator('#zoom').isVisible(), true, 'not writing: a press opens full size again')
+  await page.keyboard.press('Escape')
+
+  await page.locator('#done').click()
+  const finish = page.locator('#finish')
+  assert.match(await finish.innerText(), /Dropping 1[^]*Round title 2[^]*It hides[^]*Changing 1[^]*Round title 1[^]*Make the back door wider!/)
+  await page.evaluate(() => { navigator.clipboard.writeText = (text) => { window.sent = text; return Promise.resolve() } })
+  await finish.locator('#copy').click()
+  const sent = (await page.evaluate(() => window.sent)).split('\n'), { steps, loop } = data(join(fileURLToPath(url), '..'))
+  assert.equal(sent[sent.findIndex((l) => l.startsWith('- Round 2: ')) + 1], '  Why: It hides the total')
+  const at = sent.findIndex((l) => l.startsWith('- Round 1: '))
+  assert.equal(sent[at + 1], '  Change: Make the back door wider!')
+  assert.equal(sent[at + 2], `  Where: 50% from the left, 70% from the top of ${loop}/frames/${steps[1].sha}/basket.png (Basket, after)`)
+  assert.ok(sent.findIndex((l) => l.startsWith('node ') && l.includes(' ' + steps[2].sha.slice(0, 12) + ' --branch ') && !l.includes(steps[1].sha.slice(0, 12))) < at, 'the drops run first, without the round that stays')
+
+  await finish.getByRole('button', { name: /^Keep round 2/ }).click()
+  assert.match(await finish.innerText(), /Changing 2/, 'kept after all, its words are now a change')
+  await finish.locator('#copy').click()
+  assert.doesNotMatch(await page.evaluate(() => window.sent), /drop|^node /m)
+  await page.context().close()
 })
 
 test('drops saved before there was a Keep still count, and the rest can be kept in one go', { skip }, async () => {

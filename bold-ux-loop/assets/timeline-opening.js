@@ -32,7 +32,7 @@ const count = (n, word) => n + ' ' + word + (n === 1 ? '' : 's')
 const day = (d) => d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }), clock = (d) => d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
 const moment = (d) => day(d) + ', ' + clock(d)
 function row(s) {
-  const what = choice(s), fresh = isNew.has(s.sha), says = what === 'keep' ? 'Kept' : what === 'drop' ? 'Dropped' : s.gone >= 0 ? 'Taken out' : fresh ? 'New' : ''
+  const what = choice(s), fresh = isNew.has(s.sha), says = what === 'drop' ? 'Dropped' : noteOf(s) ? 'To change' : what === 'keep' ? 'Kept' : s.gone >= 0 ? 'Taken out' : fresh ? 'New' : ''
   const b = el('button', { className: ['told-round', fresh && 'new', what].filter(Boolean).join(' '), onclick: () => { play(false); goTo(steps.indexOf(s)); $('side').querySelector('h2').focus() } },
     el('span', { className: 'n', textContent: s.kind === 'round' ? s.n : '' }), el('strong', { textContent: s.title }), says ? el('span', { className: 'says', textContent: says }) : null)
   b.setAttribute('aria-label', label(s) + ': ' + s.title + (says ? ', ' + says.toLowerCase() : ''))

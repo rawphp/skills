@@ -9,6 +9,7 @@ const steps = run.steps
 const label = (s) => s.kind === 'start' ? 'Start' : s.kind === 'round' ? 'Round ' + s.n : s.kind === 'merge' ? 'Merge' : s.kind === 'revert' ? 'Taken out' : 'Extra commit'
 
 /*REVIEW*/
+/*SAY*/
 /*PICK*/
 /*COST*/
 /*OPENING*/
@@ -209,6 +210,7 @@ function drawStage(flipped = 0) {
     stage.replaceChildren(figure(other ? left : frame, other ? null : found, other ? name + leftCaption : alt, inPlace ? left : null, false, says, left && swap(stage, leftCaption, turn)))
   }
   setCut(stage, stage.cut)
+  drawMark()
   for (const d of [1, -1, 2]) { const j = order[pos + d], v = j >= 0 && viewAt(j), n = v ? v.at[j] : -1; if (n >= 0) image(v.frames[n].src) }
 }
 
@@ -290,9 +292,11 @@ function closeUp(frame, found) {
   return [inside(x + w / 2 - width / 2, 1 - width), inside(height > room ? top - room * .06 : top + height / 2 - room / 2, Math.max(0, tall - room)), width]
 }
 function close(i) {
-  const v = changed[i][0], box = el('span', { className: 'close' })
-  if (!v) return box
-  const f = v.frames[i], [x, y, w] = f.w ? closeUp(f, v.areas[i]) : [0, 0, 1], img = el('img', { alt: '', loading: 'lazy', decoding: 'async', draggable: false, src: f.src })
+  const v = changed[i][0], f = v?.frames[i]
+  return f ? cutTo(f, f.w ? closeUp(f, v.areas[i]) : [0, 0, 1]) : el('span', { className: 'close' })
+}
+function cutTo(f, [x, y, w]) {
+  const box = el('span', { className: 'close' }), img = el('img', { alt: '', loading: 'lazy', decoding: 'async', draggable: false, src: f.src })
   img.style.cssText = 'width:' + 100 / w + '%;left:' + -x / w * 100 + '%;top:' + -y / w * 160 + '%' + (f.w ? ';aspect-ratio:' + f.w + '/' + f.h : '')
   box.append(img)
   return box
@@ -367,6 +371,7 @@ addEventListener('keydown', (e) => {
   else if (e.key === 'End') jump(order.length - 1)
   else if (key === 'v' && worth(cur()).some((v) => inSet(v).src !== onShow())) nextChanged()
   else if (e.key === ' ' && !/^(BUTTON|INPUT|SUMMARY|A|VIDEO)$/.test(e.target.tagName)) play(!timer)
+  else if (key === 'c' && canDrop(s)) field.focus()
   else if (KEYS[key] && canDrop(s)) decide(cur(), KEYS[key])
   else return
   e.preventDefault()
@@ -386,7 +391,7 @@ $('undo').onclick = undo
 $('todo').onclick = toNext
 $('done').onclick = openFinish
 addEventListener('resize', () => {
-  drawTicks()
+  drawTicks(); drawWords()
   if (wallOn()) return drawStage()
   const frame = showing(), root = $('stage')
   if (frame && root.querySelector(root.two ? 'figure + figure .old' : '.divider') && roomForTwo(frame) !== root.two) drawStage()

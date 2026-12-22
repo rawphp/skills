@@ -26,7 +26,9 @@
   <aside id="side"></aside>
   <section id="review" aria-label="Keep or drop">
     <details id="cost" hidden></details>
-    <div id="pick"><button id="keep" title="Keep it and go to the next one (K)"><span>Keep <kbd>K</kbd></span></button><button id="drop" title="Drop it and go to the next one (D)"><span>Drop <kbd>D</kbd></span><span id="ease"></span></button><span class="note" id="nothing">Nothing to decide at this step</span></div>
+    <div id="tell"><textarea id="words" rows="1" placeholder="Say what to change, or why it goes" aria-label="Say what to change, or why it goes" title="Say what to change, or why it goes (C)" enterkeyhint="done"></textarea>
+      <div id="where" hidden><span class="note"></span><button id="unmark">Unmark</button><button id="told">Done</button></div></div>
+    <div id="pick"><button id="keep" title="Keep it and go to the next one (K)"><span>Keep <kbd>K</kbd></span><span id="but" hidden>and change it</span></button><button id="drop" title="Drop it and go to the next one (D)"><span>Drop <kbd>D</kbd></span><span id="ease"></span></button><span class="note" id="nothing">Nothing to decide at this step</span></div>
     <div id="sum"><div><span id="dropsum"></span><span class="note" id="didsay"></span></div><button id="undo" title="Undo (U)">Undo</button><button id="todo" class="go" title="Go to the next one you have not decided (N)">Next to decide</button><button id="done">Finish</button></div>
   </section>
   <footer>
@@ -43,7 +45,7 @@
   <label class="check"><input type="checkbox" id="mark" checked> Outline changes</label>
   <label class="check"><input type="checkbox" id="only"> Only steps with a change</label>
   <button id="play">Play the run</button>
-  <dl><dt>← →</dt><dd>Move, or scroll</dd><dt>B</dt><dd>Before or after</dd><dt>V</dt><dd>Next picture</dd><dt>K, D</dt><dd>Keep, Drop</dd><dt>U</dt><dd>Undo</dd><dt>N</dt><dd>Next to decide</dd><dt>Home</dt><dd>Whole run</dd></dl>
+  <dl><dt>← →</dt><dd>Move, or scroll</dd><dt>B</dt><dd>Before or after</dd><dt>V</dt><dd>Next picture</dd><dt>K, D</dt><dd>Keep, Drop</dd><dt>C</dt><dd>Say what to change</dd><dt>U</dt><dd>Undo</dd><dt>N</dt><dd>Next to decide</dd><dt>Home</dt><dd>Whole run</dd></dl>
 </div>
 <dialog id="zoom"><form method="dialog"><span id="bigswap"></span><button type="button" id="size">Fit width</button><button>Close</button></form><div class="big"></div></dialog>
 <dialog id="finish"><div></div></dialog>

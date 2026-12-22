@@ -61,6 +61,7 @@ test('every screen can be read and pressed, in light and dark, on a desktop and 
     const page = await open(viewport, scheme), check = async (name) => assert.deepEqual(await page.evaluate(faults), [], `${name}, ${scheme}, ${viewport.width}`)
     await check('opening')
     await page.keyboard.press('ArrowRight'); await check('a step')
+    await page.locator('#words').fill('Make it wider'); await page.locator('#stage .shot').last().click(); await check('writing'); await page.keyboard.press('Enter')
     await page.keyboard.press('k'); await page.keyboard.press('d'); await page.keyboard.press('ArrowLeft'); await check('a dropped step')
     // Undo, the way on and Finish all fit beside each other, with whatever the count still has room for.
     const row = await page.locator('#sum').evaluate((sum) => [...sum.children].filter((x) => x.checkVisibility()).map((x) => { const r = document.createRange(); r.selectNodeContents(x); const t = r.getBoundingClientRect(), b = x.getBoundingClientRect(); return [x.id, Math.min(t.left, b.left), Math.max(t.right, b.right)] }))

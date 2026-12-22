@@ -38,6 +38,7 @@ function nextLeft(from) {
 // Keep or Drop. The same answer twice takes it back. A first answer, one step at a time, moves on to the next step left.
 function decide(i, what) {
   const s = steps[i], was = choice(s), again = was === what
+  stopWriting()
   change(i, (again ? 'Undecided again: ' : what === 'drop' ? 'Dropped ' : 'Kept ') + short(s), () => {
     dropped.delete(s.sha); kept.delete(s.sha)
     if (!again) (what === 'drop' ? dropped : kept).add(s.sha)
@@ -69,7 +70,7 @@ const redraw = () => { drawSide(); drawTicks(); drawReview() }
 const tally = () => toDecide.length - left().length + ' of ' + toDecide.length + ' decided'
 
 function drawReview() {
-  markWall()
+  markWall(); drawWords()
   const s = steps[cur()], can = canDrop(s), open = left().length, last = undone.at(-1)
   $('review').hidden = steps.length < 2
   $('review').classList.toggle('start', !cur())
@@ -87,16 +88,18 @@ function drawReview() {
 }
 
 const request = () => {
-  const list = toDecide.filter((s) => dropped.has(s.sha)), q = (t) => "'" + t.replaceAll("'", "'\\''") + "'"
-  return ['Use the bold-ux-loop skill to drop these changes from ' + run.branch + ' and keep the rest (its "Drop changes" steps):',
-    ...list.map((s) => '- ' + label(s) + ': ' + s.title + ' (' + s.sha.slice(0, 9) + ')'), '',
-    'node ' + q(run.dropScript) + ' ' + q(run.loop) + ' ' + list.map((s) => s.sha.slice(0, 12)).join(' ') + ' --branch ' + q(run.branch)].join('\n')
+  const list = toDecide.filter((s) => dropped.has(s.sha)), edits = toChange(), q = (t) => "'" + t.replaceAll("'", "'\\''") + "'"
+  const lines = (all, what) => all.flatMap((s) => ['- ' + label(s) + ': ' + s.title + ' (' + s.sha.slice(0, 9) + ')', ...inWords(s, what)])
+  return [...(list.length ? ['Use the bold-ux-loop skill to drop these changes from ' + run.branch + ' and keep the rest (its "Drop changes" steps):',
+    ...lines(list, 'Why'), '',
+    'node ' + q(run.dropScript) + ' ' + q(run.loop) + ' ' + list.map((s) => s.sha.slice(0, 12)).join(' ') + ' --branch ' + q(run.branch)] : []),
+  ...(edits.length ? [...(list.length ? ['', 'Then change these, which stay in (its "Change what stays" steps):'] : ['Use the bold-ux-loop skill to change these on ' + run.branch + ' (loop folder ' + run.loop + ') and keep everything (its "Change what stays" steps):']), ...lines(edits, 'Change')] : [])].join('\n')
 }
 async function toClipboard(text) {
   try { await navigator.clipboard.writeText(text); return true } catch { return false }
 }
 
-// The last screen: what goes, with a picture each, and the request to paste.
+// The last screen: what goes and what should change, with a picture each, and the request to paste.
 function openFinish() {
   play(false)
   $('finish').showModal()
@@ -105,9 +108,12 @@ function openFinish() {
   $('finish').querySelector('h2').focus()
 }
 function drawFinish() {
-  const open = left(), out = toDecide.filter((s) => dropped.has(s.sha)), stay = toDecide.filter((s) => kept.has(s.sha))
+  const open = left(), edits = toChange(), out = toDecide.filter((s) => dropped.has(s.sha)), stay = toDecide.filter((s) => kept.has(s.sha))
   const button = (textContent, onclick, props) => el('button', { type: 'button', textContent, onclick, ...props })
-  const go = (s) => { $('finish').close(); follow = true; reorder(); goTo(steps.indexOf(s)) }
+  const go = (s) => { $('finish').close(); follow = true; reorder(); goTo(steps.indexOf(s)); showMark() }
+  // One change: its picture and name, the words written about it, and what else to say.
+  const line = (s, says, ...more) => el('li', { className: 'out' }, el('button', { type: 'button', className: 'open', onclick: () => go(s) }, spotted(steps.indexOf(s)), el('span', { className: 'about' }, el('span', { className: 'kind', textContent: label(s) }), el('strong', { textContent: s.title }),
+    noteOf(s) ? el('span', { className: 'words', textContent: noteOf(s).text.trim() }) : null, says ? el('span', { className: 'note', textContent: says }) : null)), ...more)
   const parts = [el('h2', { tabIndex: -1, textContent: open.length === toDecide.length ? 'Nothing decided yet' : open.length ? open.length + ' of ' + toDecide.length + ' left to decide' : toDecide.length === 1 ? 'Decided' : 'All ' + toDecide.length + ' decided' })]
   if (open.length) parts.push(
     el('p', { textContent: 'You can stop here. What you have not decided stays in, and this page remembers where you were.' }),
@@ -118,15 +124,17 @@ function drawFinish() {
       const i = steps.indexOf(s)
       const back = button('Keep', () => { decide(i, 'keep'); $('finish').querySelector('h2').focus() })
       back.setAttribute('aria-label', 'Keep ' + short(s) + ' after all')
-      return el('li', { className: 'out' }, el('button', { type: 'button', className: 'open', onclick: () => go(s) }, ...(changed[i].length ? [close(i)] : []), el('span', { className: 'about' }, el('span', { className: 'kind', textContent: label(s) }), el('strong', { textContent: s.title }),
-        el('span', { className: 'note', textContent: sentence(ease(s)) + (comesOut(s) ? '' : ', ' + again(s)) }))), back, takeAlong(i))
+      return line(s, sentence(ease(s)) + (comesOut(s) ? '' : ', ' + again(s)), back, takeAlong(i))
     })))
-    const copy = button('Copy drop request', async () => {
+  }
+  if (edits.length) parts.push(el('h3', { textContent: 'Changing ' + edits.length }), el('ul', { className: 'outs' }, ...edits.map((s) => line(s))))
+  if (out.length + edits.length) {
+    const copy = button(edits.length ? 'Copy request' : 'Copy drop request', async () => {
       const text = request(), plain = $('plain')
       if (await toClipboard(text)) { copy.textContent = 'Copied. Paste it to Claude'; $('say').textContent = 'Copied' }
       else { plain.hidden = false; plain.value = text; plain.select() }
     }, { id: 'copy', className: 'go' })
-    parts.push(el('div', { className: 'send' }, copy, el('span', { className: 'note', textContent: 'Paste it to Claude to take ' + (out.length === 1 ? 'it' : 'these') + ' out on a new branch.' })), el('textarea', { id: 'plain', hidden: true, readOnly: true, ariaLabel: 'Drop request' }))
+    parts.push(el('div', { className: 'send' }, copy, el('span', { className: 'note', textContent: 'Paste it to Claude to ' + (out.length ? 'take ' + (out.length === 1 ? 'it' : 'these') + ' out' + (edits.length ? ' and make your changes' : '') : 'make ' + (edits.length === 1 ? 'this change' : 'these changes')) + ' on a new branch.' })), el('textarea', { id: 'plain', hidden: true, readOnly: true, ariaLabel: 'Request' }))
   } else if (!open.length) parts.push(el('p', { textContent: 'Nothing to drop. ' + run.branch + ' is what you want as it is.' }))
   parts.push(el('div', { className: 'row end' }, out.length + stay.length ? button('Clear all choices', () => { change(cur(), 'Cleared all choices', () => { dropped.clear(); kept.clear() }); redraw(); $('finish').querySelector('h2').focus() }, { id: 'reset' }) : null,
     undone.length ? button('Undo', () => { undo(); $('finish').querySelector('h2').focus() }) : null, button('Close', () => $('finish').close())))
