@@ -48,7 +48,9 @@ The user's prompt, verbatim:
    - Match the surrounding style by hand; run only the formatters the repo's gate runs. *(guard)*
    - Fix failures by fixing code.
 6. Stage your files by path (`git add <paths>`) and check `git diff --cached --stat` lists only your work, since another session may be committing on this branch. *(guard)* Make exactly one commit with a message that says what a user now sees. {commit attribution rules}. Leave `git status` clean. Leave pushing to the orchestrator.
-7. Append to `{loop}/LOG.md`: in exactly this shape, because the viewer parses it: `## N: <title>`, then `Commit <sha>. Screens: <screens touched>.`, then what changed and why on new lines (2 to 4 lines), then `Loose ends from N:`.
+7. Append to `{loop}/LOG.md`: in exactly this shape, because the viewer parses it: `## N: <title>`, then `Commit <sha>. Screens: <screens touched>.`, then what changed and why on new lines (2 to 4 lines), then the `Shots:` line, then `Loose ends from N:`.
+   - Start the sentences on why with "Before, ..." (what was wrong for the user) and the ones on what is new with "Now ...". The viewer sorts the notes by those words. How it was built goes on a line of its own that starts `Code:`.
+   - Say in a few words what each screenshot shows, all on one line: ``Shots: `round-{NN}-before.png` (what it shows), `round-{NN}-after.png` (what it shows).`` The viewer puts those words under the picture.
 
 You ship a commit every round. If the first idea proves infeasible, pick another and ship that.
 
