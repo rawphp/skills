@@ -31,7 +31,7 @@ async function open(views, steps) {
   await page.goto(pathToFileURL(join(loop, 'timeline.html')).href)
   return page
 }
-const shown = (page) => page.locator('#views option:checked').textContent()
+const shown = (page) => page.locator('#stage .pic>img').last().getAttribute('alt')
 const caption = (page) => page.locator('#stage figcaption').textContent()
 const next = (page) => page.keyboard.press('ArrowRight')
 
@@ -43,10 +43,10 @@ test('a screen the round names and that is shot for the first time leads; one it
     { title: 'A calmer page', screens: 'home', shots: { home: [], gifts: [all], dark: [all] } },
   ])
   await next(page)
-  assert.equal(await shown(page), 'Gift list')
-  assert.match(await caption(page), /First screenshot/)
+  assert.equal(await shown(page), 'Gift list, Round 1')
+  assert.match(await caption(page), /First picture/)
   await next(page)
-  assert.equal(await shown(page), 'Home, changed most')
+  assert.equal(await shown(page), 'Home, Round 2')
   await page.context().close()
 })
 
@@ -60,7 +60,7 @@ test('a clock never stands for a step, and a place that every round works on is 
   await next(till)
   assert.match(await caption(till), /Only live content changed/)
   await next(till); await next(till)
-  assert.equal(await shown(till), 'Till, changed most')
+  assert.equal(await shown(till), 'Till, Round 3')
   assert.equal(await till.locator('#stage .new i').count(), 1, 'the clock has no outline')
   const [mark, picture] = [await till.locator('#stage .new i').boundingBox(), await till.locator('#stage .shot').boundingBox()]
   assert.ok((mark.x - picture.x) / picture.width < .3, 'the outline is on the block')

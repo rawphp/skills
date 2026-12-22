@@ -5,7 +5,7 @@ const cells = new Map() // step and view -> its small picture, once painted
 let film = null // where everything is, from the last draw
 let painting = false
 
-const pictureOf = (i) => { const v = follow ? changed[i][0] ?? (i ? null : leads[0]) : hitAt(i) || !i ? view : null; return v?.frames[i] ? v : null }
+const pictureOf = (i) => { const v = follow ? changed[i][0] ?? (i ? null : leads[0]) : view; return v?.frames[i] ? v : null }
 function layFilm() {
   const width = $('ticks').clientWidth - 8, tall = narrow.matches ? 36 : 46, wide = Math.round(tall * 1.6), rest = Math.max(1, order.length - 1)
   const fits = Math.min(wide, (width - wide) / rest), pitch = Math.max(narrow.matches ? 22 : 16, fits), over = wide + pitch * rest - width
@@ -22,7 +22,7 @@ function drawTicks() {
     const s = steps[i], v = pictureOf(i), many = isFolded.has(i), text = many ? '+' + (asked.length || folded.length) : s.kind === 'start' ? 'Start' : s.kind === 'round' ? String(s.n) : '', half = text.length * 4 + 4, at = f.middle(p)
     if (!frames.has(i)) frames.set(i, el('span', {}, el('span', { className: 'cell' }), el('b')))
     const frame = frames.get(i), [cell, number] = frame.children, small = v && cells.get(i + ' ' + v.id)
-    frame.className = ['frame', !v && 'stub', (many ? asked.length : canDrop(s)) && 'own', (many ? agreed() === 'drop' : dropped.has(s.sha) || s.gone >= 0) && 'dropped', (many ? asked.length && !asked.some(isLeft) && agreed() !== 'drop' : kept.has(s.sha)) && 'kept', p === pos && 'now', i === held && 'held', (many ? folded.some((j) => isNew.has(steps[j].sha)) : isNew.has(s.sha)) && 'new'].filter(Boolean).join(' ')
+    frame.className = ['frame', !v && 'stub', (many ? asked.length : canDrop(s)) && 'own', (many ? agreed() === 'drop' : dropped.has(s.sha) || s.gone >= 0) && 'dropped', (many ? asked.length && !asked.some(isLeft) && agreed() !== 'drop' : kept.has(s.sha)) && 'kept', p === pos && 'now', (many ? folded.some((j) => isNew.has(steps[j].sha)) : isNew.has(s.sha)) && 'new'].filter(Boolean).join(' ')
     frame.style.left = f.left(p) + 'px'; frame.style.width = f.size(p) + 'px'
     if (small ? cell.firstChild !== small : cell.firstChild) cell.replaceChildren(...(small ? [small] : []))
     const room = at - half >= free && (p >= pos || at + half < f.middle(pos) - 22)

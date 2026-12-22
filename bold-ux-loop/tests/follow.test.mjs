@@ -42,55 +42,50 @@ async function light(page, x, y = .3) {
   return decode(await page.screenshot({ clip: { x: Math.round(box.x + box.width * x), y: Math.round(box.y + box.height * y), width: 2, height: 2 } })).px[0]
 }
 
-test('one press plays a screen from the start to now, past the rounds that left it alone', { skip }, async () => {
+test('Play goes through what the list says: one screen past the rounds that left it alone, or every round', { skip }, async () => {
   for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
-    const { page, button, title } = await open(viewport)
+    const { page, button, title } = await open(viewport), list = page.locator('#views')
     await page.evaluate(() => { window.seen = []; new MutationObserver(() => { const now = document.querySelector('#side h2').textContent; if (window.seen.at(-1) !== now) window.seen.push(now) }).observe(document.querySelector('#side'), { childList: true }) })
-    await button('Watch it change').click()
+    await list.selectOption('home')
+    assert.equal(await page.locator('#ticks .frame').count(), 4)
+    await button('Play').click()
     assert.equal(await button('Pause').count(), 1)
     await button('Play').waitFor({ timeout: 15000 })
     assert.deepEqual(await page.evaluate(() => window.seen), ['Home', 'Title 2', 'Title 4', 'Title 5'])
     assert.equal(await light(page, .5), 0)
-    assert.equal(await page.locator('#ticks .frame').count(), 4)
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), viewport.width)
-    await button('Play').click(); await page.keyboard.press('ArrowRight')
-    assert.equal(await title(), 'Title 2', 'played again it begins at the start, and a key takes over')
-    assert.equal(await button('Pause').count(), 0)
-    await button('All screens').click()
+    await button('Whole run').click()
     assert.equal(await page.locator('#ticks .frame').count(), 7)
+    assert.equal(await list.inputValue(), '')
+    await button('Play').click()
+    await page.locator('#side h2', { hasText: 'Title 1' }).waitFor({ timeout: 5000 })
+    await page.keyboard.press('ArrowRight')
+    assert.equal(await title(), 'Title 2', 'a key takes over')
+    assert.equal(await button('Pause').count(), 0)
     await page.context().close()
   }
 })
 
-test('a followed screen has only its own moments, and any two of them can be compared', { skip }, async () => {
-  const { page, button, title, press } = await open()
+test('one screen has only its own moments, starts with now beside it, and gives way to all of them at the same step', { skip }, async () => {
+  const { page, title, press } = await open(), list = page.locator('#views')
   await press('ArrowRight', 'ArrowRight')
-  await button('Follow this screen').click()
+  await list.selectOption('home')
   assert.equal(await title(), 'Title 2', 'you stay where you were')
+  await page.locator('#views').blur()
   await press('ArrowRight')
   assert.equal(await title(), 'Title 4')
-  await press('ArrowLeft')
-  await button('Compare from here').click()
-  await press('End')
-  assert.equal(await title(), 'Title 5')
   const near = async (x, tone) => { const is = await light(page, x); assert.ok(Math.abs(is - tone) < 6, `${is} at ${x}, not ${tone}`) }
-  await near(.15, 200); await near(.85, 0)
-  await press('b'); await near(.85, 200)
-  await press('b'); await near(.15, 0)
   await press('Home')
-  await near(.15, 250); await press('b'); await press('b'); await near(.85, 200) // the older one is always on the left, whichever was held
-  await button('Stop comparing').click()
-  await near(.15, 250); await near(.85, 250)
+  await near(.15, 250); await near(.85, 0)
 
-  await page.locator('#set').getByRole('button', { name: 'Late' }).click()
+  await list.selectOption('late')
   assert.equal(await title(), 'Title 3', 'a screen begins where it was first shot')
+  await page.locator('#views').blur()
   await press('ArrowRight')
   assert.equal(await title(), 'Title 6')
-  await page.setViewportSize({ width: 390, height: 844 })
-  await page.locator('#set').getByRole('button', { name: 'Compare from here' }).waitFor() // the same buttons, under the picture
-  await page.setViewportSize({ width: 1280, height: 800 })
-  await button('All screens').click()
+  await list.selectOption('')
   assert.equal(await title(), 'Title 6')
+  await page.locator('#views').blur()
   await press('ArrowLeft')
   assert.equal(await title(), 'Title 5')
   await page.context().close()

@@ -22,7 +22,6 @@ function drawWords() {
 function startWriting() {
   if (writing) return
   play(false)
-  hold(-1) // the place is marked on this round's own pictures
   writing = true
   document.documentElement.classList.add('writing') // the wheel would take you to another step
   showMark()
@@ -62,7 +61,7 @@ function showMark() {
   const big = $('zoom').open, v = !big && worth(i).find((v) => [v.frames[i], beforeAt(v, i)[0]].some((f) => f?.src === at.src))
   if (v && v !== view) pick(v)
   const root = big ? $('zoom') : $('stage')
-  if (root.turn && (big ? $('zoom').querySelector('img[src="' + CSS.escape(at.src) + '"]') : $('mode').value === 'one')) root.turn(at.side === 'before' ? 1 : 0)
+  if (root.turn && (big ? $('zoom').querySelector('img[src="' + CSS.escape(at.src) + '"]') : !both)) root.turn(at.side === 'before' ? 1 : 0)
 }
 // Marks the place at x, y of the window, on whichever of the two pictures shows there.
 function markAt(box, cut, x, y) {

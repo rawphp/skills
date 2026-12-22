@@ -13,7 +13,7 @@ before(async () => { if (!skip) browser = await createRequire(join(process.env.P
 after(() => browser?.close())
 
 // Every round adds a block to Home.
-function grow({ repo, loop, base, sha, commit }, upTo) {
+function grow({ repo, loop, base, sha, commit }, upTo, ...flags) {
   for (let n = sha.length; n <= upTo; n++) sha.push(commit(`${n}.txt`, 'x', `round ${n}`))
   sha.forEach((s, i) => {
     mkdirSync(join(loop, 'frames', s), { recursive: true })
@@ -21,7 +21,7 @@ function grow({ repo, loop, base, sha, commit }, upTo) {
   })
   writeFileSync(join(loop, 'views.mjs'), `export default { repo: ${JSON.stringify(repo)}, branch: 'ux/bold-loop', base: '${base}', views: [{ id: 'home', name: 'Home' }] }`)
   writeFileSync(join(loop, 'LOG.md'), '# Loop\n\n' + sha.slice(1).map((s, i) => `## ${i + 1}: Title ${i + 1}\nCommit ${s}.\nWhat.\n`).join('\n'))
-  const built = node('timeline.mjs', loop)
+  const built = node('timeline.mjs', loop, ...flags)
   assert.equal(built.status, 0, built.stderr + built.stdout)
 }
 async function open(run) {
@@ -105,4 +105,29 @@ test('up to date in a run that is going: the page waits with you, and the next r
   await first.page.evaluate(() => dispatchEvent(new Event('focus')))
   await first.page.locator('#side h2', { hasText: '1 round changed' }).waitFor()
   await first.page.context().close()
+})
+
+test('a run that has ended is complete at once, for an open page too, and a later build remembers it', { skip }, async () => {
+  const run = start(2, { going: true }), { page, away, news } = await open(run), finish = page.locator('#finish')
+  await page.keyboard.press('ArrowRight'); await page.keyboard.press('k'); await page.keyboard.press('k')
+  assert.match(await news.innerText(), /Up to date/)
+  await away(true)
+  grow(run, 2, '--done')
+  const loaded = page.waitForEvent('load')
+  await away(false)
+  await loaded
+  await finish.waitFor()
+  assert.doesNotMatch(await finish.innerText(), /may still be going/)
+  await page.keyboard.press('Escape')
+  assert.equal(await news.isVisible(), false)
+
+  grow(run, 2)
+  await page.reload()
+  await finish.waitFor()
+  grow(run, 3) // it went on after all
+  await page.reload()
+  await page.locator('#side h2', { hasText: 'Title 3' }).waitFor()
+  await page.keyboard.press('k')
+  assert.match(await news.innerText(), /Up to date/)
+  await page.context().close()
 })

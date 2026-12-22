@@ -11,8 +11,8 @@ for (const kind of ['pointerdown', 'pointermove', 'wheel', 'touchstart', 'keydow
 const HOUR = 36e5
 const dates = steps.filter((s) => s.kind === 'round' && s.date).map((s) => +new Date(s.date))
 const gaps = dates.slice(1).map((d, i) => d - dates[i]).sort((a, b) => a - b), pace = gaps.length > 1 ? gaps[gaps.length >> 1] : 0
-// Nothing says that a loop has ended, so it counts as going until it has been quiet for much longer than a round takes.
-const going = () => !back && dates.length > 0 && Date.now() - dates.at(-1) < Math.max(2 * HOUR, Math.min(12 * HOUR, pace * 4))
+// The last build says that the run has ended. Without that it counts as going until it has been quiet for much longer than a round takes.
+const going = () => !back && !run.ended && dates.length > 0 && Date.now() - dates.at(-1) < Math.max(2 * HOUR, Math.min(12 * HOUR, pace * 4))
 const long = (ms) => ms < 100 * 6e4 ? Math.round(ms / 6e4) + ' min' : Math.round(ms / HOUR) + ' h'
 function rhythm() {
   const s = steps.findLast((s) => s.kind === 'round' && s.date), ago = Date.now() - dates.at(-1)
@@ -28,8 +28,8 @@ function quiet() {
   return !busy() && fresh.branch === run.branch && (document.hidden || !newest || (now - shownAt < 5000 && touched < shownAt) || (waiting() && now - touched > 30000))
 }
 function update(go) {
-  const put = { go: go ?? (waiting() && newest ? 'next' : null), at: cur(), sha: steps[cur()].sha, all: atAll(), view: follow ? null : view.id, held: steps[held]?.sha, picture: onShow(), cut: $('stage').cut, scroll: $('side').scrollTop,
-    open: [...$('side').querySelectorAll('details[open]>summary')].map((e) => e.textContent), mark: $('mark').checked, only: $('only').checked, mode: $('mode').value, undone }
+  const put = { go: go ?? (waiting() && newest ? 'next' : null), at: cur(), sha: steps[cur()].sha, all: atAll(), view: follow ? null : view.id, picture: onShow(), cut: $('stage').cut, scroll: $('side').scrollTop,
+    open: [...$('side').querySelectorAll('details[open]>summary')].map((e) => e.textContent), mark: $('mark').checked, both, undone }
   try { if (fresh.branch === run.branch && newest) sessionStorage.setItem(PLACE, JSON.stringify(put)) } catch {}
   location.reload()
 }
@@ -39,10 +39,9 @@ function putBack() {
   try { was = JSON.parse(sessionStorage.getItem(PLACE)); sessionStorage.removeItem(PLACE) } catch {}
   if (!was) return false
   undone = was.undone
-  $('mode').value = was.mode
+  both = !!was.both
   if ($('mark').checked !== was.mark) $('mark').click()
-  $('only').checked = was.only
-  if (was.view) { view = run.views.find((v) => v.id === was.view) ?? view; follow = view.id !== was.view; held = was.held ? steps.findIndex((s) => s.sha === was.held) : -1 }
+  if (was.view) { view = run.views.find((v) => v.id === was.view) ?? view; follow = view.id !== was.view }
   const same = steps.findIndex((s) => was.sha && s.sha === was.sha), first = steps.findIndex((s) => unseen.has(s.sha)), next = was.go === 'new' ? first : was.go ? nextLeft(same) : -1
   stayed = true
   reorder()
@@ -53,6 +52,7 @@ function putBack() {
   if ($('stage').turn) setCut($('stage'), was.cut)
   for (const e of $('side').querySelectorAll('details>summary')) if (was.open.includes(e.textContent)) e.parentNode.open = true
   $('side').scrollTop = was.scroll
+  if (was.go === 'next' && toDecide.length && !left().length && !going()) openFinish() // that was the last round
   return true
 }
 
@@ -68,7 +68,7 @@ function drawLive() {
   const [says, more] = other ? [fresh.review ? 'Your review has been carried out' : 'This page was made again, from ' + fresh.branch, '']
     : list.length === 1 ? [(list[0][1] || 'A new change') + ' is in', list[0][2]]
     : list.length ? [list.length + (list.every((l) => l[1]) ? ' new rounds' : ' new changes') + ' are in', '']
-    : idle ? ['Up to date', rhythm() + ' The next one ' + (waiting() ? 'opens' : 'shows up') + ' here by itself.'] : ['There is a newer version of this page', '']
+    : idle ? ['Up to date', rhythm() + ' The next one ' + (waiting() ? 'opens' : 'shows up') + ' here by itself.'] : [fresh.ended ? 'The run is done' : 'There is a newer version of this page', '']
   const show = idle ? null : el('button', { type: 'button', textContent: list.length > 1 ? 'Show them' : 'Show it', onclick: () => fresh ? update(list.length ? 'new' : null) : (play(false), goTo(steps.indexOf(landedHere[0]), true)) })
   if ($('live').says === says + more) return
   $('live').says = says + more

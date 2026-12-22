@@ -12,13 +12,8 @@
 <div id="app">
   <header>
     <h1 id="title"></h1>
-    <select id="views" aria-label="View"></select>
-    <select id="mode" aria-label="Compare">
-      <option value="one">This step</option>
-      <option value="before">Before, after</option>
-      <option value="start">Start and now</option>
-    </select>
-    <span id="tools"><button type="button" id="follow"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg><span class="name"></span></button><button type="button" id="watch"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="go-on" d="M4 2.5v11l9-5.5z"/><path class="wait" d="M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z"/></svg><span class="name"></span></button><button type="button" id="hold"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 3h6v10H1zM9 3h6v10H9zm1.5 1.5v7h3v-7z" fill-rule="evenodd"/></svg><span class="name"></span></button></span>
+    <select id="views" aria-label="Screens"></select>
+    <button type="button" id="play"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="go-on" d="M4 2.5v11l9-5.5z"/><path class="wait" d="M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z"/></svg><span>Play</span></button>
     <button id="whole" title="Back to the start and now, and every round by name (Home)">Whole run</button>
     <button id="opener" popovertarget="options">Options</button>
   </header>
@@ -45,8 +40,6 @@
 </div>
 <div id="options" popover>
   <label class="check"><input type="checkbox" id="mark" checked> Outline changes</label>
-  <label class="check"><input type="checkbox" id="only"> Only steps with a change</label>
-  <button id="play">Play the run</button>
   <dl><dt>← →</dt><dd>Move, or scroll</dd><dt>B</dt><dd>Before or after</dd><dt>V</dt><dd>Next picture</dd><dt>K, D</dt><dd>Keep, Drop</dd><dt>C</dt><dd>Say what to change</dd><dt>+ −</dt><dd>Closer or further, in a picture you opened</dd><dt>U</dt><dd>Undo</dd><dt>N</dt><dd>Next to decide</dd><dt>Space</dt><dd>Play or pause</dd><dt>Home</dt><dd>Whole run</dd></dl>
 </div>
 <dialog id="zoom" aria-label="Picture close up"><div class="big" tabindex="0"></div><form method="dialog"><span id="bigswap"></span><button type="button" id="size">Fit width</button><button>Close</button></form></dialog>

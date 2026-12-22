@@ -40,37 +40,38 @@ async function open(steps, viewport = { width: 1280, height: 800 }) {
   for (let i = 0; i < steps; i++) await page.keyboard.press('ArrowRight')
   return page
 }
-const shown = (page) => page.locator('#views option:checked').textContent()
+// The picture on show, by its name.
+const shown = (page) => page.locator('#stage .pic>img').last().getAttribute('alt')
 
 test('each step opens on the view it changed, with the change outlined', { skip }, async () => {
   const page = await open(1)
-  assert.equal(await shown(page), 'Basket, changed most', 'not Dark, which only has its first screenshot here')
-  assert.deepEqual(await page.locator('#views optgroup option').allTextContents(), ['Home, 1 change', 'Basket, 2 changes', 'Dark, no change', "Each round's own shots"])
+  assert.equal(await shown(page), 'Basket, Round 1', 'not Dark, which only has its first screenshot here')
+  assert.deepEqual(await page.locator('#views optgroup option').allTextContents(), ['Home, 1 change', 'Basket, 2 changes', 'Dark, no change'])
   const [mark, picture] = [await page.locator('.areas i').boundingBox(), await page.locator('#stage .shot').boundingBox()]
   assert.ok(Math.abs((mark.x - picture.x) / picture.width - .1) < .01 && Math.abs((mark.y - picture.y) / picture.height - .1) < .01, 'the outline sits on the change')
 
   await page.keyboard.press('ArrowRight')
-  assert.equal(await shown(page), 'Home, changed most')
+  assert.equal(await shown(page), 'Home, Round 2')
   await page.keyboard.press('v')
-  assert.equal(await shown(page), 'Basket')
+  assert.equal(await shown(page), 'Basket, Round 2')
   await page.keyboard.press('ArrowRight')
-  assert.equal(await shown(page), "Each round's own shots, changed most", 'no fixed view shows round 3')
+  assert.equal(await shown(page), "Each round's own shots, Round 3", 'no fixed view shows round 3')
   assert.equal(await page.locator('.areas i').count(), 1)
   await page.keyboard.press('ArrowRight')
-  assert.match(await page.locator('figcaption').textContent(), /No (view changed|screenshot)/)
+  assert.match(await page.locator('figcaption').textContent(), /No (screen changed|screenshot)/)
   assert.equal(await page.locator('.areas i').count(), 0)
 })
 
-test('a picked view stays put, at the steps that changed it, until What changed is chosen again', { skip }, async () => {
+test('a picked view stays put, at the steps that changed it, until All screens is chosen again', { skip }, async () => {
   const page = await open(1)
   await page.locator('#views').selectOption('home')
-  assert.equal(await shown(page), 'Home')
+  assert.equal(await shown(page), 'Home, now', 'the start of one screen shows it now too')
   assert.equal(await page.locator('#side h2').textContent(), 'Home', 'round 1 left it alone, so it is as it was at the start')
   await page.keyboard.press('ArrowRight')
   assert.equal(await page.locator('#side h2').textContent(), 'Round title 2')
-  assert.equal(await shown(page), 'Home')
+  assert.equal(await shown(page), 'Home, Round 2')
   await page.locator('#views').selectOption({ index: 0 }); await page.keyboard.press('ArrowLeft')
-  assert.equal(await shown(page), 'Basket, changed most')
+  assert.equal(await shown(page), 'Basket, Round 1')
   await page.getByRole('button', { name: 'Options' }).click()
   await page.locator('#mark').uncheck()
   assert.equal(await page.locator('.areas.new').isVisible(), false)
@@ -102,7 +103,7 @@ test('B shows the picture from before in the same place, also at full size', { s
 
 test('before and after share one full-width picture with a divider to drag', { skip }, async () => {
   const page = await open(1), alone = await page.locator('#stage .shot').boundingBox()
-  await page.locator('#mode').selectOption('before')
+  await page.getByRole('button', { name: 'Both' }).click()
   const box = await page.locator('#stage .shot').boundingBox()
   assert.equal(await page.locator('#stage .shot').count(), 1)
   assert.equal(box.width, alone.width)
@@ -123,6 +124,16 @@ test('before and after share one full-width picture with a divider to drag', { s
   assert.ok(+await divider.getAttribute('aria-valuenow') > at)
   assert.match(await page.locator('#range').inputValue(), /^1$/, 'arrows on the divider do not change the step')
 
+  await divider.blur()
+  await page.keyboard.press('ArrowRight')
+  assert.match(await page.locator('#range').inputValue(), /^2$/)
+  assert.equal(await page.locator('.divider').count(), 1, 'the next round shows both too')
+  await page.keyboard.press('b')
+  assert.equal(await page.getByRole('button', { name: 'Before', exact: true }).getAttribute('aria-pressed'), 'true')
+  assert.equal(await page.locator('.divider').count(), 0, 'one of the two ends it')
+  await page.keyboard.press('ArrowLeft')
+  await page.getByRole('button', { name: 'Both' }).click()
+
   await page.setViewportSize({ width: 1280, height: 360 })
   await page.waitForFunction(() => document.querySelectorAll('#stage figure').length === 2) // side by side when that costs no size
 })
@@ -137,14 +148,10 @@ test('on a phone the picture fills the width, with the decision and the way on u
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390)
   await page.locator('#next').click()
   assert.match(await page.locator('#side h2').textContent(), /Round title 2/)
-  assert.equal(await page.locator('#mode').isVisible(), false)
-  await page.getByRole('button', { name: 'Options' }).click()
-  await page.locator('#mode').selectOption('before')
+  await page.getByRole('button', { name: 'Both' }).click()
   assert.equal(await page.locator('.divider').count(), 1)
-  assert.equal(await page.locator('#mode').isVisible(), false, 'the options get out of the way of the picture')
 
   await page.setViewportSize({ width: 1280, height: 800 })
-  await page.locator('#mode').selectOption('one')
   await page.locator('#prev').click()
   assert.match(await page.locator('#range').inputValue(), /^1$/)
 })

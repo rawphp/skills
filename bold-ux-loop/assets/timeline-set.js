@@ -28,9 +28,9 @@ function nextChanged() {
   $('set').querySelector('[aria-current=true]')?.focus()
 }
 function drawSet() {
-  if (!follow) return drawScreens()
   const i = cur(), box = $('set'), list = worth(i), now = onShow(), there = list.some((v) => inSet(v).src === now)
   const shown = list.length > 1 || (list.length && !there) ? list : []
+  if (box.hidden = !follow) return // one screen: that one
   box.hidden = !shown.length && (wallOn() || narrow.matches || !setOf.some((s) => s.length > 1))
   if (box.step !== i || box.children.length !== shown.length) {
     box.step = i

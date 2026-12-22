@@ -21,7 +21,8 @@ export function fail(message) {
 export function parseArgs(argv, usage) {
   const rest = [], flags = {}
   for (let i = 0; i < argv.length; i++) {
-    if (argv[i].startsWith('--')) flags[argv[i].slice(2)] = argv[++i]
+    if (argv[i] === '--done') flags.done = true
+    else if (argv[i].startsWith('--')) flags[argv[i].slice(2)] = argv[++i]
     else rest.push(argv[i])
   }
   if (!rest.length || 'help' in flags) { console.error(usage); process.exit(2) }

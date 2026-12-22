@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Build the time-travel viewer for one run, old or new, finished or still going.
-// Usage: timeline.mjs <loop folder> [--branch <ref>] [--base <ref>] [--repo <path>]
+// Usage: timeline.mjs <loop folder> [--branch <ref>] [--base <ref>] [--repo <path>] [--done]
+// --done: the run has ended, so an open page stops waiting for more rounds. Later builds of the same tip remember it.
 // Writes <loop>/timeline.html, which loads its pictures from the loop folder beside it.
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
@@ -11,7 +12,7 @@ import { digest } from './notes.mjs'
 import { git, listFiles, loadRun, parseArgs, tryGit } from './run.mjs'
 import { TIED, findTies } from './ties.mjs'
 
-const { loop, flags } = parseArgs(process.argv.slice(2), 'usage: timeline.mjs <loop folder> [--branch <ref>] [--base <ref>] [--repo <path>]')
+const { loop, flags } = parseArgs(process.argv.slice(2), 'usage: timeline.mjs <loop folder> [--branch <ref>] [--base <ref>] [--repo <path>] [--done]')
 const run = await loadRun(loop, flags)
 const { repo, steps } = run
 
@@ -46,6 +47,7 @@ steps.forEach((s, i) => {
 const out = join(loop, 'timeline.html')
 let last = null
 try { last = JSON.parse(readFileSync(out, 'utf8').match(/^const run = (.*)$/m)[1]) } catch {}
+const ended = !!flags.done || !!(last?.ended && last.tip === run.tip)
 await findTies(repo, run.tip, steps, last)
 
 // A branch made from another one after a review: the commits after that one's tip are the review carried out.
@@ -149,7 +151,7 @@ const changes = await changedAreas([...pairs, ...views.flatMap((v) => (v.before 
   last?.compared === COMPARED ? last.changes : {})
 
 const data = {
-  title: run.title, loop, branch: run.branch, review, github: github ?? null, fixed, views, compared: COMPARED, changes, tied: TIED, tip: run.tip, built: new Date().toISOString(),
+  title: run.title, loop, branch: run.branch, review, ended, github: github ?? null, fixed, views, compared: COMPARED, changes, tied: TIED, tip: run.tip, built: new Date().toISOString(),
   dropScript: join(dirname(fileURLToPath(import.meta.url)), 'drop.mjs'),
   steps: steps.map(({ round, files, mergedFiles, merge, ...s }) => ({
     ...s, n: round?.n ?? null, title: round?.title ?? s.subject, screens: round?.screens ?? '', what: round?.what ?? '', notes: digest(round?.what ?? s.body ?? ''), loose: round?.loose ?? '',
@@ -157,8 +159,8 @@ const data = {
   })),
 }
 // A page that is open finds out from a small file beside it that there is a newer one.
-data.mark = createHash('sha1').update(JSON.stringify([data.branch, data.steps.map(({ url, pushed, ...s }) => s), views])).digest('hex').slice(0, 12)
-const latest = { mark: data.mark, branch: data.branch, review: !!review, steps: data.steps.filter((s) => s.sha && (s.kind === 'round' || s.kind === 'extra')).map((s) => [s.sha, s.kind === 'round' ? `Round ${s.n}` : '', s.title]) }
+data.mark = createHash('sha1').update(JSON.stringify([data.branch, ended, data.steps.map(({ url, pushed, ...s }) => s), views])).digest('hex').slice(0, 12)
+const latest = { mark: data.mark, branch: data.branch, review: !!review, ended, steps: data.steps.filter((s) => s.sha && (s.kind === 'round' || s.kind === 'extra')).map((s) => [s.sha, s.kind === 'round' ? `Round ${s.n}` : '', s.title]) }
 const asset = (name) => readFileSync(new URL(`../assets/timeline${name}`, import.meta.url), 'utf8')
 const template = asset('.html').replace('/*CSS*/', () => asset('.css')).replace('/*JS*/', () => asset('.js')).replace('/*RETURN*/', () => asset('-return.js')).replace('/*REVIEW*/', () => asset('-review.js')).replace('/*SAY*/', () => asset('-say.js')).replace('/*PICK*/', () => asset('-pick.js')).replace('/*COST*/', () => asset('-cost.js')).replace('/*OPENING*/', () => asset('-opening.js')).replace('/*LIVE*/', () => asset('-live.js')).replace('/*FOLLOW*/', () => asset('-follow.js')).replace('/*STRIP*/', () => asset('-strip.js')).replace('/*SET*/', () => asset('-set.js')).replace('/*REST*/', () => asset('-rest.js')).replace('/*WALL*/', () => asset('-wall.js')).replace('/*ZOOM*/', () => asset('-zoom.js'))
 writeFileSync(out, template.replace('/*DATA*/null', () => JSON.stringify(data).replace(/</g, '\\u003c')))

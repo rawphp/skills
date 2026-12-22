@@ -40,7 +40,7 @@ test('the page opens on what the run did, and says what landed since the last vi
 
   grow(run, 2)
   await page.reload()
-  assert.match(await side.locator('h2').textContent(), /2 rounds changed 1 of 2 views/)
+  assert.match(await side.locator('h2').textContent(), /2 rounds changed 1 of 2 screens/)
   assert.deepEqual(await rows.locator('strong').allTextContents(), ['Title 1', 'Title 2'])
   // Basket, although Home is first in the list: the start left of the divider, the newest picture right of it.
   const box = await page.locator('#stage .shot').boundingBox()

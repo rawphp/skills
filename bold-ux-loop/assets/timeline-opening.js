@@ -48,10 +48,10 @@ function roundRow(s) {
 }
 function opening() {
   const [start, ...rest] = steps, rounds = rest.filter((s) => s.kind === 'round'), others = rest.filter((s) => s.kind !== 'round')
-  const built = el('p', { className: 'note', textContent: (going() ? rhythm() : 'This page was made ' + moment(new Date(run.built)) + '.') + ' Newer rounds show up here by themselves.' })
+  const built = el('p', { className: 'note', textContent: (going() ? rhythm() : 'This page was made ' + moment(new Date(run.built)) + '.') + (run.ended ? '' : ' Newer rounds show up here by themselves.') })
   const link = commitLink(start)
   if (!rest.length) return [el('div', { className: 'kind', textContent: 'Start, ' + moment(new Date(start.date)) }), el('h2', { tabIndex: -1, textContent: 'No rounds yet' }),
-    el('p', { className: 'prose', textContent: 'This is the app before the loop changes anything' + (run.views.length > 1 ? ', in ' + run.views.length + ' views. Pick one at the top.' : '.') + ' Each round that lands adds a step here, for you to keep or drop.' }), built, link]
+    el('p', { className: 'prose', textContent: 'This is the app before the loop changes anything' + (run.views.length > 1 ? ', in ' + run.views.length + ' screens. Pick one at the top.' : '.') + ' Each round that lands adds a step here, for you to keep or drop.' }), built, link]
   const began = new Date(start.date), to = new Date(rest.findLast((s) => s.date)?.date ?? start.date), all = run.views.filter((v) => !v.own).length
   const out = [], fresh = toDecide.filter((s) => isNew.has(s.sha))
   if (fresh.length) {
@@ -60,7 +60,7 @@ function opening() {
       el('button', { textContent: 'Go to ' + (fresh.length > 1 ? 'the first' : 'it'), onclick: () => { play(false); goTo(steps.indexOf(fresh[0]), true) } })))
   }
   out.push(el('div', { className: 'kind', textContent: moment(began) + ' to ' + (day(began) === day(to) ? clock(to) : moment(to)) }),
-    el('h2', { tabIndex: -1, textContent: count(rounds.length, 'round') + (all ? ' changed ' + reworked.length + ' of ' + count(all, 'view') : '') }),
+    el('h2', { tabIndex: -1, textContent: count(rounds.length, 'round') + (all ? ' changed ' + reworked.length + ' of ' + count(all, 'screen') : '') }),
     el('ol', { className: 'story' }, ...rounds.map(roundRow)))
   if (others.length) out.push(el('details', { open: others.some((s) => isNew.has(s.sha)) }, el('summary', { textContent: count(others.length, 'other commit') }), el('ol', { className: 'story' }, ...others.map(roundRow))))
   out.push(built, link)
