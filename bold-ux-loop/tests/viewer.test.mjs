@@ -5,6 +5,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { decode } from '../scripts/changes.mjs'
 import { makeRun, node, png } from './made-up.mjs'
 
 const skip = !process.env.PLAYWRIGHT_DIR
@@ -44,7 +45,7 @@ test('each step opens on the view it changed, with the change outlined', { skip 
   const page = await open(1)
   assert.equal(await shown(page), 'Basket')
   assert.deepEqual(await page.locator('#views .hit').allTextContents(), ['Basket'])
-  const [mark, picture] = [await page.locator('.areas i').boundingBox(), await page.locator('#stage .shot img').boundingBox()]
+  const [mark, picture] = [await page.locator('.areas i').boundingBox(), await page.locator('#stage .shot').boundingBox()]
   assert.ok(Math.abs((mark.x - picture.x) / picture.width - .1) < .01 && Math.abs((mark.y - picture.y) / picture.height - .1) < .01, 'the outline sits on the change')
 
   await page.keyboard.press('ArrowRight')
@@ -70,4 +71,55 @@ test('a picked view stays put until What changed is chosen again', { skip }, asy
   assert.equal(await shown(page), 'Basket')
   await page.locator('#mark').uncheck()
   assert.equal(await page.locator('.areas').isVisible(), false)
+})
+
+// How light the page is, 0 to 255, at a place given as shares of a picture.
+async function light(page, box, x, y) {
+  const { px } = decode(await page.screenshot({ clip: { x: Math.round(box.x + box.width * x), y: Math.round(box.y + box.height * y), width: 2, height: 2 } }))
+  return px[0]
+}
+
+test('B shows the picture from before in the same place, also at full size', { skip }, async () => {
+  const page = await open(1), box = await page.locator('#stage .shot').boundingBox()
+  assert.equal(await light(page, box, .15, .15), 0, 'after: the block round 1 added')
+  await page.keyboard.press('b')
+  assert.equal(await light(page, box, .15, .15), 255, 'before: no block')
+  assert.equal(await page.getByRole('button', { name: 'Before', exact: true }).getAttribute('aria-pressed'), 'true')
+  await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowLeft')
+  assert.equal(await light(page, box, .15, .15), 0, 'every step opens on after')
+
+  await page.locator('#stage .pic').click()
+  const big = await page.locator('#zoom .shot').boundingBox()
+  assert.equal(await light(page, big, .15, .15), 0)
+  await page.locator('#zoom').getByRole('button', { name: 'Before' }).click() // fails when the picture covers the buttons
+  assert.equal(await light(page, big, .15, .15), 255)
+  await page.keyboard.press('b')
+  assert.equal(await light(page, big, .15, .15), 0)
+})
+
+test('before and after share one full-width picture with a divider to drag', { skip }, async () => {
+  const page = await open(1), alone = await page.locator('#stage .shot').boundingBox()
+  await page.locator('#mode').selectOption('before')
+  const box = await page.locator('#stage .shot').boundingBox()
+  assert.equal(await page.locator('#stage .shot').count(), 1)
+  assert.equal(box.width, alone.width)
+  const drag = async (from, to) => {
+    await page.mouse.move(box.x + box.width * from, box.y + box.height * .5); await page.mouse.down()
+    await page.mouse.move(box.x + box.width * to, box.y + box.height * .5, { steps: 4 }); await page.mouse.up()
+  }
+  await drag(.5, .8)
+  assert.equal(await light(page, box, .12, .12), 255, 'left of the divider is before')
+  assert.equal(await page.locator('#zoom').isVisible(), false, 'a drag does not open full size')
+  await drag(.8, .02)
+  assert.equal(await light(page, box, .12, .12), 0, 'right of it is after')
+
+  const divider = page.getByRole('slider', { name: /Before round 1|Before: start/ })
+  await divider.focus()
+  const at = +await divider.getAttribute('aria-valuenow')
+  await page.keyboard.press('ArrowRight')
+  assert.ok(+await divider.getAttribute('aria-valuenow') > at)
+  assert.match(await page.locator('#where').textContent(), /^1 of/, 'arrows on the divider do not change the step')
+
+  await page.setViewportSize({ width: 1280, height: 420 })
+  await page.waitForFunction(() => document.querySelectorAll('#stage figure').length === 2) // side by side when that costs no size
 })

@@ -31,14 +31,24 @@ header h1{font-size:15px;margin:0;white-space:nowrap;overflow:hidden;text-overfl
 #stage{grid-area:stage;background:var(--stage);display:flex;gap:16px;padding:16px;overflow:hidden;position:relative}
 figure{margin:0;flex:1;display:flex;flex-direction:column;gap:8px;height:100%}
 figcaption{font-size:14px;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 12px;min-height:36px;flex:none;text-align:center}
-figcaption button{background:var(--bg)}
-figure .pic{flex:1;min-height:0;display:flex;align-items:flex-start;justify-content:center;border:0;padding:0;background:none;cursor:zoom-in;border-radius:0}
+figcaption button:not([aria-pressed=true]){background:var(--bg)}
+.room{flex:1;min-height:0;display:flex;align-items:flex-start;justify-content:center;container-type:size}
+figure .pic{display:flex;align-items:flex-start;justify-content:center;width:100%;height:100%;border:0;padding:0;background:none;cursor:zoom-in;border-radius:0}
 figure img{max-width:100%;max-height:100%;object-fit:contain;display:block;box-shadow:0 2px 14px #0003}
-figure .pic:has(.shot){container-type:size}
-.shot{position:relative;display:block;flex:none;box-shadow:0 2px 14px #0003}
-.pic .shot{width:min(100cqw,100cqh*var(--w)/var(--h),var(--w)*1px)}
+.shot{position:relative;display:block;flex:none;box-shadow:0 2px 14px #0003;aspect-ratio:var(--w)/var(--h);--cut:0}
+.room .shot{width:min(100cqw,100cqh*var(--w)/var(--h),var(--w)*1px)}
 figure .shot img{width:100%;max-height:none;box-shadow:none}
-.areas{position:absolute;inset:0;pointer-events:none}
+/* The picture from before lies on top, cut off at --cut: 0 shows after, 1 shows before. */
+.old{position:absolute;inset:0;background:var(--stage);clip-path:inset(0 calc(100% - var(--cut)*100%) 0 0)}
+.divided{touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.divider{position:absolute;inset:0 auto 0 calc(var(--cut)*100%);width:0;cursor:ew-resize;outline:0}
+.divider::before{content:"";position:absolute;inset:0 -2px;background:#fff;box-shadow:0 0 0 1px #0009}
+.divider>span{position:absolute;bottom:10px;left:0;transform:translateX(-50%);width:max-content;display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;height:36px;padding:0 14px;border-radius:18px;background:var(--bg);border:1px solid var(--soft);font-size:14px;white-space:nowrap;box-shadow:0 2px 10px #0005}
+.divider>span :first-child{text-align:right}
+.divider:focus-visible>span{outline:2px solid var(--on);outline-offset:2px}
+.swap{display:flex}
+.swap button:first-child{border-radius:8px 0 0 8px}.swap button:last-child{border-radius:0 8px 8px 0;margin-left:-1px}
+.areas{position:absolute;inset:0;bottom:auto;height:100%;pointer-events:none}
 .areas svg{position:absolute;inset:0;width:100%;height:100%;opacity:0;animation:hush 1.8s ease-out}
 .areas i{position:absolute;border-radius:3px;outline:2px solid var(--mark);outline-offset:3px;filter:drop-shadow(0 0 1px #fff);animation:land .35s ease-out}
 body.plain .areas{display:none}
@@ -94,8 +104,8 @@ dialog .big{height:100%;overflow:auto;padding:56px 16px 16px;overscroll-behavior
 dialog img,dialog video{display:block;margin:auto;max-width:none}
 dialog.fit img,dialog.fit .shot,dialog video{max-width:100%}
 dialog .shot{margin:auto;width:calc(var(--w)*1px)}dialog .shot img{width:100%}
-dialog form{position:fixed;top:10px;right:16px;display:flex;gap:8px}
-dialog form button{background:var(--bg)}
+dialog form{position:fixed;z-index:1;top:10px;right:16px;display:flex;gap:8px}
+dialog form button:not([aria-pressed=true]){background:var(--bg)}
 #say{position:fixed;inset:auto 0 0;opacity:0;pointer-events:none}
 textarea{width:100%;height:120px;font:13px ui-monospace,monospace}
 
@@ -103,7 +113,7 @@ textarea{width:100%;height:120px;font:13px ui-monospace,monospace}
  #app{grid-template:"top" auto "stage" minmax(0,1fr) "side" minmax(0,34vh) "bar" auto / minmax(0,1fr)}
  aside{border-left:0;border-top:1px solid var(--line);padding-top:12px}
  header{flex-wrap:wrap}header h1{max-width:100%}#views{flex-basis:100%}
- #stage{padding:10px}
+ #stage{padding:10px}.divider>span{bottom:-22px}
  #hint,.controls .grow,figcaption .name{display:none}
  #where{min-width:7ch}#mode{order:-1;flex:1;padding:4px}.controls button{order:-1}#where{order:-1}
 }
@@ -124,7 +134,7 @@ textarea{width:100%;height:120px;font:13px ui-monospace,monospace}
       <span id="where"></span>
       <button id="next" aria-label="Forward one step">→</button>
       <button id="play">Play</button>
-      <span class="note" id="hint" style="margin:0">Scroll, drag the line, or use the arrow keys</span>
+      <span class="note" id="hint" style="margin:0">Scroll, drag the line, or use the arrow keys. B shows before</span>
       <span class="grow"></span>
       <label class="check"><input type="checkbox" id="only"> Only steps with a change</label>
       <label class="check"><input type="checkbox" id="mark" checked> Outline changes</label>
@@ -147,7 +157,7 @@ textarea{width:100%;height:120px;font:13px ui-monospace,monospace}
     </div>
   </footer>
 </div>
-<dialog id="zoom"><form method="dialog"><button type="button" id="size">Fit width</button><button>Close</button></form><div class="big"></div></dialog>
+<dialog id="zoom"><form method="dialog"><span id="bigswap"></span><button type="button" id="size">Fit width</button><button>Close</button></form><div class="big"></div></dialog>
 <div id="say" role="status"></div>
 <script>
 {
@@ -220,13 +230,15 @@ const image = (src) => {
 
 // A picture with the places that changed outlined. When most of it changed, outlines would only be in the way.
 const spread = (found) => !found || found.area > .5 || found.boxes.some(([, , w, h]) => w * h > .5)
-function shot(frame, found, img) {
+function shot(frame, found, img, old) {
   if (!frame.w) return img
-  const box = el('span', { className: 'shot' }, img)
-  box.style.setProperty('--w', frame.w); box.style.setProperty('--h', frame.h)
+  const box = el('span', { className: 'shot' }, img), tall = old ? Math.max(frame.h, old.h * frame.w / old.w) : frame.h
+  box.style.setProperty('--w', frame.w); box.style.setProperty('--h', tall)
+  if (old) box.append(el('span', { className: 'old' }, el('img', { src: old.src, alt: '', draggable: false })))
   if (spread(found) || !found.boxes.length) return box
   const hole = ([x, y, w, h]) => 'M' + x + ' ' + y + 'h' + w + 'v' + h + 'h' + -w + 'z'
   const marks = el('span', { className: 'areas' })
+  marks.style.height = frame.h / tall * 100 + '%'
   marks.innerHTML = '<svg viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true"><path fill="#777" fill-rule="evenodd" d="M0 0h1v1h-1z' + found.boxes.map(hole).join('') + '"/></svg>'
   for (const at of found.boxes) {
     const i = el('i')
@@ -236,12 +248,60 @@ function shot(frame, found, img) {
   box.append(marks)
   return box
 }
-function figure(frame, found, alt, ...caption) {
+function figure(frame, found, alt, old, ...caption) {
   const img = image(frame.src)
   img.alt = alt
-  const b = el('button', { className: 'pic', title: 'Open full size' }, shot(frame, found, img))
-  b.onclick = () => zoom(frame.src, false, frame, found)
-  return el('figure', {}, b, el('figcaption', {}, ...caption))
+  const b = el('button', { className: 'pic', title: 'Open full size' })
+  b.onclick = () => zoom(frame.src, false, frame, found, old)
+  // The button lies inside the picture's box, so the divider can sit beside it.
+  const box = shot(frame, found, img, old)
+  if (box === img) b.append(img)
+  else { b.append(...box.childNodes); box.append(b) }
+  return el('figure', {}, el('div', { className: 'room' }, box === img ? b : box), el('figcaption', {}, ...caption))
+}
+
+// --- before and after in the same place ---
+const alike = (a, b) => { const r = a.h / a.w / (b.h / b.w); return r > .66 && r < 1.5 } // false when a size is unknown
+// Two pictures side by side only when that hardly costs any size, as with phone screens in a wide window.
+const roomForTwo = (a) => {
+  const w = $('stage').clientWidth - 32, h = $('stage').clientHeight - 90
+  return Math.min((w - 16) / 2 / a.w, h / a.h, 1) > .9 * Math.min(w / a.w, h / a.h, 1)
+}
+function setCut(root, to) {
+  root.cut = to
+  root.querySelector('.shot:has(.old)')?.style.setProperty('--cut', to)
+  for (const b of root.querySelectorAll('.swap button')) b.setAttribute('aria-pressed', (b.value === 'before') === (to === 1))
+  root.querySelector('.divider')?.setAttribute('aria-valuenow', Math.round(to * 100))
+}
+function swap(root, title, turn) {
+  const b = (value, textContent) => { const e = el('button', { type: 'button', value, textContent, title: title + ' (B)' }); e.onclick = () => turn(value === 'before' ? 1 : 0); return e }
+  const group = el('span', { className: 'swap' }, b('before', 'Before'), b('after', 'After'))
+  group.setAttribute('role', 'group')
+  root.turn = turn
+  return group
+}
+function divide(fig, left, right, name) {
+  const stage = $('stage'), box = fig.querySelector('.shot'), bar = el('span', { className: 'divider', tabIndex: 0 }, el('span', {}, el('span', { textContent: left }), '↔', el('span', { textContent: right })))
+  for (const [k, v] of Object.entries({ role: 'slider', 'aria-label': name + '. Divider between before and after', 'aria-valuemin': 0, 'aria-valuemax': 100 })) bar.setAttribute(k, v)
+  bar.onkeydown = (e) => {
+    const go = { ArrowRight: .05, ArrowUp: .05, ArrowLeft: -.05, ArrowDown: -.05, Home: -1, End: 1 }[e.key]
+    if (!go || e.metaKey || e.ctrlKey || e.altKey) return
+    e.preventDefault(); e.stopPropagation()
+    setCut(stage, Math.max(0, Math.min(1, stage.cut + go)))
+  }
+  let from = null, moved = false
+  box.classList.add('divided')
+  box.append(bar)
+  box.onpointerdown = (e) => { if (e.isPrimary && !e.button) { from = e.clientX; moved = false } }
+  box.onpointermove = (e) => {
+    if (from === null || (!moved && Math.abs(e.clientX - from) < 4)) return
+    if (!moved) { moved = true; box.setPointerCapture(e.pointerId) }
+    const r = box.getBoundingClientRect()
+    setCut(stage, Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)))
+  }
+  box.onpointerup = box.onpointercancel = () => { from = null }
+  box.addEventListener('click', (e) => { if (moved) { e.stopPropagation(); moved = false } }, true)
+  stage.turn = (to) => setCut(stage, to)
 }
 
 function nextChanged() {
@@ -251,9 +311,10 @@ function nextChanged() {
   ;($('more') ?? $('stage').querySelector('.pic')).focus()
 }
 
-function drawStage() {
+function drawStage(flipped = 0) {
   const i = cur(), shown = view.at[i], stage = $('stage'), others = changed[i].filter((v) => v !== view)
   let more = null
+  stage.turn = null; stage.cut = flipped
   if (others.length) {
     more = el('button', { id: 'more', title: others.map((v) => v.name).join(', ') + ' (V)', textContent: view.hits[i] ? 'Next changed view (' + others.length + ' more)' : 'See what changed' })
     more.onclick = nextChanged
@@ -269,19 +330,39 @@ function drawStage() {
     : found?.boxes.length ? (spread(found) ? 'Most of it changed' : places(found.boxes.length)) + (view.own ? '' : since)
     : view.own ? 'Other rounds may show another screen'
     : view.prev[i] < 0 ? 'First screenshot of this view' : 'Changed' + since
-  const now = figure(frame, found, name + label(steps[shown]), el('span', {}, el('span', { className: 'name', textContent: view.name + '. ' }), what), more)
   let left = null, leftCaption
-  if (mode === 'before') {
+  if (mode === 'start') {
+    const f = view.frames.findIndex(Boolean)
+    if (f !== shown) { left = view.frames[f]; leftCaption = 'First: ' + label(steps[f]).toLowerCase() }
+  } else if (mode === 'before' || hit) {
     const own = view.before?.[shown]
     const p = view.prev[shown]
     if (own) { left = own; leftCaption = 'Before ' + label(steps[shown]).toLowerCase() }
     else if (p >= 0) { left = view.frames[p]; leftCaption = 'Before: ' + label(steps[p]).toLowerCase() }
-  } else if (mode === 'start') {
-    const f = view.frames.findIndex(Boolean)
-    if (f !== shown) { left = view.frames[f]; leftCaption = 'First: ' + label(steps[f]).toLowerCase() }
   }
-  // The same picture on both sides would move one <img>; nothing to compare then anyway.
-  stage.replaceChildren(...(left && left.src !== frame.src ? [figure(left, null, name + leftCaption, leftCaption)] : []), now)
+  if (left?.src === frame.src) left = null
+  const inPlace = left && alike(frame, left), says = el('span', {}, el('span', { className: 'name', textContent: view.name + '. ' }), what)
+  stage.two = mode !== 'one' && !!left && (!inPlace || roomForTwo(frame))
+  const alt = name + label(steps[shown])
+  if (stage.two) stage.replaceChildren(figure(left, null, name + leftCaption, null, leftCaption), figure(frame, found, alt, inPlace ? left : null, says, more))
+  else if (left && mode !== 'one') {
+    const now = figure(frame, found, alt, left, says, more)
+    divide(now, mode === 'start' ? 'Start' : 'Before', mode === 'start' ? 'Now' : 'After', leftCaption)
+    stage.replaceChildren(now)
+    // The divider starts in the middle of the biggest change, so both sides of it show at once.
+    const [x, , w] = found?.boxes[0] ?? [0, 0, 1]
+    stage.cut = Math.max(.1, Math.min(.9, x + w / 2))
+  } else {
+    const turn = (to) => {
+      if (inPlace) return setCut(stage, to)
+      const at = document.activeElement?.closest?.('.swap') && document.activeElement.value
+      drawStage(to)
+      if (at) stage.querySelector('.swap [value=' + at + ']').focus()
+    }
+    const other = flipped && !inPlace
+    stage.replaceChildren(figure(other ? left : frame, other ? null : found, other ? name + leftCaption : alt, inPlace ? left : null, says, left && swap(stage, leftCaption, turn), more))
+  }
+  setCut(stage, stage.cut)
   for (const d of [1, -1, 2]) { const j = order[pos + d], v = j >= 0 && viewAt(j), n = v ? v.at[j] : -1; if (n >= 0) image(v.frames[n].src) }
 }
 
@@ -435,10 +516,13 @@ function play(on) {
   if (pos === order.length - 1) jump(0)
   timer = setInterval(() => { jump(pos + 1); if (pos === order.length - 1) play(false) }, 1100)
 }
-function zoom(src, video, frame, found) {
+function zoom(src, video, frame, found, old) {
   play(false)
   const big = $('zoom').querySelector('.big'), img = video ? null : el('img', { src, alt: 'Full size screenshot' })
-  big.replaceChildren(video ? el('video', { src, controls: true, autoplay: true, loop: true }) : frame ? shot(frame, found, img) : img)
+  big.replaceChildren(video ? el('video', { src, controls: true, autoplay: true, loop: true }) : frame ? shot(frame, found, img, old) : img)
+  $('zoom').turn = null
+  $('bigswap').replaceChildren(...(old ? [swap($('zoom'), 'Switch between before and after', (to) => setCut($('zoom'), to))] : []))
+  setCut($('zoom'), old && $('stage').cut === 1 ? 1 : 0)
   $('size').hidden = !!video
   $('zoom').showModal()
   // Full size opens at the biggest change, not at the top corner.
@@ -453,7 +537,15 @@ addEventListener('scroll', () => {
 }, { passive: true })
 for (const kind of ['wheel', 'touchstart']) addEventListener(kind, () => timer && play(false), { passive: true })
 addEventListener('keydown', (e) => {
-  if (e.metaKey || e.ctrlKey || e.altKey || $('zoom').open || /^(SELECT|TEXTAREA)$/.test(e.target.tagName)) return
+  if (e.metaKey || e.ctrlKey || e.altKey || /^(SELECT|TEXTAREA)$/.test(e.target.tagName)) return
+  const at = $('zoom').open ? $('zoom') : $('stage')
+  if (e.key.toLowerCase() === 'b' && at.turn) {
+    const to = at.cut === 1 ? 0 : 1
+    at.turn(to)
+    $('say').textContent = to ? 'Before' : 'After'
+    return e.preventDefault()
+  }
+  if ($('zoom').open) return
   const s = steps[cur()], go = { ArrowRight: 1, ArrowDown: 1, PageDown: 1, ArrowLeft: -1, ArrowUp: -1, PageUp: -1 }[e.key]
   if (go) { play(false); jump(pos + go) }
   else if (e.key === 'Home') jump(0)
@@ -469,7 +561,7 @@ $('next').onclick = () => { play(false); jump(pos + 1) }
 $('play').onclick = () => play(!timer)
 $('range').oninput = (e) => { play(false); jump(+e.target.value) }
 $('only').onchange = reorder
-$('mode').onchange = drawStage
+$('mode').onchange = () => drawStage()
 $('mark').onchange = () => document.body.classList.toggle('plain', !$('mark').checked)
 $('size').onclick = () => fit(!$('zoom').classList.contains('fit'))
 $('zoom').onclose = () => $('zoom').querySelector('.big').replaceChildren()
@@ -488,7 +580,11 @@ $('range').onpointermove = (e) => {
   $('peek').hidden = false
 }
 $('range').onpointerleave = () => { $('peek').hidden = true }
-addEventListener('resize', drawTicks)
+addEventListener('resize', () => {
+  drawTicks()
+  const frame = view.frames[view.at[cur()]], root = $('stage')
+  if (frame && root.querySelector(root.two ? 'figure + figure .old' : '.divider') && roomForTwo(frame) !== root.two) drawStage()
+})
 history.scrollRestoration = 'manual'
 
 document.title = run.title
