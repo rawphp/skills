@@ -75,7 +75,7 @@ test('a clock never stands for a step, and a place that every round works on is 
   const page = await open([['shelf', 'Shelf']], steps('shelf', (i) => ({ shelf: [shelf(i)] })))
   for (let i = 1; i <= 6; i++) {
     await next(page)
-    assert.match(await caption(page), /New or changed in 1 place/, `step ${i}`)
+    assert.match(await caption(page), /New or changed (at|on|in) the /, `step ${i}`)
   }
   await page.context().close()
 })

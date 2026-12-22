@@ -37,7 +37,7 @@ function drawTicks() {
   box.append(...joined.map((p) => { const t = el('u', { className: 'tie' }); t.style.left = f.middle(pos) + 'px'; t.style.width = f.middle(p) - f.middle(pos) + 'px'; return t }))
   $('range').max = order.length - 1
   $('range').value = pos
-  $('range').setAttribute('aria-valuetext', label(here()) + ', ' + here().title)
+  $('range').setAttribute('aria-valuetext', label(here()) + ', ' + here().title + ({ keep: ', kept', drop: ', dropped' }[choice(here())] ?? ''))
   paint()
 }
 // Part of a picture, as closeUp gives it, drawn small.

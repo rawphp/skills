@@ -8,6 +8,7 @@
 /*CSS*/</style>
 </head>
 <body>
+<a id="skip" href="#keep">Go to Keep and Drop</a>
 <div id="track"></div>
 <div id="app">
   <header>
@@ -27,11 +28,12 @@
       <div id="where" hidden><span class="note"></span><button type="button" id="unmark">Unmark</button><button type="button" id="told">Done</button></div></div>
     <div id="pick"><button id="keep" title="Keep it and go to the next one (K)"><span>Keep <kbd>K</kbd></span><span id="but" hidden>and change it</span></button><button id="drop" title="Drop it and go to the next one (D)"><span>Drop <kbd>D</kbd></span><span id="ease"></span></button><span class="note" id="nothing">Nothing to decide at this step</span></div>
     <div id="sum"><div><span id="dropsum"></span><span class="note" id="didsay"></span></div><button id="undo" title="Undo (U)">Undo</button><button id="todo" class="go" title="Go to the next one you have not decided (N)">Next to decide</button><button id="done">Finish</button></div>
+    <p id="ahead" class="note" aria-hidden="true"></p>
   </section>
   <footer>
     <button id="prev" aria-label="Back one step">←</button>
     <div id="scrub">
-      <div id="ticks"></div>
+      <div id="ticks" aria-hidden="true"></div>
       <input type="range" id="range" min="0" step="1" aria-label="Step">
       <div id="peek" hidden></div>
     </div>
@@ -40,7 +42,7 @@
 </div>
 <div id="options" popover>
   <label class="check"><input type="checkbox" id="mark" checked> Outline changes</label>
-  <dl><dt>← →</dt><dd>Move, or scroll</dd><dt>B</dt><dd>Before or after</dd><dt>V</dt><dd>Next picture</dd><dt>K, D</dt><dd>Keep, Drop</dd><dt>C</dt><dd>Say what to change</dd><dt>+ −</dt><dd>Closer or further, in a picture you opened</dd><dt>U</dt><dd>Undo</dd><dt>N</dt><dd>Next to decide</dd><dt>Space</dt><dd>Play or pause</dd><dt>Home</dt><dd>Whole run</dd></dl>
+  <dl><dt>Space</dt><dd>Read on: before, after, the other pictures, the notes, the next round. With Shift: back</dd><dt>← →</dt><dd>Back, next, or scroll</dd><dt>Enter</dt><dd>Open the picture close up</dd><dt>B</dt><dd>Before or after</dd><dt>V</dt><dd>Next picture</dd><dt>K, D</dt><dd>Keep, Drop</dd><dt>C</dt><dd>Say what to change</dd><dt>+ −</dt><dd>Closer or further, in a picture you opened</dd><dt>U</dt><dd>Undo</dd><dt>N</dt><dd>Next to decide</dd><dt>Home</dt><dd>Whole run</dd><dt>?</dt><dd>This list</dd></dl>
 </div>
 <dialog id="zoom" aria-label="Picture close up"><div class="big" tabindex="0"></div><form method="dialog"><span id="bigswap"></span><button type="button" id="size">Fit width</button><button>Close</button></form></dialog>
 <dialog id="finish"><div></div></dialog>

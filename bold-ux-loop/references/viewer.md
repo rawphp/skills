@@ -11,13 +11,13 @@ One HTML page per run. It steps through every round from the start state to the 
 3. Open it: `open <loop>/timeline.html`. It loads its pictures from the loop folder, so the page alone is no use to anybody else. The build also writes `timeline-latest.js`, by which a page that is open learns of a newer one.
 4. For a colleague, a client or anybody else, build with `--send`: it also writes a zip in the loop folder with the page and its pictures, and nothing else of the run. Don't send the loop folder itself: its `BRIEF.md`, `RUNBOOK.md` and `scratch/` are private. The copy says what it is, leaves out merge costs, and its **Finish** gives a reply to send back. Tell the user its size, to unpack it before opening, that it is for a computer (a phone's file viewer may not show the pictures), and that the rounds' notes and screenshots go along as they are, so look through them first.
 
-Tell the user this much, no more: it opens on the whole run, start and now. Scroll, the arrow keys or the film at the bottom go through the rounds. `K` keeps, `D` drops, `C` says what to change and a press on the picture marks where. `B` flips before and after, `V` shows the next picture. The list at the top keeps to one screen; **Play** goes through it. **Finish** copies the request to paste back. The page saves as they go and picks up where they stopped. For a long run, suggest **Every round** first.
+Tell the user this much, no more: it opens on the whole run, start and now. The space bar shows everything in turn; scroll, the arrow keys or the film go by round. `K` keeps, `D` drops, `C` says what to change and a press on the picture marks where. `B` flips before and after, `V` shows the next picture. The list at the top keeps to one screen; **Play** goes through it. **Finish** copies the request to paste back. It saves as they go. For a long run, suggest **Every round** first.
 
 What they may ask about:
 
 | They see | It means |
 |---|---|
-| Outlines | New or changed here; dashed on the before picture: changed or taken away. Content that was only pushed along is not outlined. |
+| Outlines | New or changed here, and the words under the picture say where; dashed on the before picture: changed or taken away. Content that was only pushed along is not outlined. |
 | "Only live content changed" | A clock or terminal that changes at most steps, not this round's work. |
 | Small pictures beside the big one | The other views the round changed and its own shots and clips. |
 | All screens, in the list at the top | Each step at the screen it changed most. Pick a name to keep to that screen: its start and now, then only the steps that changed it. |
@@ -33,7 +33,7 @@ What they may ask about:
 | Undecided steps | They stay in. |
 | "2 taken out, 1 changed", "Not done" | Built from the picked branch, the page opens on the user's last request, in their words, and what each part of it became. Before is how the app stood before that review. Not done: no commit names that round; the next request has it again. |
 
-**Options**, on a desktop, turns the outlines off and lists the keys.
+**Options**, or `?`, turns the outlines off and lists the keys. With a screen reader each move says the round, what is new and where in the picture; the text size set in the browser and forced colors are followed.
 
 **Runs with no `frames/` folder** predate fixed views. The viewer shows each round's own screenshots instead, so the screen may differ from step to step and there is no start and now of one. Say that. To get true same-screen history for one, write a `views.mjs`, then for each commit in turn check it out in a throwaway worktree, start the app from it, and run `capture.mjs <loop> --worktree <path>`. That is slow; offer it, don't start it unasked.
 

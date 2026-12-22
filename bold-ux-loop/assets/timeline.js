@@ -30,7 +30,7 @@ let pos = 0
 let timer = null
 let both = false // before and after beside each other, until one of them is asked for
 const cur = () => one >= 0 ? one : order[pos]
-const narrow = matchMedia('(max-width:900px),(max-height:500px)') // a phone, either way up, or a small window
+const narrow = matchMedia('(max-width:56.25em),(max-height:31.25em)') // a phone, either way up, or a small window
 
 /*FOLLOW*/
 /*STRIP*/
@@ -164,12 +164,19 @@ function beforeAt(v, i) {
   return own ? [own, 'Before ' + label(steps[i]).toLowerCase()] : p >= 0 ? [v.frames[p], 'Before: ' + label(steps[p]).toLowerCase()] : [null]
 }
 
-// In words, for the caption: new or changed, gone, or only moved.
+// Where in the picture, in words, so that nobody has to see the outline to know.
+function where([x, y, w, h]) {
+  const third = (at, names) => names[Math.min(2, Math.floor(at * 3))], row = third(y + h / 2, ['top', 'middle', 'bottom']), col = third(x + w / 2, ['left', 'middle', 'right'])
+  if (w > .6) return h > .6 ? 'over most of it' : 'across the ' + row
+  if (h > .6) return 'down the ' + col
+  return row !== 'middle' ? 'at the ' + row + (col === 'middle' ? '' : ' ' + col) : col === 'middle' ? 'in the middle' : 'on the ' + col
+}
+// For the caption: new or changed, gone, or only moved.
 function sayChange(found) {
-  const n = found.boxes.length, g = found.gone.length, places = (k) => k + (k === 1 ? ' place' : ' places')
+  const n = found.boxes.length, g = found.gone.length, places = (list) => list.length === 1 ? where(list[0]) : 'in ' + list.length + ' places, the biggest ' + where(list[0])
   if (spread(found)) return 'Most of it changed'
   if (!n && !g) return 'Nothing new here, things only moved'
-  return (n ? 'New or changed in ' + places(n) + (g ? ', gone from ' + g : '') : 'Taken away from ' + places(g)) + (found.moved.reduce((sum, [, , w, h]) => sum + w * h, 0) > .02 ? '. The rest only moved' : '')
+  return (n ? 'New or changed ' + places(found.boxes) + (g ? ', gone from ' + many(g, 'place') : '') : 'Taken away ' + places(found.gone)) + (found.moved.reduce((sum, [, , w, h]) => sum + w * h, 0) > .02 ? '. The rest only moved' : '')
 }
 
 // A round nobody took a picture of. An older one shows only when it is asked for.
@@ -340,14 +347,13 @@ function goTo(i, all) {
   jump(posOf(i), isFolded.has(i) && !all ? i : -1)
 }
 const choose = (what) => atAll() ? decideRest(what) : decide(cur(), what)
-const KEYS = { k: 'keep', d: 'drop' }
 
 function draw() {
   $('prev').disabled = pos === 0
   $('next').disabled = pos === order.length - 1
   view = viewAt(cur())
   drawStage(); drawSide(); drawTicks(); drawViews(); drawReview()
-  grow()
+  grow(); arrived()
 }
 // The page's real scroll position is the time axis, so wheel, trackpad and touch all feel native.
 const jump = (p, row = -1) => {
@@ -384,39 +390,14 @@ addEventListener('scroll', () => {
   if (p !== pos) { pos = p; one = -1; draw() }
 }, { passive: true })
 for (const kind of ['wheel', 'touchstart']) addEventListener(kind, () => timer && play(false), { passive: true })
-addEventListener('keydown', (e) => {
-  if (e.metaKey || e.ctrlKey || e.altKey || /^(SELECT|TEXTAREA)$/.test(e.target.tagName)) return
-  if ($('finish').open) return
-  const at = $('zoom').open ? $('zoom') : $('stage')
-  if (e.key.toLowerCase() === 'b' && at.turn) {
-    const to = at.cut === 1 ? 0 : 1
-    at.turn(to)
-    $('say').textContent = to ? 'Before' : 'After'
-    return e.preventDefault()
-  }
-  if ($('zoom').open) return
-  const key = e.key.toLowerCase()
-  if (key === 'u' || key === 'n') { key === 'u' ? undo() : toNext(); return e.preventDefault() }
-  const s = here(), go = { ArrowRight: 1, ArrowDown: 1, PageDown: 1, ArrowLeft: -1, ArrowUp: -1, PageUp: -1 }[e.key]
-  if (go) { play(false); jump(pos + go) }
-  else if (e.key === 'Home') jump(0)
-  else if (e.key === 'End') jump(order.length - 1)
-  else if (key === 'v' && follow && worth(cur()).some((v) => inSet(v).src !== onShow())) nextChanged()
-  else if (e.key === ' ' && !/^(BUTTON|INPUT|SUMMARY|A|VIDEO)$/.test(e.target.tagName)) play(!timer)
-  else if (key === 'c' && canDrop(s)) field.focus()
-  else if (KEYS[key] && (canDrop(s) || atAll())) choose(KEYS[key])
-  else if (e.key === 'Escape' && one >= 0) goTo(one, true)
-  else if (e.key === 'Escape' && !follow) leave()
-  else return
-  e.preventDefault()
-})
-$('whole').onclick = () => { play(false); follow = true; reorder(); jump(0); $('side').querySelector('h2').focus() }
+/*KEYS*/
+$('whole').onclick = () => { play(false); follow = true; reorder(); jump(0); toHeading() }
 $('prev').onclick = () => { play(false); jump(pos - 1) }
 $('next').onclick = () => { play(false); jump(pos + 1) }
 $('play').onclick = () => play(!timer)
 $('views').onchange = (e) => { const v = run.views.find((v) => v.id === e.target.value); v ? followOn(v) : leave() }
 $('mark').onchange = () => document.body.classList.toggle('plain', !$('mark').checked)
-for (const what of ['keep', 'drop']) $(what).onclick = () => choose(what)
+for (const what of ['keep', 'drop']) $(what).onclick = (e) => { if (e.detail) $(what).blur(); choose(what) }
 $('undo').onclick = undo
 $('todo').onclick = toNext
 $('done').onclick = openFinish
@@ -440,5 +421,6 @@ $('title').title = run.title + ' (' + run.branch + ')'
 document.documentElement.classList.toggle('empty', !newest)
 dock(); reorder()
 if (!putBack()) { resume(); reveal() }
+ready = true; drawAhead()
 watch()
 }

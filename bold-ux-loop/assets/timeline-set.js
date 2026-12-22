@@ -20,12 +20,13 @@ function pick(v) {
   if (!follow) leave()
   every = v === EVERY
   if (!every) view = v
-  drawStage(); drawViews()
+  drawStage(); drawViews(); drawAhead()
 }
 function nextChanged() {
   const list = worth(cur()), at = list.findIndex((v) => inSet(v).src === onShow())
+  const held = $('set').contains(document.activeElement)
   pick(list[(at + 1) % list.length])
-  $('set').querySelector('[aria-current=true]')?.focus()
+  if (held) $('set').querySelector('[aria-current=true]')?.focus()
 }
 function drawSet() {
   const i = cur(), box = $('set'), list = worth(i), now = onShow(), there = list.some((v) => inSet(v).src === now)

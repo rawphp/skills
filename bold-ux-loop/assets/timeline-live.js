@@ -6,7 +6,7 @@ const PLACE = KEY + ':place' // where you were, for the one load that follows
 let fresh = null // what the newest page holds, when that is not this one
 let stayed = false // this load kept your place, so what is new has to be pointed out
 let touched = 0, shownAt = 0 // when you last did something, and when the page last came to the front
-for (const kind of ['pointerdown', 'pointermove', 'wheel', 'touchstart', 'keydown']) addEventListener(kind, () => { touched = performance.now() }, { passive: true, capture: true })
+for (const kind of ['pointerdown', 'pointermove', 'wheel', 'touchstart', 'keydown', 'click']) addEventListener(kind, () => { touched = performance.now() }, { passive: true, capture: true })
 
 const HOUR = 36e5
 const dates = steps.filter((s) => s.kind === 'round' && s.date).map((s) => +new Date(s.date))

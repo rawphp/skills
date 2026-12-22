@@ -49,7 +49,7 @@ function settled(i, was) {
   const next = was || $('finish').open ? -1 : nextLeft(i)
   if (next >= 0) { play(false); goTo(next, true) } else redraw()
   if (!was && !$('finish').open && !left().length && !going()) openFinish()
-  $('say').textContent = undone.at(-1).says + '. ' + tally() + (next >= 0 ? '. Now ' + label(here()).toLowerCase() + ', ' + here().title : '')
+  tellStep(undone.at(-1).says + '. ' + tally())
 }
 function undo() {
   const last = undone.pop()
@@ -57,13 +57,14 @@ function undo() {
   dropped = new Set(last.dropped); kept = new Set(last.kept); lastSha = last.lastSha
   save()
   goTo(last.i, last.all)
-  $('say').textContent = 'Undone. ' + tally()
+  tellStep('Undone. ' + tally())
 }
 function toNext() {
   const i = nextLeft(cur())
   if (i < 0) return
   play(false); goTo(i, true)
-  $('keep').focus()
+  toHeading()
+  tellStep()
 }
 const redraw = () => { if (atRest()) drawStage(); drawSide(); drawTicks(); drawReview() }
 const tally = () => toDecide.length - left().length + ' of ' + toDecide.length + ' decided'

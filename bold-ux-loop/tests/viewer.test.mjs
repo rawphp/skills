@@ -301,13 +301,13 @@ test('what is new is outlined, what went is dashed on the old picture, and what 
   await page.waitForTimeout(500) // the outline lands
   const picture = await page.locator('#stage .shot').boundingBox(), mark = await page.locator('.new i').boundingBox()
   assert.ok(Math.abs((mark.y - picture.y) / picture.height - .2) < .04 && mark.height / picture.height < .2, 'around the banner, not the list under it')
-  assert.match(await page.locator('figcaption').textContent(), /New or changed in 1 place\. The rest only moved/)
+  assert.match(await page.locator('figcaption').textContent(), /New or changed at the top.*\. The rest only moved/)
   await page.keyboard.press('b')
   assert.ok(await page.locator('.glide span').count() >= 1, 'the list is on its way')
   await page.waitForFunction(() => !document.querySelector('.glide'))
 
   await page.keyboard.press('ArrowRight')
-  assert.match(await page.locator('figcaption').textContent(), /Taken away from 1 place/)
+  assert.match(await page.locator('figcaption').textContent(), /Taken away at the top/)
   assert.equal(await page.locator('.new i').count(), 0)
   assert.equal(await page.locator('.past i').count(), 1)
   await page.context().close()
