@@ -66,10 +66,7 @@ test('a clock never stands for a step, and a place that every round works on is 
   assert.ok((mark.x - picture.x) / picture.width < .3, 'the outline is on the block')
   await next(till); await next(till)
   assert.match(await caption(till), /Only live content changed/)
-  await till.keyboard.press('w')
-  assert.match(await till.locator('#board .rest').textContent(), /fix: a small thing/, 'a commit with only the clock is no change of its own')
-  assert.equal(await till.locator('.card').count(), 5, 'every round keeps its card')
-  assert.equal(await till.getByText('Maybe only live content').count(), 4, 'all but round 3')
+  assert.match(await till.locator('#ticks .frame').nth(5).getAttribute('class'), /stub/, 'a commit with only the clock is no change of its own')
   await till.context().close()
 
   const page = await open([['shelf', 'Shelf']], steps('shelf', (i) => ({ shelf: [shelf(i)] })))

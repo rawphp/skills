@@ -1,8 +1,12 @@
-// --- the opening of a run without fixed views: every round in one picture ---
-// Joined into timeline.js. Its rounds shot different screens, so there is no start and now of one; instead each round
-// shows the place it changed most, first as it was and then as it is. B turns them all.
-const wallViews = () => steps.map((_, i) => i ? (follow ? changed[i][0] : view.hits[i] && view) || null : null)
-const wallOn = () => !cur() && !timer && !run.fixed && wallViews().some(Boolean)
+// --- every round in one picture, at the opening ---
+// Joined into timeline.js. Each round shows the place it changed most, first as it was and then as it is. B turns them
+// all. A run opens on it when it has no start and now to show, as one without fixed views, whose rounds shot different screens.
+const EVERY = { id: 'every', name: 'Every round' } // stands among the views of the opening
+let every = !face
+const wallViews = () => steps.map((s, i) => s.kind === 'round' ? (follow ? changed[i][0] : view.hits[i] && view) || null : null)
+const wallOn = () => every && !cur() && !timer && (follow || !run.fixed) && wallViews().some(Boolean)
+// The rounds' own shots may be of any screen: only one the round took before it started counts as before.
+const wasAt = (v, i) => v.own ? v.before?.[i] : beforeAt(v, i)[0]
 const cuts = new Map() // step and view -> its pictures from after and before, cut out
 const swept = new Set() // the ones that have shown what they were
 let queue = Promise.resolve()
@@ -21,7 +25,7 @@ function cutsOf(i, v, wide) {
   // One after the other: forty full screenshots at once would stall the page.
   if (!cuts.has(key)) cuts.set(key, queue = queue.then(async () => {
     if (!wallOn()) return void cuts.delete(key) // somebody moved on: later, when they are back
-    const frame = v.frames[i], old = v.before?.[i], part = frame.w ? closeUp(frame, v.areas[i]) : [0, 0, 1], size = Math.round(wide * Math.min(2, devicePixelRatio))
+    const frame = v.frames[i], old = wasAt(v, i), part = frame.w ? closeUp(frame, v.areas[i]) : [0, 0, 1], size = Math.round(wide * Math.min(2, devicePixelRatio))
     return Promise.all([cutOut(frame, part, size), old && old.src !== frame.src ? cutOut(old, alike(frame, old) ? part : [0, 0, 1], size) : null])
   }).catch(() => null))
   return cuts.get(key)
@@ -33,7 +37,7 @@ function drawWall() {
   const turn = (to) => { wall.style.setProperty('--cut', to); setCut(stage, to) }
   const says = el('span', { textContent: follow ? 'Each round, at the place it changed most' : view.name + ', round by round' }), wall = el('div', { className: 'wall' })
   stage.two = false
-  stage.replaceChildren(el('figure', {}, el('div', { className: 'room' }, wall), el('figcaption', {}, says, list.some(([i, v]) => v.before?.[i]) ? swap(stage, 'Switch every round between before and after', turn) : '')))
+  stage.replaceChildren(el('figure', {}, el('div', { className: 'room' }, wall), el('figcaption', {}, says, list.some(([i, v]) => wasAt(v, i)) ? swap(stage, 'Switch every round between before and after', turn) : '')))
   const room = wall.parentNode, lay = layWall(n, room.clientWidth, room.clientHeight, gap)
   wall.style.cssText = 'gap:' + gap + 'px;grid-template-columns:repeat(' + lay.cols + ',' + lay.wide + 'px)'
   for (const [i, v] of list) {

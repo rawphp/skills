@@ -148,31 +148,29 @@ test('on a phone the picture fills the width, with the decision and the way on u
   assert.match(await page.locator('#range').inputValue(), /^1$/)
 })
 
-test('the whole run shows a close-up of every change, and drops from there', { skip }, async () => {
-  const page = await open(1)
-  await page.keyboard.press('w')
-  const card = (n) => page.locator('#board li').filter({ hasText: `Round title ${n}` })
-  assert.equal(await page.locator('#board li').count(), 4)
-  assert.equal(await page.evaluate(() => document.activeElement.closest('li').textContent.includes('Round title 1')), true, 'starts on the step you were at')
-
-  // Round 1's change covers 10% of the picture's width; the card must show it much larger, and in view.
-  const close = card(1).locator('.close'), box = await close.boundingBox(), whole = await close.locator('img').first().boundingBox()
-  assert.ok(whole.width > box.width * 2, 'zoomed in')
-  const at = [(whole.x + whole.width * .15 - box.x) / box.width, (whole.y + whole.height * .15 - box.y) / box.height]
-  assert.equal(await light(page, box, ...at), 0, 'the block round 1 added is in the close-up')
+test('the opening is the one page about the whole run: every round in one picture, a press from the start and now', { skip }, async () => {
+  const page = await open(0), every = page.locator('#set button').filter({ hasText: 'Every round' }), wall = page.locator('#stage .wall button'), back = page.getByRole('button', { name: 'Whole run' })
+  assert.equal(await page.locator('.divider').count(), 1, 'first the start and now')
+  assert.equal(await back.isVisible(), false, 'already there')
+  await every.click()
+  assert.equal(await every.getAttribute('aria-current'), 'true')
+  assert.deepEqual(await wall.evaluateAll((all) => all.map((b) => b.getAttribute('aria-label'))), ['Round 1: Round title 1', 'Round 2: Round title 2', 'Round 3: Round title 3'])
+  await page.waitForFunction(() => document.querySelectorAll('.wall canvas').length === 6)
+  const cut = await wall.first().locator('.close').boundingBox(), dark = async () => { const { px } = decode(await page.screenshot({ clip: cut })); return px.filter((v) => v < 9).length / px.length }
+  assert.ok(await dark() > .05, 'the block round 1 added, much larger than the 1% of the picture it is')
   await page.keyboard.press('b')
-  assert.equal(await light(page, box, ...at), 255, 'and gone in the picture from before')
+  assert.ok(await dark() < .01, 'gone in the picture from before, of a fixed view too')
 
-  await page.keyboard.press('ArrowRight'); await page.keyboard.press('d')
-  await card(4).getByRole('button', { name: /^Drop/ }).click()
-  assert.match(await page.locator('#dropsum').textContent(), /round 2, round 4/)
-  await card(4).getByRole('button', { name: /^Drop/ }).click()
-
-  await card(3).locator('.open').click()
-  assert.equal(await page.locator('#board').isVisible(), false)
+  await wall.nth(1).click()
+  await page.keyboard.press('d')
   assert.match(await page.locator('#side h2').textContent(), /Round title 3/)
-  await page.keyboard.press('ArrowLeft')
-  assert.equal(await page.locator('#drop').getAttribute('aria-pressed'), 'true', 'the same choice in both places')
+  await back.click()
+  assert.equal(await wall.count(), 3, 'back on the picture you left')
+  assert.match(await wall.nth(1).getAttribute('aria-label'), /dropped/)
+  assert.deepEqual(await wall.locator('.close > :first-child').evaluateAll((all) => all.map((x) => getComputedStyle(x).opacity)), ['1', '0.35', '1'], 'a dropped round fades')
+  await page.keyboard.press('v')
+  assert.equal(await page.locator('.divider').count(), 1, 'V goes on to the start and now')
+  await page.context().close()
 })
 
 test('a review goes round by round, is picked up where it stopped, and ends on what to send', { skip }, async () => {
@@ -209,6 +207,7 @@ test('a review goes round by round, is picked up where it stopped, and ends on w
   const sent = await page.evaluate(() => window.sent)
   assert.match(sent, /- Round 2: Round title 2/)
   assert.doesNotMatch(sent, /Round title [134]/)
+  assert.doesNotMatch(await finish.innerText(), /Round title [134]/, 'only what goes; the opening lists the rest')
   await finish.getByRole('button', { name: /^Keep round 2/ }).click()
   assert.match(await finish.textContent(), /Nothing to drop/)
 })
@@ -255,12 +254,10 @@ test('what is new is outlined, what went is dashed on the old picture, and what 
   assert.match(await page.locator('figcaption').textContent(), /Taken away from 1 place/)
   assert.equal(await page.locator('.new i').count(), 0)
   assert.equal(await page.locator('.past i').count(), 1)
-  await page.keyboard.press('w')
-  assert.equal(await page.locator('.away').isVisible(), true, 'the card says something was taken away')
   await page.context().close()
 })
 
-test('the notes say what is new first and why after, and a card tells the old state beside the old picture', { skip }, async () => {
+test('the notes say what is new first and why after', { skip }, async () => {
   const page = await open(1), side = page.locator('#side')
   assert.deepEqual(await side.locator('#now .prose').allTextContents(), ['Now the total is always in view (at the top).'])
   assert.match(await side.innerText(), /Why\s+The total sat off screen\.\s+Also fixed\s+A lost coupon\./)
@@ -269,13 +266,6 @@ test('the notes say what is new first and why after, and a card tells the old st
   assert.equal(await side.getByText('Logic in').isVisible(), true)
   await page.keyboard.press('ArrowRight')
   assert.equal(await side.getByText('Full notes').count(), 0, 'nothing was left out of round 2')
-
-  await page.keyboard.press('w')
-  const card = page.locator('.card').first(), now = card.getByText('Now the total is always in view.', { exact: true }), was = card.getByText('The total sat off screen.')
-  assert.deepEqual([await now.isVisible(), await was.isVisible()], [true, false])
-  await page.keyboard.press('b')
-  assert.deepEqual([await now.isVisible(), await was.isVisible()], [false, true])
-  assert.equal(await page.locator('.card').nth(1).locator('.prose').isVisible(), true, 'a round that never says how it was keeps its words')
 })
 
 // Four rounds: 2 and 4 rewrite a line of round 1, 3 is in the same file but not in the way.

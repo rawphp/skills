@@ -12,27 +12,30 @@ const setOf = steps.map((_, i) => {
   return [...views, ...own[i].filter((v) => !seen.has(v.id))]
 })
 const showing = () => view.frames[view.at[cur() || (hasNow(view) ? newest : 0)]]
-const inSet = (v) => cur() ? v.frames[cur()] : v.frames[v.at[newest]]
+// What is on show: a picture, or at the opening every round at once.
+const onShow = () => wallOn() ? EVERY.id : showing()?.src
+const inSet = (v) => v === EVERY ? { src: EVERY.id } : cur() ? v.frames[cur()] : v.frames[v.at[newest]]
 
 function pick(v) {
-  view = v
-  if (v.alone && !follow) { follow = true; drawTicks() } // a shot belongs to its round, so there is no staying on it
+  every = v === EVERY
+  if (!every) view = v
+  if ((every || v.alone) && !follow) { follow = true; drawTicks() } // a shot belongs to its round, so there is no staying on it
   drawStage(); drawViews()
 }
 function nextChanged() {
-  const list = worth(cur()), at = list.findIndex((v) => inSet(v).src === showing()?.src)
+  const list = worth(cur()), at = list.findIndex((v) => inSet(v).src === onShow())
   pick(list[(at + 1) % list.length])
   $('set').querySelector('[aria-current=true]')?.focus()
 }
 function drawSet() {
-  const i = cur(), box = $('set'), list = wallOn() ? [] : worth(i), now = showing()?.src, there = list.some((v) => inSet(v).src === now)
+  const i = cur(), box = $('set'), list = worth(i), now = onShow(), there = list.some((v) => inSet(v).src === now)
   const shown = list.length > 1 || (list.length && !there) ? list : []
-  box.hidden = wallOn() || (!shown.length && (narrow.matches || !setOf.some((s) => s.length > 1)))
+  box.hidden = !shown.length && (wallOn() || narrow.matches || !setOf.some((s) => s.length > 1))
   if (box.step !== i || box.children.length !== shown.length) {
     box.step = i
     box.replaceChildren(...shown.map((v) => {
       const p = inSet(v), name = v.own ? own[i].find((o) => o.id === p.src)?.name ?? v.name : v.name
-      const small = p.video ? el('video', { src: p.src + '#t=.1', muted: true, preload: 'metadata', tabIndex: -1 }) : el('img', { src: p.src, alt: '', draggable: false, decoding: 'async' })
+      const small = v === EVERY ? el('span', { className: 'four' }, ...wallViews().flatMap((w, n) => w ? [el('img', { src: w.frames[n].src, alt: '', draggable: false, decoding: 'async' })] : []).slice(0, 4)) : p.video ? el('video', { src: p.src + '#t=.1', muted: true, preload: 'metadata', tabIndex: -1 }) : el('img', { src: p.src, alt: '', draggable: false, decoding: 'async' })
       return el('button', { type: 'button', title: shotWords.get(p.src)?.replaceAll('`', '') ?? name, onclick: () => pick(v) }, el('span', { className: p.video ? 'thumb clip' : 'thumb' }, small), el('span', { className: 'name', textContent: name }))
     }))
     box.scrollTop = box.scrollLeft = 0

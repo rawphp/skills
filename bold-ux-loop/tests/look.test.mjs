@@ -66,7 +66,7 @@ test('every screen can be read and pressed, in light and dark, on a desktop and 
     const row = await page.locator('#sum').evaluate((sum) => [...sum.children].filter((x) => x.checkVisibility()).map((x) => { const r = document.createRange(); r.selectNodeContents(x); const t = r.getBoundingClientRect(), b = x.getBoundingClientRect(); return [x.id, Math.min(t.left, b.left), Math.max(t.right, b.right)] }))
     assert.deepEqual(row.map(([id]) => id).filter(Boolean), ['undo', 'todo', 'done'])
     assert.ok(row.every(([, from], i) => !i || from >= row[i - 1][2]) && row.at(-1)[2] <= viewport.width, JSON.stringify(row))
-    await page.keyboard.press('w'); await check('whole run')
+    await page.locator('#whole').click(); await page.locator('#set button').first().click(); await page.locator('.wall').waitFor(); await check('every round')
     await page.locator('#done').click(); await check('finish')
     await page.context().close()
   }

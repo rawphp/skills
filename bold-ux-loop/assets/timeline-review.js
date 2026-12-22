@@ -46,9 +46,9 @@ function decide(i, what) {
 }
 // After a choice: on to the next step left, or stay where a choice was changed.
 function settled(i, was) {
-  const next = was || boardOpen() || $('finish').open ? -1 : nextLeft(i)
+  const next = was || $('finish').open ? -1 : nextLeft(i)
   if (next >= 0) { play(false); goTo(next) } else redraw()
-  if (!was && !boardOpen() && !$('finish').open && !left().length) openFinish()
+  if (!was && !$('finish').open && !left().length) openFinish()
   $('say').textContent = undone.at(-1).says + '. ' + tally() + (next >= 0 ? '. Now ' + label(steps[next]).toLowerCase() + ', ' + steps[next].title : '')
 }
 function undo() {
@@ -56,13 +56,12 @@ function undo() {
   if (!last) return
   dropped = new Set(last.dropped); kept = new Set(last.kept); lastSha = last.lastSha
   save()
-  if (boardOpen()) { redraw(); focusCard(last.i) } else goTo(last.i)
+  goTo(last.i)
   $('say').textContent = 'Undone. ' + tally()
 }
 function toNext() {
-  const i = nextLeft(boardOpen() ? lastCard : cur())
+  const i = nextLeft(cur())
   if (i < 0) return
-  if (boardOpen()) return focusCard(i)
   play(false); goTo(i)
   $('keep').focus()
 }
@@ -70,8 +69,8 @@ const redraw = () => { drawSide(); drawTicks(); drawReview() }
 const tally = () => toDecide.length - left().length + ' of ' + toDecide.length + ' decided'
 
 function drawReview() {
-  markBoard(); markWall()
-  const s = steps[cur()], can = canDrop(s), open = left().length, drops = toDecide.filter((d) => dropped.has(d.sha)), last = undone.at(-1)
+  markWall()
+  const s = steps[cur()], can = canDrop(s), open = left().length, last = undone.at(-1)
   $('review').hidden = steps.length < 2
   $('review').classList.toggle('start', !cur())
   $('sum').hidden = !toDecide.length
@@ -80,10 +79,9 @@ function drawReview() {
   for (const what of ['keep', 'drop']) { $(what).hidden = !can; $(what).setAttribute('aria-pressed', can && choice(s) === what) }
   $('nothing').hidden = can
   $('ease').textContent = can ? ease(s) : ''
-  $('dropsum').replaceChildren(el('strong', { textContent: tally() }), el('span', { textContent: drops.length ? '. Dropping ' + drops.length + ': ' + drops.map(short).join(', ') : '' }))
-  $('todo').hidden = !open || (!boardOpen() && isLeft(s))
+  $('dropsum').replaceChildren(el('strong', { textContent: tally() }))
+  $('todo').hidden = !open || isLeft(s)
   $('todo').textContent = open < toDecide.length ? 'Next to decide' : 'Start deciding'
-  $('todo').classList.toggle('go', !boardOpen())
   $('done').classList.toggle('go', !open)
   if ($('finish').open) drawFinish()
 }
@@ -98,7 +96,7 @@ async function toClipboard(text) {
   try { await navigator.clipboard.writeText(text); return true } catch { return false }
 }
 
-// The last screen: what goes, with a picture each, what was not decided, and the request to paste.
+// The last screen: what goes, with a picture each, and the request to paste.
 function openFinish() {
   play(false)
   $('finish').showModal()
@@ -109,8 +107,7 @@ function openFinish() {
 function drawFinish() {
   const open = left(), out = toDecide.filter((s) => dropped.has(s.sha)), stay = toDecide.filter((s) => kept.has(s.sha))
   const button = (textContent, onclick, props) => el('button', { type: 'button', textContent, onclick, ...props })
-  const go = (s) => { $('finish').close(); showStep(steps.indexOf(s)) }
-  const list = (all) => el('ul', {}, ...all.map((s) => el('li', {}, button(label(s) + ': ' + s.title, () => go(s), { className: 'line' }))))
+  const go = (s) => { $('finish').close(); follow = true; reorder(); goTo(steps.indexOf(s)) }
   const parts = [el('h2', { tabIndex: -1, textContent: open.length === toDecide.length ? 'Nothing decided yet' : open.length ? open.length + ' of ' + toDecide.length + ' left to decide' : toDecide.length === 1 ? 'Decided' : 'All ' + toDecide.length + ' decided' })]
   if (open.length) parts.push(
     el('p', { textContent: 'You can stop here. What you have not decided stays in, and this page remembers where you were.' }),
@@ -131,8 +128,6 @@ function drawFinish() {
     }, { id: 'copy', className: 'go' })
     parts.push(el('div', { className: 'send' }, copy, el('span', { className: 'note', textContent: 'Paste it to Claude to take ' + (out.length === 1 ? 'it' : 'these') + ' out on a new branch.' })), el('textarea', { id: 'plain', hidden: true, readOnly: true, ariaLabel: 'Drop request' }))
   } else if (!open.length) parts.push(el('p', { textContent: 'Nothing to drop. ' + run.branch + ' is what you want as it is.' }))
-  if (stay.length) parts.push(el('details', {}, el('summary', { textContent: 'Keeping ' + stay.length }), list(stay)))
-  if (open.length) parts.push(el('details', {}, el('summary', { textContent: 'Not decided ' + open.length }), list(open)))
   parts.push(el('div', { className: 'row end' }, out.length + stay.length ? button('Clear all choices', () => { change(cur(), 'Cleared all choices', () => { dropped.clear(); kept.clear() }); redraw(); $('finish').querySelector('h2').focus() }, { id: 'reset' }) : null,
     undone.length ? button('Undo', () => { undo(); $('finish').querySelector('h2').focus() }) : null, button('Close', () => $('finish').close())))
   $('finish').firstElementChild.replaceChildren(...parts.filter(Boolean))

@@ -18,19 +18,16 @@
       <option value="before">Before, after</option>
       <option value="start">Start and now</option>
     </select>
-    <div id="boardbar" hidden><span class="note" id="boardsum"></span><span id="boardswap"></span></div>
-    <button id="whole" title="Every change on one page (W)">Whole run</button>
-    <button id="steps" title="Back to one step at a time (W)">Step by step</button>
+    <button id="whole" title="Back to the start and now, and every round by name (Home)">Whole run</button>
     <button id="opener" popovertarget="options">Options</button>
   </header>
   <nav id="set" aria-label="Pictures of this step"></nav>
   <main id="stage" aria-label="Screenshot"></main>
   <aside id="side"></aside>
-  <section id="board" aria-label="Whole run" hidden></section>
   <section id="review" aria-label="Keep or drop">
     <details id="cost" hidden></details>
     <div id="pick"><button id="keep" title="Keep it and go to the next one (K)"><span>Keep <kbd>K</kbd></span></button><button id="drop" title="Drop it and go to the next one (D)"><span>Drop <kbd>D</kbd></span><span id="ease"></span></button><span class="note" id="nothing">Nothing to decide at this step</span></div>
-    <div id="sum"><div><span id="dropsum"></span><span class="note" id="didsay"></span></div><button id="undo" title="Undo (U)">Undo</button><button id="todo" title="Go to the next one you have not decided (N)">Next to decide</button><button id="done">Finish</button></div>
+    <div id="sum"><div><span id="dropsum"></span><span class="note" id="didsay"></span></div><button id="undo" title="Undo (U)">Undo</button><button id="todo" class="go" title="Go to the next one you have not decided (N)">Next to decide</button><button id="done">Finish</button></div>
   </section>
   <footer>
     <button id="prev" aria-label="Back one step">←</button>
@@ -46,7 +43,7 @@
   <label class="check"><input type="checkbox" id="mark" checked> Outline changes</label>
   <label class="check"><input type="checkbox" id="only"> Only steps with a change</label>
   <button id="play">Play the run</button>
-  <dl><dt>← →</dt><dd>Move, or scroll</dd><dt>B</dt><dd>Before or after</dd><dt>V</dt><dd>Next picture</dd><dt>K, D</dt><dd>Keep, Drop</dd><dt>U</dt><dd>Undo</dd><dt>N</dt><dd>Next to decide</dd><dt>W</dt><dd>Whole run</dd></dl>
+  <dl><dt>← →</dt><dd>Move, or scroll</dd><dt>B</dt><dd>Before or after</dd><dt>V</dt><dd>Next picture</dd><dt>K, D</dt><dd>Keep, Drop</dd><dt>U</dt><dd>Undo</dd><dt>N</dt><dd>Next to decide</dd><dt>Home</dt><dd>Whole run</dd></dl>
 </div>
 <dialog id="zoom"><form method="dialog"><span id="bigswap"></span><button type="button" id="size">Fit width</button><button>Close</button></form><div class="big"></div></dialog>
 <dialog id="finish"><div></div></dialog>
