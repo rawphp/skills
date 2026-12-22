@@ -7,6 +7,8 @@ description: 'Use when creating, filing or editing a GitHub or Linear issue (or 
 
 The factory reads the tracker, not your prose. An issue is buildable when its text is a contract and its dependencies are tracker links. **On GitHub, every open `#N` or `owner/repo#N` under `## Depends on` also holds the claim back, link or not; a sibling that should not wait goes under `## Notes`.**
 
+**Default to no dependency.** Every link makes one build wait for another's whole build, review and merge. Link only what cannot be built and merged correctly without the other, and cut the work so at least 80% of the buildable issues wait on nothing else in the queue. `references/parallel-cut.md` has the test for a real dependency, the ways to remove one, and the script that measures the share. Read it before filing two or more issues, or adding any link.
+
 Always read `references/field-lessons.md` if it exists before acting.
 
 ## Steps
@@ -31,11 +33,11 @@ Always read `references/field-lessons.md` if it exists before acting.
    - A blocker is an issue. To wait on an open pull request, block on the issue its body closes. For a pull request that closes no issue but edits the files this issue touches, a `## Notes` line alone lets the build collide with it: file a plain tracking issue with no `factory:*` label ("land or close #N"), append `Closes #<tracking>` to that PR's body and read its `closingIssuesReferences` back, block on it, and keep this issue at `factory:proposed` when the PR will change what the body asserts, so it gets re-grounded after the PR lands.
    - A link clears at close, so it cannot wait for anything after the merge (a release, a mirror push, a switch to another factory). Keep such an issue at `factory:proposed` with a Notes line naming the trigger, or give it a "stop needs-info if <thing> is missing" line.
    - Re-read each candidate blocker's own `blockedBy` immediately before the link, not from the list pulled at the start: parallel sessions re-chain siblings, and reversing a link later needs the owner's DELETE. Decide the direction once, on fresh data.
-   - Before linking, list the open pull requests' changed files and block any issue that edits the same files on the issue that PR closes. Over many PRs, list numbers first and read each one's files over REST (`gh api --paginate repos/O/R/pulls/N/files?per_page=100 --jq ".[].filename"`, in the background); `gh pr list --json files` returns 502 when some PRs change thousands of files. For a change that moves or renames a shared file, also grep the PRs' added lines for imports of it (`gh pr diff N | grep '^+' | grep <file>`): the file lists miss a new importer. Skip the block only when the PR's hunks (`gh pr diff N -R OWNER/REPO`) sit apart from this change, such as an append at the tail; say so under `## Notes`. Do the same for open `factory:*` issues: grep their bodies (`gh issue list --json number,labels,body`, parsed as JSON) for the files and classes this issue edits, leaving out repo-wide rule files such as `AGENTS.md` that every body cites, and block on the ones that will rewrite them. A needless block on a `factory:stuck` issue stalls the dependant. Chain issues that edit one file blocked-by each other, and by any `building` issue on that file, unless each body names its own anchor (`references/drafting.md`).
+   - **Editing the same file is not a reason to link.** Foundry sends a pull request that conflicts with its base back to its own session to merge. Link when the other change moves, deletes or renames what this one edits, or rewrites the same function. To find those, list the open pull requests' changed files. Over many PRs, list numbers first and read each one's files over REST (`gh api --paginate repos/O/R/pulls/N/files?per_page=100 --jq ".[].filename"`, in the background); `gh pr list --json files` returns 502 when some PRs change thousands of files. For a change that moves or renames a shared file, also grep the PRs' added lines for imports of it (`gh pr diff N | grep '^+' | grep <file>`): the file lists miss a new importer. Read the PR's hunks (`gh pr diff N -R OWNER/REPO`) to decide; when they sit apart from this change, name the shared file and this issue's anchor under `## Notes`. Do the same for open `factory:*` issues: grep their bodies (`gh issue list --json number,labels,body`, parsed as JSON) for the files and classes this issue edits, leaving out repo-wide rule files such as `AGENTS.md` that every body cites, and apply the same test. Each issue that shares a file names its own anchor (`references/drafting.md`). A needless block on a `factory:stuck` issue, or on one only a person can close, stalls the dependant for good.
 
 6. **Swap the label** to `factory:ready` to build now; leave `factory:proposed` to park it. Run the full verify (step 7) first: the factory claims and assigns the bottom issue within about a minute of the swap, so after it check labels only. Run the swap as its own command, never paired with a delete, a link or another write: the harness denies the whole line, and a link sent in parallel can fail while the swap lands. Try it once; if the harness refuses it as an external write, leave the issue proposed and give the user the one-line `gh issue edit` command to run with `!`. Do not edit the body after `ready` unless you are an instructor.
 
-7. **Verify** the links and labels read back from the tracker, printing each dependant's open blockers. A blocker you expected open can merge while you draft: when one reads CLOSED, `git fetch`, grep base for its code (an issue closed as completed can still have had its PR closed unmerged; `gh issue view N --json closedByPullRequestsReferences`), and reword the bodies from "waits for" to "on base" before the swap. Then report: issue URL, labels, blockers (numbers or identifiers, and open/closed), and the instructor login or display name used.
+7. **Verify** the links and labels read back from the tracker, printing each dependant's open blockers. A blocker you expected open can merge while you draft: when one reads CLOSED, `git fetch`, grep base for its code (an issue closed as completed can still have had its PR closed unmerged; `gh issue view N --json closedByPullRequestsReferences`), and reword the bodies from "waits for" to "on base" before the swap. For two or more issues, run `python3 scripts/parallel_share.py OWNER/REPO` (GitHub): below 80%, go back through the loop in `references/parallel-cut.md` before the swap. Then report: issue URL, labels, blockers (numbers or identifiers, open/closed, and the reason each is real), the parallel share, and the instructor login or display name used.
 
 ## Quick reference
 
@@ -43,7 +45,9 @@ Always read `references/field-lessons.md` if it exists before acting.
 |---|---|
 | Issue waits on another | Tracker link (step 5), **and** the reference under `## Depends on` |
 | Sibling is related but should not wait | Name it under `## Notes`, never `## Depends on` |
-| Several changes in one brief | Several issues; link the wiring issue to the unit it needs |
+| Several changes in one brief | Several issues that wait on nothing, plus at most one join that links to the parts it wires (`references/parallel-cut.md`) |
+| Two issues edit one file | No link; each names its own anchor |
+| One needs another's type, route or JSON | No link; the same contract in both bodies |
 | Not sure the factory should build yet | `factory:proposed`, no `factory:ready` |
 | Postponed on purpose | Keep `factory:proposed`, add a plain `postponed` label (create it if missing), and open `## Notes` with a bold "Postponed. Do not mark factory:ready" line and the trigger for un-parking it |
 | Body needs a fix after `ready` | An instructor edits; anyone else's edit refuses or stops the build |
@@ -55,6 +59,7 @@ Always read `references/field-lessons.md` if it exists before acting.
 ## Common mistakes
 
 - "Pairs with #12" under `## Depends on` → #12 blocks the claim. Put it under `## Notes`.
+- Chaining issues in spec order, or a docs issue behind every other → the factory builds one at a time. Test each link with `references/parallel-cut.md`.
 - Linking after `factory:ready` → the check runs at claim time only; a claim already made is not undone.
 - Filing from a login that is not an instructor → refused back to `factory:proposed`.
 - "Make it nicer" criteria → `factory:needs-info` in under a minute.
@@ -64,6 +69,7 @@ Always read `references/field-lessons.md` if it exists before acting.
 - `references/github.md` — GitHub Issues: labels, create, dependency links (REST and GraphQL), sub-issues, verify.
 - `references/linear.md` — Linear: which team, create through the `linear` skill, label, `blocks` relations, verify.
 - `references/drafting.md` — what to check and settle before the criteria, so the issue does not bounce `needs-info`.
+- `references/parallel-cut.md` — which dependencies are real, how to remove one, and the 80% loop.
 - `references/editing.md` — answering `needs-info`, rewriting or splitting a filed issue.
 - `references/unblocking.md`: a `stuck` issue or a finished run, and whether to re-ready, hand-finish or wait.
 - `references/bulk-filing.md` — many linked issues from one manifest.
