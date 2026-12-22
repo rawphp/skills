@@ -85,7 +85,7 @@ function drawReview() {
   $('didsay').textContent = last?.says ?? ''
   for (const what of ['keep', 'drop']) { $(what).hidden = !can; $(what).setAttribute('aria-pressed', can && (all ? !some && agreed() : choice(s)) === what) }
   $('nothing').hidden = can
-  $('nothing').textContent = all && asked.length ? asked.filter((s) => kept.has(s.sha)).length + ' kept, ' + asked.filter((s) => dropped.has(s.sha)).length + ' dropped' : 'Nothing to decide at this step'
+  $('nothing').textContent = all && asked.length ? asked.filter((s) => kept.has(s.sha)).length + ' kept, ' + asked.filter((s) => dropped.has(s.sha)).length + ' dropped' : s.gone >= 0 && !askOf(s) ? 'Taken out later' : 'Nothing to decide here'
   const which = !all || asked.length < 2 ? '' : some && some < asked.length ? 'the other ' + some : 'all ' + asked.length
   $('ease').textContent = !can ? '' : all ? which || ease(asked[0]) : ease(s)
   $('but').textContent = all ? which : 'and change it'
@@ -138,14 +138,13 @@ function drawFinish() {
   if (!open.length && going()) parts.push(el('p', { textContent: 'The run may still be going. Later rounds show up here by themselves, so this can wait until it is done.' }))
   if (open.length) parts.push(
     el('p', { textContent: 'You can stop here. What you have not decided stays in, and this page remembers where you were.' }),
-    el('div', { className: 'row' }, button(open.length < toDecide.length ? 'Go on deciding' : 'Start deciding', () => { $('finish').close(); toNext() }),
-      button('Keep ' + (out.length + stay.length ? 'the other ' : 'all ') + open.length, () => { change(cur(), 'Kept ' + open.length + ' more', () => open.forEach((s) => kept.add(s.sha))); redraw(); $('finish').querySelector('h2').focus() })))
+    button('Keep ' + (out.length + stay.length ? 'the other ' : 'all ') + open.length, () => { change(cur(), 'Kept ' + open.length + ' more', () => open.forEach((s) => kept.add(s.sha))); redraw(); $('finish').querySelector('h2').focus() }))
   if (out.length) {
     parts.push(el('h3', { textContent: 'Dropping ' + out.length }), ...(run.sent ? [] : [sayWork(out)]), el('ul', { className: 'outs' }, ...out.map((s) => {
       const i = steps.indexOf(s)
       const back = button('Keep', () => { decide(i, 'keep'); $('finish').querySelector('h2').focus() })
       back.setAttribute('aria-label', 'Keep ' + short(s) + ' after all')
-      return line(s, run.sent ? '' : sentence(ease(s)) + (comesOut(s) ? '' : ', ' + again(s)), back, takeAlong(i))
+      return line(s, comesOut(s) ? '' : sentence(ease(s)) + ': ' + again(s), back, takeAlong(i))
     })))
   }
   if (edits.length) parts.push(el('h3', { textContent: 'Changing ' + edits.length }), el('ul', { className: 'outs' }, ...edits.map((s) => line(s))))

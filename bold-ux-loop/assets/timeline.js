@@ -10,18 +10,18 @@ const load = (key) => { try { return JSON.parse(localStorage.getItem(key)) } cat
 
 const label = (s) => s.kind === 'start' ? 'Start' : s.answers.length ? 'Your change' : s.kind === 'round' ? 'Round ' + s.n : s.kind === 'merge' ? 'Merge' : s.kind === 'revert' ? 'Taken out' : s.kind === 'rest' ? 'After the rounds' : run.sent ? 'Other change' : 'Extra commit'
 
-/*RETURN*/
-/*LOST*/
-/*SENT*/
-/*REVIEW*/
-/*SAY*/
-/*PICK*/
-/*COST*/
-/*OPENING*/
-/*LIVE*/
-/*SET*/
-/*REST*/
-/*FIRST*/
+/*timeline-return.js*/
+/*timeline-lost.js*/
+/*timeline-sent.js*/
+/*timeline-review.js*/
+/*timeline-say.js*/
+/*timeline-pick.js*/
+/*timeline-cost.js*/
+/*timeline-opening.js*/
+/*timeline-live.js*/
+/*timeline-set.js*/
+/*timeline-rest.js*/
+/*timeline-first.js*/
 
 let follow = true // all screens, each step at the one it changed most; false keeps to the one picked in the list
 let view = run.views[0]
@@ -33,11 +33,11 @@ let both = false // before and after beside each other, until one of them is ask
 const cur = () => one >= 0 ? one : order[pos]
 const narrow = matchMedia('(max-width:56.25em),(max-height:31.25em)') // a phone, either way up, or a small window
 
-/*FOLLOW*/
-/*STRIP*/
-/*WALL*/
-/*ZOOM*/
-/*LAND*/
+/*timeline-follow.js*/
+/*timeline-strip.js*/
+/*timeline-wall.js*/
+/*timeline-zoom.js*/
+/*timeline-land.js*/
 
 // The pictures near the one on show are kept, so a swap is instant and the eye catches the change. All of a long run would take over a gigabyte.
 const cache = new Map()
@@ -89,7 +89,7 @@ function glide(root, to, fade) {
   box?.classList.remove('gliding')
   old?.getAnimations().forEach((a) => a.cancel())
   const moves = box?.moves ?? []
-  if (!old || (!fade && !moves.length) || matchMedia('(prefers-reduced-motion:reduce)').matches) return
+  if (!old || (!fade && !moves.length) || calm()) return
   const time = { duration: fade ?? 420, easing: 'cubic-bezier(.4,0,.2,1)', direction: to ? 'reverse' : 'normal' }
   const layer = el('span', { className: 'glide' })
   if (moves.length) layer.style.height = box.now.h / parseFloat(box.style.getPropertyValue('--h')) * 100 + '%'
@@ -178,10 +178,10 @@ function where([x, y, w, h]) {
 }
 // For the caption: new or changed, gone, or only moved.
 function sayChange(found) {
-  const n = found.boxes.length, g = found.gone.length, places = (list) => list.length === 1 ? where(list[0]) : 'in ' + list.length + ' places, the biggest ' + where(list[0])
+  const places = (list) => list.length === 1 ? where(list[0]) : 'in ' + list.length + ' places, most ' + where(list[0])
   if (spread(found)) return 'Most of it changed'
-  if (!n && !g) return 'Nothing new here, things only moved'
-  return (n ? 'New or changed ' + places(found.boxes) + (g ? ', gone from ' + many(g, 'place') : '') : 'Taken away ' + places(found.gone)) + (found.moved.reduce((sum, [, , w, h]) => sum + w * h, 0) > .02 ? '. The rest only moved' : '')
+  if (found.boxes.length) return 'New or changed ' + places(found.boxes)
+  return found.gone.length ? 'Taken away ' + places(found.gone) : 'Nothing new here, things only moved'
 }
 
 // A round nobody took a picture of. An older one shows only when it is asked for.
@@ -259,13 +259,18 @@ function prose(text) {
 }
 // The notes sorted at build time: what is new first, then why, then bugs fixed on the way, which a drop takes out too.
 const texts = (list, props) => el('div', props, ...list.map(prose))
-function drawNotes(s) {
+const part = (name, ...kids) => kids.length ? [el('h3', { textContent: name }), ...kids] : []
+function drawNotes({ now, why, fixed }) {
+  return [texts(now, { id: 'now' }), ...part('Why', ...(why.length ? [texts(why)] : [])), ...part('Also fixed', ...(fixed.length ? [texts(fixed)] : []))]
+}
+// All that nobody needs to decide, behind one word: what a drop runs into, the rest of the log, the commit.
+function drawDetails(s) {
   const { now, why, fixed } = s.notes, text = s.what || s.body, all = text.replace(/^\s*[-*•]\s+/gm, '').split('\n').filter((l) => l.trim())
-  const part = (name, list) => list.length ? [el('h3', { textContent: name }), texts(list)] : []
-  const out = [texts(now, { id: 'now' }), ...part('Why', why), ...part('Also fixed', fixed)]
-  // Nothing was left out: no need to say it all again.
-  if ([now, why, fixed].flat().join('').length < text.length * .9) out.push(el('details', { id: 'notes' }, el('summary', { textContent: 'Full notes' }), texts(all)))
-  return out
+  const more = [now, why, fixed].flat().join('').length < text.length * .9 // else nothing was left out
+  const meta = [s.date && moment(new Date(s.date)), s.screens && 'Screens: ' + s.screens.replaceAll('`', ''), s.fileCount && count(s.fileCount, 'file') + ', +' + s.added + ' −' + s.removed,
+    !s.sha ? 'This commit is not on ' + run.branch : s.url && !s.pushed && 'Not pushed, so the link may not open'].filter(Boolean)
+  return el('details', { id: 'details' }, el('summary', { textContent: 'Details' }), ...part('If you drop it', ...costOf(s)), ...part('Full notes', ...(more ? [texts(all)] : [])), ...part('Loose ends', ...(s.loose ? [prose(s.loose)] : [])),
+    commitLink(s), el('p', { className: 'meta prose', textContent: meta.join('\n') }))
 }
 function commitLink(s) {
   const sha = s.sha ?? s.loggedSha, copy = el('button', { textContent: 'Copy hash' })
@@ -281,32 +286,12 @@ const welcome = () => {
 function drawSide() {
   const s = here(), out = []
   visitHere()
-  drawCost(s)
   if (atAll()) { $('side').replaceChildren(...restSide()); $('side').scrollTop = 0; return }
   if (!cur()) { $('side').replaceChildren(...(!follow && run.fixed && newest ? screenStory() : back ? answered() : opening())); $('side').scrollTop = 0; return }
   if (atRest()) { if (folded.length > 1) out.push(toAll()) }
   else if (cur() === resumed) out.push(welcome())
-  out.push(el('div', { className: 'kind', textContent: label(s) + (s.date ? ', ' + new Date(s.date).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '') + (isNew.has(s.sha) ? ', new since last time' : '') }))
-  out.push(el('h2', { tabIndex: -1, className: s.title.length > 70 ? 'long' : '', textContent: plainName(s).name }))
-  out.push(...reminder(s))
-  if (s.what || s.body) out.push(...drawNotes(s))
-  if (narrow.matches) out.push(costBox)
-  else if (costBox.parentNode !== $('review')) $('review').prepend(costBox)
-  if (canDrop(s)) {
-    const says = []
-    if (s.clash.length && comesOut(s)) says.push('It clashed only with later work you are dropping too.')
-    if (dropped.has(s.sha)) says.push('Later screenshots still show this change, because they were taken with it in.')
-    if (says.length) out.push(el('p', { className: 'note', textContent: says.join(' ') }))
-  } else if (s.gone >= 0 && !askOf(s)) out.push(el('p', { className: 'note', textContent: 'Taken out later in this branch.' }))
-
-  if (s.loose) out.push(el('details', {}, el('summary', { textContent: 'Loose ends' }), prose(s.loose)))
-  const meta = []
-  if (s.fileCount) meta.push(s.fileCount + (s.fileCount === 1 ? ' file' : ' files') + ', +' + s.added + ' −' + s.removed)
-  if (!s.sha) meta.push('This commit is not on ' + run.branch)
-  else if (s.url && !s.pushed) meta.push('Not on a remote branch here, so the GitHub link may not open')
-  if (s.screens) meta.push('Screens: ' + s.screens.replaceAll('`', ''))
-  const code = [commitLink(s), el('p', { className: 'meta prose', textContent: meta.join('\n') })]
-  out.push(...(run.sent ? [el('details', {}, el('summary', { textContent: 'For developers' }), ...code)] : code))
+  out.push(el('div', { className: 'kind', textContent: label(s) + (isNew.has(s.sha) ? ', new since last time' : '') }),
+    el('h2', { tabIndex: -1, className: s.title.length > 70 ? 'long' : '', textContent: plainName(s).name }), ...reminder(s), ...drawNotes(s.notes), drawDetails(s))
   $('side').replaceChildren(...out)
   $('side').scrollTop = 0
 }
@@ -402,7 +387,7 @@ addEventListener('scrollend', () => {
   rested = pos
 })
 for (const kind of ['wheel', 'touchstart']) addEventListener(kind, () => timer && play(false), { passive: true })
-/*KEYS*/
+/*timeline-keys.js*/
 $('whole').onclick = () => { play(false); bigFirst(false); jump(0); toHeading() }
 $('prev').onclick = () => { play(false); jump(pos - 1) }
 $('next').onclick = () => { play(false); jump(pos + 1) }
@@ -425,7 +410,7 @@ const dock = () => {
   if (narrow.matches) { $('pick').prepend($('prev')); $('pick').append($('next')) }
   else { $('scrub').before($('prev')); $('scrub').after($('next')) }
 }
-narrow.addEventListener('change', () => { dock(); drawSide(); drawSet() })
+narrow.addEventListener('change', () => { dock(); drawSet() })
 history.scrollRestoration = 'manual'
 
 $('title').textContent = run.title
@@ -433,6 +418,6 @@ $('title').title = run.title + ' (' + run.branch + ')'
 document.documentElement.classList.toggle('empty', !newest)
 dock(); reorder()
 if (!putBack()) { resume(); reveal() }
-ready = true; drawAhead()
+ready = true
 watch()
 }

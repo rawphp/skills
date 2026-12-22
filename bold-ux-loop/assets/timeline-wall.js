@@ -38,7 +38,7 @@ function tile(i, v, wide) {
     if (!both || !b.isConnected) return
     const [now, was] = both, old = was && el('span', { className: 'old' }, was), key = i + ' ' + v.id
     box.replaceChildren(now, ...(old ? [old] : []))
-    if (old && !swept.has(key) && !stage.cut && !matchMedia('(prefers-reduced-motion:reduce)').matches) old.animate([{ clipPath: 'inset(0)' }, { clipPath: 'inset(0 100% 0 0)' }], { duration: 700, delay: 600, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'backwards' })
+    if (old && !swept.has(key) && !stage.cut && !calm()) old.animate([{ clipPath: 'inset(0)' }, { clipPath: 'inset(0 100% 0 0)' }], { duration: 700, delay: 600, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'backwards' })
     swept.add(key)
   })
   return b

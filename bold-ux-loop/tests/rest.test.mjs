@@ -65,7 +65,7 @@ test('the rounds come first without a break, then one answer for every commit no
 
 test('one of them can be read and dropped alone, and the answer for the rest leaves it be', { skip }, async () => {
   const { page, press, saved, title } = await open()
-  await press('End')
+  await page.locator('#side').getByRole('button', { name: '3 commits no picture shows' }).click() // from the opening, by the same name
   await page.locator('.rest button').first().click()
   assert.equal(await title(), 'The total is right')
   assert.match(await page.locator('#side').innerText(), /Two tills rounded it differently\./)

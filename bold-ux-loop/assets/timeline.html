@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <title>UX timeline</title>
 <style>
-/*CSS*/</style>
+/*timeline.css*/</style>
 </head>
 <body>
 <a id="skip" href="#keep">Go to Keep and Drop</a>
@@ -23,12 +23,10 @@
   <aside id="side"></aside>
   <section id="review" aria-label="Keep or drop">
     <div id="live" hidden></div>
-    <details id="cost" hidden></details>
     <div id="tell"><textarea id="words" rows="1" placeholder="Say what to change, or why it goes" aria-label="Say what to change, or why it goes" title="Say what to change, or why it goes (C)" enterkeyhint="done"></textarea>
       <div id="where" hidden><span class="note"></span><button type="button" id="unmark">Unmark</button><button type="button" id="told">Done</button></div></div>
     <div id="pick"><button id="keep" title="Keep it and go to the next one (K)"><span>Keep <kbd>K</kbd></span><span id="but" hidden>and change it</span></button><button id="drop" title="Drop it and go to the next one (D)"><span>Drop <kbd>D</kbd></span><span id="ease"></span></button><span class="note" id="nothing">Nothing to decide at this step</span></div>
     <div id="sum"><div><span id="dropsum"></span><span class="note" id="didsay"></span></div><button id="undo" title="Undo (U)">Undo</button><button id="todo" class="go" title="Go to the next one you have not decided (N)">Next to decide</button><button id="done">Finish</button></div>
-    <p id="ahead" class="note" aria-hidden="true"></p>
   </section>
   <footer>
     <button id="prev" aria-label="Back one step">←</button>
@@ -48,6 +46,6 @@
 <dialog id="finish"><div></div></dialog>
 <div id="say" role="status"></div>
 <script>
-/*JS*/</script>
+/*timeline.js*/</script>
 </body>
 </html>

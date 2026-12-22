@@ -33,43 +33,33 @@ function tellStep(did) {
 }
 function arrived() {
   const now = cur() + ' ' + one
-  if (heard === now) return drawAhead()
+  if (heard === now) return
   heard = now; turned = -1
   if (ready && !timer) tellStep()
-  drawAhead()
 }
 
 const MOST = 5 // pictures of one step the space bar goes through; a round can have twenty, and V shows them all
-// What the space bar shows next: the lead picture before and after, the next few pictures, what the notes still hold, the next step, Finish.
-function ahead() {
+// The space bar: the lead picture before and after, the next few pictures, what the notes still hold, the next step, Finish.
+function readOn() {
   const i = cur(), stage = $('stage'), list = follow && !listing() ? worth(i) : [], k = list.findIndex((v) => inSet(v).src === onShow())
-  const turn = (to) => () => { stage.turn(to); if (!to) turned = i; $('say').textContent = [to ? 'Before' : 'After', picture()].filter(Boolean).join('. ') }
+  const turn = (to) => { stage.turn(to); if (!to) turned = i; $('say').textContent = [to ? 'Before' : 'After', picture()].filter(Boolean).join('. ') }
   if (i && !listing() && stage.turn && !stage.both) {
-    if (stage.cut === 1) return ['After', turn(0)]
-    if (k <= 0 && turned !== i) return ['Before', turn(1)]
+    if (stage.cut === 1) return turn(0)
+    if (k <= 0 && turned !== i) return turn(1)
   }
-  if (k < Math.min(list.length, MOST) - 1) return [list[k + 1].own ? 'Next picture' : list[k + 1].name, () => { pick(list[k + 1]); $('say').textContent = picture() }]
-  const box = atAll() ? stage.querySelector('.rest') : $('side')
-  // Down to the commit and its hash, which nobody needs to decide.
-  const end = box.querySelector('.commit')?.getBoundingClientRect().top ?? box.getBoundingClientRect().top + box.scrollHeight - box.scrollTop
-  if (end > box.getBoundingClientRect().bottom + 8 && box.scrollTop + box.clientHeight < box.scrollHeight - 1) return [atAll() ? 'More of the list' : 'More of the notes', () => { box.scrollTop += box.clientHeight - 44; $('say').textContent = 'Further down' }]
+  if (k < Math.min(list.length, MOST) - 1) { pick(list[k + 1]); $('say').textContent = picture(); return }
+  const box = atAll() ? stage.querySelector('.rest') : $('side'), { bottom, top } = box.getBoundingClientRect()
+  const end = box.querySelector('#details')?.getBoundingClientRect().top ?? top + box.scrollHeight - box.scrollTop
+  if (end > bottom + 8 && box.scrollTop + box.clientHeight < box.scrollHeight - 1) { box.scrollTop += box.clientHeight - 44; $('say').textContent = 'Further down'; return }
   const rows = one >= 0 ? restOrder() : order, next = rows[one >= 0 ? rows.indexOf(one) + 1 : pos + 1]
-  if (next !== undefined) return [one >= 0 ? 'Next one' : isFolded.has(next) ? REST.title : label(steps[next]), () => goTo(next, one < 0)]
-  return toDecide.length ? ['Finish', openFinish] : null
+  if (next !== undefined) goTo(next, one < 0)
+  else if (toDecide.length) openFinish()
 }
-function readOn() { ahead()?.[1](); drawAhead() }
 function readBack() {
   const box = atAll() ? $('stage').querySelector('.rest') : $('side')
   if (box.scrollTop > 0) box.scrollTop -= box.clientHeight - 44
   else jump(pos - 1)
-  drawAhead()
 }
-function drawAhead() {
-  const next = ready && ahead()
-  $('ahead').replaceChildren(...(next ? [el('kbd', { textContent: 'Space' }), next[0]] : []))
-}
-$('side').addEventListener('scroll', drawAhead, { passive: true })
-$('side').addEventListener('toggle', drawAhead, true)
 
 const KEYS = { k: 'keep', d: 'drop' }
 addEventListener('keydown', (e) => {
@@ -83,7 +73,6 @@ addEventListener('keydown', (e) => {
     at.turn(to)
     if (!to) turned = cur()
     $('say').textContent = to ? 'Before' : 'After'
-    drawAhead()
     return e.preventDefault()
   }
   if ($('zoom').open) return
@@ -92,7 +81,7 @@ addEventListener('keydown', (e) => {
   if (go) { play(false); jump(pos + go) }
   else if (e.key === 'Home') jump(0)
   else if (e.key === 'End') jump(order.length - 1)
-  else if (key === 'v' && follow && !listing() && worth(cur()).some((v) => inSet(v).src !== onShow())) { nextChanged(); $('say').textContent = picture(); drawAhead() }
+  else if (key === 'v' && follow && !listing() && worth(cur()).some((v) => inSet(v).src !== onShow())) { nextChanged(); $('say').textContent = picture() }
   else if (e.key === ' ' && free) timer ? play(false) : e.shiftKey ? readBack() : readOn()
   else if (e.key === 'Enter' && free && $('stage').querySelector('.pic')) [...$('stage').querySelectorAll('.pic')].at(-1).click()
   else if (e.key === '?') $('options').togglePopover()

@@ -39,19 +39,18 @@ const visitHere = () => visit(atAll() ? folded.map((i) => steps[i]) : [here()])
 const count = (n, word) => n + ' ' + word + (n === 1 ? '' : 's')
 const day = (d) => d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }), clock = (d) => d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
 const moment = (d) => day(d) + ', ' + clock(d)
-function roundRow(s, why = '') {
+function roundRow(s) {
   const what = choice(s), fresh = isNew.has(s.sha), says = what === 'drop' ? 'Dropped' : noteOf(s) ? 'To change' : what === 'keep' ? 'Kept' : s.gone >= 0 ? 'Taken out' : askOf(s)?.by.length ? 'Changed' : fresh ? 'New' : ''
   const b = el('button', { className: ['told-round', fresh && 'new', what].filter(Boolean).join(' '), onclick: () => { play(false); goTo(steps.indexOf(s)); $('side').querySelector('h2').focus() } },
-    el('span', { className: 'n', textContent: s.kind === 'round' ? s.n : '' }), el('strong', { textContent: plainName(s).name }), says ? el('span', { className: 'says', textContent: says }) : null, why ? el('span', { className: 'note', textContent: why }) : null)
-  b.setAttribute('aria-label', label(s) + ': ' + s.title + (says ? ', ' + says.toLowerCase() : '') + (why ? '. ' + why : ''))
+    el('span', { className: 'n', textContent: s.kind === 'round' ? s.n : '' }), el('strong', { textContent: plainName(s).name }), says ? el('span', { className: 'says', textContent: says }) : null)
+  b.setAttribute('aria-label', label(s) + ': ' + s.title + (says ? ', ' + says.toLowerCase() : ''))
   return el('li', {}, b)
 }
 function opening() {
-  const [start, ...rest] = steps, lead = [...biggest].map((i) => steps[i]), rounds = rest.filter((s) => s.kind === 'round'), more = rounds.filter((s) => !lead.includes(s)), others = rest.filter((s) => s.kind !== 'round' && !lead.includes(s))
-  const built = el('p', { className: 'note', textContent: (going() ? rhythm() : 'This page was made ' + moment(new Date(run.built)) + '.') + (run.ended ? '' : ' Newer rounds show up here by themselves.') })
-  const link = commitLink(start)
+  const [start, ...rest] = steps, lead = [...biggest].map((i) => steps[i]), rounds = rest.filter((s) => s.kind === 'round'), more = rest.filter((s) => !lead.includes(s) && !bare.has(steps.indexOf(s)))
+  const built = el('p', { className: 'note', textContent: going() ? rhythm() + ' Newer rounds show up here by themselves.' : 'This page was made ' + moment(new Date(run.built)) + '.' })
   if (!rest.length) return [el('div', { className: 'kind', textContent: 'Start, ' + moment(new Date(start.date)) }), el('h2', { tabIndex: -1, textContent: 'No rounds yet' }),
-    el('p', { className: 'prose', textContent: 'This is the app before the loop changes anything' + (run.views.length > 1 ? ', in ' + run.views.length + ' screens. Pick one at the top.' : '.') + ' Each round that lands adds a step here, for you to keep or drop.' }), built, link]
+    el('p', { className: 'prose', textContent: 'This is the app before the loop changes anything' + (run.views.length > 1 ? ', in ' + run.views.length + ' screens. Pick one at the top.' : '.') + ' Each round that lands adds a step here, for you to keep or drop.' }), built]
   const began = new Date(start.date), to = new Date(rest.findLast((s) => s.date)?.date ?? start.date), all = run.views.filter((v) => !v.own).length
   const out = [], fresh = toDecide.filter((s) => isNew.has(s.sha))
   if (fresh.length) {
@@ -59,19 +58,19 @@ function opening() {
     out.push(el('div', { id: 'landed' }, el('p', { textContent: count(fresh.length, only ? 'new round' : 'new change') + ' since you were last here' }),
       el('button', { textContent: 'Go to ' + (fresh.length > 1 ? 'the first' : 'it'), onclick: () => { play(false); goTo(steps.indexOf(fresh[0]), true) } })))
   }
-  out.push(el('div', { className: 'kind', textContent: moment(began) + ' to ' + (day(began) === day(to) ? clock(to) : moment(to)) }),
+  out.push(el('div', { className: 'kind', textContent: [...new Set([day(began), day(to)])].join(' to ') }),
     ...(run.sent ? hello() : [el('h2', { tabIndex: -1, textContent: count(rounds.length, 'round') + (all ? ' changed ' + reworked.length + ' of ' + count(all, 'screen') : '') })]),
-    ...(lead.length ? [el('h3', { textContent: 'The ' + lead.length + ' biggest' }), el('p', { className: 'note', textContent: 'By how much of the screen is new' + (run.sent ? '' : ' and how hard they are to take out later') + ', not by how good they are. Decide on these, and the others wait in one list for one answer.' }),
-      el('ol', { className: 'story' }, ...lead.map((s) => roundRow(s, whyBig(steps.indexOf(s))))), el('h3', { textContent: 'The other ' + count(more.length, 'round') })] : []),
+    ...(lead.length ? [el('h3', { textContent: 'The ' + lead.length + ' biggest' }), el('p', { className: 'note', textContent: 'The most new on screen' + (run.sent ? '' : ', or the hardest to take out later') + '. The others wait in one list, for one answer.' }),
+      el('ol', { className: 'story' }, ...lead.map((s) => roundRow(s))), el('h3', { textContent: 'The others' })] : []),
     el('ol', { className: 'story' }, ...more.map((s) => roundRow(s))))
-  if (others.length) out.push(el('details', { open: others.some((s) => isNew.has(s.sha)) }, el('summary', { textContent: count(others.length, 'other ' + COMMIT) }), el('ol', { className: 'story' }, ...others.map((s) => roundRow(s)))))
-  out.push(built, ...(run.sent ? [] : [link]))
-  return out
+  // The rest has its own stop at the end of the film.
+  if (folded.length) out.push(el('button', { type: 'button', id: 'rest', textContent: REST.title, onclick: () => { play(false); goTo(folded[0], true); toHeading() } }))
+  return [...out, built]
 }
 // The first time the picture shows, the start gives way to now, which also shows that the line can be dragged.
 function reveal() {
   const stage = $('stage'), bar = stage.querySelector('.divider')
-  if (cur() || !bar || matchMedia('(prefers-reduced-motion:reduce)').matches) return
+  if (cur() || !bar || calm()) return
   const picture = bar.parentNode.querySelector('.pic>img'), rest = stage.cut
   let began = 0, last = 1
   const move = (now) => {

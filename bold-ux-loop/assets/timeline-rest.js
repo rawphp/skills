@@ -51,8 +51,8 @@ const restOrder = () => Object.values(restParts()).flat()
 function drawRest() {
   const stage = $('stage'), top = stage.querySelector('.rest')?.scrollTop ?? 0, held = document.activeElement?.closest?.('.rest button')?.value
   const row = (i) => {
-    const s = steps[i], { sort, name } = plainName(s), what = choice(s), on = steps.flatMap((o, k) => o.kind === 'round' && o.blockers?.includes(i) ? [k] : []), out = on.filter((k) => dropped.has(steps[k].sha))
-    const lines = out.length ? 'On the same lines as ' + listed(out) + ', which you are dropping' : on.length && on.length < 4 ? 'On the same lines as ' + listed(on) : ''
+    const s = steps[i], { sort, name } = plainName(s), what = choice(s), out = steps.flatMap((o, k) => o.kind === 'round' && dropped.has(o.sha) && o.blockers?.includes(i) ? [k] : [])
+    const lines = out.length ? 'On the same lines as ' + listed(out) + ', which you are dropping' : ''
     const about = [s.kind === 'extra' ? sort : label(s), s.gone >= 0 ? 'Taken out again later' : lines].filter(Boolean).join('. ')
     const b = el('button', { type: 'button', value: i, className: what ?? '', onclick: () => { play(false); goTo(i) } }, el('span', {}, el('strong', { textContent: name }), about ? el('span', { className: 'note', textContent: about }) : null),
       what ? el('span', { className: 'says', textContent: what === 'drop' ? 'Dropped' : noteOf(s) ? 'To change' : 'Kept' }) : null)
@@ -61,7 +61,7 @@ function drawRest() {
   }
   const part = (name, list) => list.length ? [el('h3', { textContent: name }), el('ul', {}, ...list.map(row))] : []
   const { seen, unseen, app, aside, nothing } = restParts(), wall = el('div', { className: 'wall' })
-  const box = el('div', { className: 'rest' }, ...(seen.length ? [el('div', { className: 'top' }, el('h3', { textContent: 'Each at the place it changed most, the bigger ones first' }), swap(stage, 'Switch all of them between before and after', (to) => { wall.style.setProperty('--cut', to); setCut(stage, to) })), wall] : []),
+  const box = el('div', { className: 'rest' }, ...(seen.length ? [el('div', { className: 'top' }, el('h3', { textContent: 'The bigger ones first' }), swap(stage, 'Switch all of them between before and after', (to) => { wall.style.setProperty('--cut', to); setCut(stage, to) })), wall] : []),
     ...part('No picture to show', unseen), ...part('In the app\'s code', app), ...part('Only tests and docs', aside), ...part('Nothing to decide', nothing))
   stage.replaceChildren(box)
   // On the page before they are cut out, or they would be dropped as not on show.
@@ -71,15 +71,7 @@ function drawRest() {
   if (held) box.querySelector('[value="' + held + '"]').focus({ preventScroll: true })
 }
 function restSide() {
-  if (first) {
-    const { seen, unseen } = restParts(), most = Math.max(0, ...seen.map((i) => share.get(i) ?? 0)), bareOnes = asked.length - seen.length - unseen.length
-    const says = [most ? 'The most any of them changed is ' + percent(most) + ' of its picture.' : '', unseen.length ? count(unseen.length, 'round') + (unseen.length > 1 ? ' have' : ' has') + ' no picture.' : '', bareOnes ? bareOnes + ' changed nothing a picture shows.' : ''].filter(Boolean).join(' ')
-    return [isFolded.has(resumed) ? welcome() : null, el('div', { className: 'kind', textContent: 'After the ' + biggest.size + ' biggest' }), el('h2', { tabIndex: -1, textContent: REST.title }),
-      el('p', { className: 'prose', textContent: 'Look them over. If one seems wrong, press it to see it large and decide on it alone. Then give one answer for all that are left.' }), says ? el('p', { className: 'note', textContent: says }) : null].filter(Boolean)
-  }
-  const aside = asked.filter((s) => s.aside).length, app = asked.length - aside, open = asked.filter(isLeft).length
-  const says = asked.length === 1 ? 'It is ' + (app ? 'in the app\'s code' : 'only in tests and docs') : !app ? 'All of them are only in tests and docs' : !aside ? 'All of them are in the app\'s code' : app + (app > 1 ? ' are' : ' is') + ' in the app\'s code, ' + aside + ' only in tests and docs'
-  return [isFolded.has(resumed) ? welcome() : null, el('div', { className: 'kind', textContent: 'After the rounds' }), el('h2', { tabIndex: -1, textContent: REST.title }),
-    asked.length ? el('p', { className: 'prose', textContent: says + '. ' + (open > 1 ? 'Give one answer for all, or press one to read it and decide on it alone.' : 'Press one to read more.') }) : null].filter(Boolean)
+  return [isFolded.has(resumed) ? welcome() : null, el('div', { className: 'kind', textContent: 'After the ' + (first ? biggest.size + ' biggest' : 'rounds') }), el('h2', { tabIndex: -1, textContent: REST.title }),
+    asked.length ? el('p', { className: 'prose', textContent: asked.length > 1 ? 'Give one answer for all, or press one to decide on it alone.' : 'Press it to read more.' }) : null].filter(Boolean)
 }
 const toAll = () => el('button', { type: 'button', id: 'all', textContent: '← Back to all of them', onclick: () => { goTo(folded[0], true); $('side').querySelector('h2').focus() } })

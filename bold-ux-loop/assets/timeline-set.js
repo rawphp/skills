@@ -20,7 +20,7 @@ function pick(v) {
   if (!follow) leave()
   every = v === EVERY
   if (!every) view = v
-  drawStage(); drawViews(); drawAhead()
+  drawStage(); drawViews()
 }
 function nextChanged() {
   const list = worth(cur()), at = list.findIndex((v) => inSet(v).src === onShow())
@@ -70,7 +70,7 @@ function tell(now, was) {
   return el('span', { className: 'says-both' }, part('says-now', now), was ? part('says-was', was) : null)
 }
 function clip(frame, name) {
-  const still = matchMedia('(prefers-reduced-motion:reduce)').matches
+  const still = calm()
   const film = el('video', { src: frame.src, controls: true, muted: true, loop: true, autoplay: !still, playsInline: true })
   film.setAttribute('aria-label', name)
   film.onloadedmetadata = () => { if (film.isConnected) $('app').style.setProperty('--tall', film.videoHeight / film.videoWidth) }

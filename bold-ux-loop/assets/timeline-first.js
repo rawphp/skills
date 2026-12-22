@@ -22,6 +22,3 @@ function bigFirst(on) {
   follow = true
   reorder()
 }
-const percent = (n) => Math.max(1, Math.round(n * 100)) + '%'
-// Why it is one of them.
-const whyBig = (i) => [share.has(i) ? percent(share.get(i)) + ' of the picture' : '', steps[i].blockers.length ? count(steps[i].blockers.length, 'later step') + ' on the same lines' : ''].filter(Boolean).join(', ')

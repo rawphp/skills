@@ -152,8 +152,10 @@ const pairs = steps.flatMap((s) => s.shots.filter((p) => p.old).map((p) => chain
 const changes = await changedAreas([...pairs, ...views.flatMap((v) => (v.before ? v.frames.map((f, i) => chain([v.before[i], f])) : v.own ? [] : [chain(v.frames), chain(ends(v.frames))]))],
   last?.compared === COMPARED ? last.changes : {})
 
+// "Bold UX loop log: Corner Shop (branch ux/bold-loop)" -> "Corner Shop"
+const name = run.title.replace(/\(?\bbranch [^)]*\)?/i, '').replace(/\bbold[- ]ux[- ]loop( log)?\b/i, '').replace(/^[\s:;,()-]+|[\s:;,()-]+$/g, '') || 'the app'
 const data = {
-  title: run.title, loop, branch: run.branch, review, ended, github: github ?? null, fixed, views, compared: COMPARED, changes, tied: TIED, tip: run.tip, built: new Date().toISOString(),
+  title: name, loop, branch: run.branch, review, ended, github: github ?? null, fixed, views, compared: COMPARED, changes, tied: TIED, tip: run.tip, built: new Date().toISOString(),
   dropScript: join(dirname(fileURLToPath(import.meta.url)), 'drop.mjs'),
   steps: steps.map(({ round, files, mergedFiles, merge, ...s }) => ({
     ...s, n: round?.n ?? null, title: round?.title ?? s.subject, screens: round?.screens ?? '', what: round?.what ?? '', notes: digest(round?.what ?? s.body ?? ''), loose: round?.loose ?? '',
@@ -163,8 +165,9 @@ const data = {
 // A page that is open finds out from a small file beside it that there is a newer one.
 data.mark = createHash('sha1').update(JSON.stringify([data.branch, ended, data.steps.map(({ url, pushed, ...s }) => s), views])).digest('hex').slice(0, 12)
 const latest = { mark: data.mark, branch: data.branch, review: !!review, ended, steps: data.steps.filter((s) => s.sha && (s.kind === 'round' || s.kind === 'extra')).map((s) => [s.sha, s.kind === 'round' ? `Round ${s.n}` : '', s.title]) }
-const asset = (name) => readFileSync(new URL(`../assets/timeline${name}`, import.meta.url), 'utf8')
-const template = asset('.html').replace('/*CSS*/', () => asset('.css')).replace('/*JS*/', () => asset('.js')).replace('/*RETURN*/', () => asset('-return.js')).replace('/*REVIEW*/', () => asset('-review.js')).replace('/*SAY*/', () => asset('-say.js')).replace('/*LOST*/', () => asset('-lost.js')).replace('/*SENT*/', () => asset('-sent.js')).replace('/*PICK*/', () => asset('-pick.js')).replace('/*COST*/', () => asset('-cost.js')).replace('/*OPENING*/', () => asset('-opening.js')).replace('/*LIVE*/', () => asset('-live.js')).replace('/*FOLLOW*/', () => asset('-follow.js')).replace('/*STRIP*/', () => asset('-strip.js')).replace('/*SET*/', () => asset('-set.js')).replace('/*REST*/', () => asset('-rest.js')).replace('/*FIRST*/', () => asset('-first.js')).replace('/*WALL*/', () => asset('-wall.js')).replace('/*ZOOM*/', () => asset('-zoom.js')).replace('/*LAND*/', () => asset('-land.js')).replace('/*KEYS*/', () => asset('-keys.js'))
+// A marker holds the name of the file that goes in its place.
+const asset = (name) => readFileSync(new URL(`../assets/${name}`, import.meta.url), 'utf8').replace(/\/\*(timeline[\w.-]*)\*\//g, (_, part) => asset(part))
+const template = asset('timeline.html')
 const fill = (data) => template.replace('/*DATA*/null', () => JSON.stringify(data).replace(/</g, '\\u003c'))
 writeFileSync(out, fill(data))
 writeFileSync(join(loop, 'timeline-latest.js'), `timelineLatest(${JSON.stringify(latest)})\n`)
@@ -177,12 +180,10 @@ if (!views.length) { console.log('FAIL no pictures found'); process.exit(1) }
 
 // --- a copy to send --- what the owner's machine and merges are about stays here
 if (flags.send) {
-  // "Bold UX loop log: Corner Shop (branch ux/bold-loop)" -> "Corner Shop"
-  const name = run.title.replace(/\(?\bbranch [^)]*\)?/i, '').replace(/\bbold[- ]ux[- ]loop( log)?\b/i, '').replace(/^[\s:;,()-]+|[\s:;,()-]+$/g, '') || 'the app'
   const folder = name.toLowerCase().replace(/[^\p{L}\d]+/gu, '-').replace(/^-|-$/g, '') || 'changes'
   // A screen that stays the same for ten steps goes along once.
   const first = new Map(), once = (f) => f && { ...f, src: first.get(f.hash) ?? first.set(f.hash, f.src).get(f.hash) }
-  const sent = { ...data, sent: true, title: name, loop: `sent-${createHash('sha1').update(loop).digest('hex').slice(0, 12)}`, dropScript: '', review: null, ended: true,
+  const sent = { ...data, sent: true, loop: `sent-${createHash('sha1').update(loop).digest('hex').slice(0, 12)}`, dropScript: '', review: null, ended: true,
     views: views.map((v) => v.own ? v : { ...v, frames: v.frames.map(once) }), steps: data.steps.map((s) => ({ ...s, clash: [], blockers: [], along: [], places: 0 })) }
   const srcs = new Set([...sent.views.flatMap((v) => [...v.frames, ...(v.before ?? [])]), ...sent.steps.flatMap((s) => s.shots.flatMap((p) => [p, p.old]))].filter(Boolean).map((f) => decodeURIComponent(f.src)))
   const bytes = zip([['Open this page.html', Buffer.from(fill(sent))], ...[...srcs].map((src) => [src, readFileSync(join(loop, src))])].map(([path, body]) => [`${folder}/${path}`, body]))

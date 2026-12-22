@@ -43,13 +43,13 @@ test('the space bar alone goes through every picture of every round, up to Finis
   const { page, press, title } = await open({ width: 1280, height: 1000 }), walk = []
   await press('ArrowRight')
   for (let i = 0; i < 20 && !await page.locator('#finish').isVisible(); i++) {
-    const was = await page.locator('#stage').evaluate((s) => s.cut === 1 ? 'before' : 'after'), hint = await page.locator('#ahead').innerText()
-    walk.push([await title(), await page.locator('#stage .pic>img').count() ? (await page.locator('#stage .pic>img').first().getAttribute('alt')).split(',')[0] + ' ' + was : 'list', hint.replace(/^Space\s*/, '')])
+    const was = await page.locator('#stage').evaluate((s) => s.cut === 1 ? 'before' : 'after')
+    walk.push([await title(), await page.locator('#stage .pic>img').count() ? (await page.locator('#stage .pic>img').first().getAttribute('alt')).split(',')[0] + ' ' + was : 'list'])
     await press(' ')
   }
   assert.deepEqual(walk, [
-    ['Title 1', 'Home after', 'Before'], ['Title 1', 'Home before', 'After'], ['Title 1', 'Home after', 'Menu'], ['Title 1', 'Menu after', 'Round 2'],
-    ['Title 2', 'Home after', 'Before'], ['Title 2', 'Home before', 'After'], ['Title 2', 'Home after', '1 commit no picture shows'], ['1 commit no picture shows', 'list', 'Finish']])
+    ['Title 1', 'Home after'], ['Title 1', 'Home before'], ['Title 1', 'Home after'], ['Title 1', 'Menu after'],
+    ['Title 2', 'Home after'], ['Title 2', 'Home before'], ['Title 2', 'Home after'], ['1 commit no picture shows', 'list']])
   assert.match(await page.locator('#finish h2').innerText(), /Nothing decided yet/)
   await page.context().close()
 })
