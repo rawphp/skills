@@ -41,7 +41,7 @@ function drawCost(s) {
   const seen = list.filter((j) => changed[j].length), files = s.clash.length
   const pictures = seen.slice(0, 6).map((j) => {
     const v = changed[j][0], frame = v.frames[j], [old] = beforeAt(v, j)
-    const b = el('button', { type: 'button', title: steps[j].title, onclick: () => zoom(frame.src, false, frame, v.areas[j], old && alike(frame, old) ? old : null) }, close(j), el('span', { textContent: label(steps[j]) }))
+    const b = el('button', { type: 'button', title: steps[j].title, onclick: () => zoom(frame, v.areas[j], old && alike(frame, old) ? old : null) }, close(j), el('span', { textContent: label(steps[j]) }))
     b.setAttribute('aria-label', 'Look at ' + short(steps[j]) + ': ' + steps[j].title)
     return b
   })

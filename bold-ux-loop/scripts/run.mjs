@@ -43,8 +43,21 @@ export function parseLog(text) {
     const sha = body.match(/\bCommit:?\s*`?([0-9a-f]{7,40})\b/i)?.[1] ?? null
     const screens = body.match(/\b(?:Screens|Pages|Parts|Views)(?: touched)?:\s*(.+)/)?.[1].replace(/\s*\bShots:.*$/, '') ?? ''
     const what = body.split('\n').filter((l) => !/^\W*(Commit|Screens|Pages|Parts|Views|Shots)\b[^.]*?:?/i.test(l)).join('\n').trim()
-    return { n: +h[1], title: h[2].trim(), sha, screens, what, loose: loose.join('\n').trim() }
+    return { n: +h[1], title: h[2].trim(), sha, screens, what, loose: loose.join('\n').trim(), told: tellShots(body) }
   })
+}
+
+// "Shots: `round-01-after.png` (what it shows), ..." -> { after: 'What it shows' }
+function tellShots(text) {
+  const told = {}
+  for (const m of text.matchAll(/round-?0*\d+[-_]([\w.-]+?)\.(?:png|jpe?g|webp|mp4|webm)`?\s*\(/gi)) {
+    let depth = 1, end = m.index + m[0].length
+    const from = end
+    for (; end < text.length && depth; end++) depth += { '(': 1, ')': -1 }[text[end]] ?? 0
+    const says = text.slice(from, end - 1).trim()
+    if (!depth && says) told[m[1].toLowerCase()] ??= says.replace(/^`?\p{Ll}/u, (c) => (c[0] === '`' ? c : c.toUpperCase()))
+  }
+  return told
 }
 
 // Old runs have no views.mjs: find the repo that knows a commit the log names.

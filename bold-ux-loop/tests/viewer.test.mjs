@@ -128,9 +128,9 @@ test('before and after share one full-width picture with a divider to drag', { s
 
 test('on a phone the picture fills the width, with the decision and the way on under the thumb', { skip }, async () => {
   const page = await open(1, { width: 390, height: 844 }), box = (id) => page.locator(id).boundingBox()
-  const picture = await box('#stage .shot'), title = await box('#side h2')
+  const picture = await box('#stage .shot'), set = await box('#set'), title = await box('#side h2')
   assert.ok(picture.width > 370, 'the picture is as wide as the page')
-  assert.ok(title.y - picture.y - picture.height < 130, 'the title follows the picture, with no empty space between')
+  assert.ok(set.y - picture.y - picture.height < 90 && title.y - set.y - set.height < 45, 'the small pictures and the title follow the picture, with no empty space between')
   const row = await Promise.all(['#prev', '#keep', '#drop', '#next'].map(box))
   assert.ok(row.every((b, i) => b.y === row[0].y && b.height >= 44 && (!i || b.x > row[i - 1].x + row[i - 1].width)), 'back, Keep, Drop and forward on one row')
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390)

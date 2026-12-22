@@ -86,7 +86,7 @@ test('nothing you press jumps about from step to step, and the start and now are
 
   const phone = await open({ width: 390, height: 844 }), [start, now] = await phone.locator('#stage .shot, #stage .pic > img').evaluateAll((all) => all.map((x) => x.getBoundingClientRect()).filter((r) => r.width).map((r) => [Math.round(r.top), Math.round(r.height)]))
   assert.deepEqual(start, now)
-  const [says, more] = await phone.locator('figure + figure figcaption > *').evaluateAll((all) => all.map((x) => { const r = document.createRange(); r.selectNodeContents(x); const t = r.getBoundingClientRect(), b = x.getBoundingClientRect(); return [Math.min(t.left, b.left), Math.max(t.right, b.right)] }))
-  assert.ok(says[1] <= more[0] && more[1] <= 390, 'the caption does not run under its button')
+  const [says, set] = await phone.evaluate(() => [document.querySelector('figure + figure figcaption > *'), document.querySelector('#set')].map((x) => { const r = document.createRange(); r.selectNodeContents(x); const t = r.getBoundingClientRect(); return [t.top, t.right, t.bottom] }))
+  assert.ok(says[1] <= 390 && says[2] <= set[0], 'the caption does not run over the small pictures or off the page')
   await phone.context().close()
 })

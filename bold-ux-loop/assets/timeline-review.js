@@ -70,7 +70,7 @@ const redraw = () => { drawSide(); drawTicks(); drawReview() }
 const tally = () => toDecide.length - left().length + ' of ' + toDecide.length + ' decided'
 
 function drawReview() {
-  markBoard()
+  markBoard(); markWall()
   const s = steps[cur()], can = canDrop(s), open = left().length, drops = toDecide.filter((d) => dropped.has(d.sha)), last = undone.at(-1)
   $('review').hidden = steps.length < 2
   $('review').classList.toggle('start', !cur())

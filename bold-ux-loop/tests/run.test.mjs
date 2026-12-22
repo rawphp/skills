@@ -8,10 +8,11 @@ import { parseLog } from '../scripts/run.mjs'
 import { data, makeRun, node, page, png, script } from './made-up.mjs'
 
 test('parseLog reads the wordings past runs used', () => {
-  const [a, b] = parseLog('# T\n\n## 1: First\nCommit `abc1234`. Screens: Home, `x.ts`. Shots: s.png\nWhy it changed.\nLoose ends from 1:\n- one\n\n## 2: Second\nCommit def5678.\nBody.\n')
-  assert.deepEqual(a, { n: 1, title: 'First', sha: 'abc1234', screens: 'Home, `x.ts`.', what: 'Why it changed.', loose: '- one' })
+  const [a, b] = parseLog('# T\n\n## 1: First\nCommit `abc1234`. Screens: Home, `x.ts`. Shots: s.png\nWhy it changed.\nLoose ends from 1:\n- one\n\n## 2: Second\nCommit def5678.\nBody.\nShots: `round-02-before.png` (`Total` (old) off screen), `round-02-after-phone.png` (same, at 390).\n')
+  assert.deepEqual(a, { n: 1, title: 'First', sha: 'abc1234', screens: 'Home, `x.ts`.', what: 'Why it changed.', loose: '- one', told: {} })
   assert.equal(b.sha, 'def5678')
   assert.equal(b.what, 'Body.')
+  assert.deepEqual(b.told, { before: '`Total` (old) off screen', 'after-phone': 'Same, at 390' })
 })
 
 test('an old run: repo and branch inferred, own shots used, drop makes a branch', () => {

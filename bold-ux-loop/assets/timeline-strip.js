@@ -40,6 +40,15 @@ function drawTicks() {
   $('range').setAttribute('aria-valuetext', label(steps[cur()]) + ', ' + steps[cur()].title)
   paint()
 }
+// Part of a picture, as closeUp gives it, drawn small.
+async function cutOut(frame, [x, y, share], wide) {
+  const img = el('img', { src: frame.src }), small = el('canvas', { width: wide, height: Math.round(wide / 1.6) }), pen = small.getContext('2d')
+  await img.decode()
+  const w = img.naturalWidth
+  pen.imageSmoothingQuality = 'high'
+  pen.drawImage(img, x * w, y * w, share * w, share * w / 1.6, 0, 0, small.width, small.height)
+  return small
+}
 // One picture at a time, the nearest first, each drawn once at the size it has here: sixty full screenshots would not stay smooth.
 async function paint() {
   if (painting) return
@@ -47,14 +56,13 @@ async function paint() {
   for (;;) {
     const p = order.map((_, p) => p).filter((p) => { const v = pictureOf(order[p]); return v && !cells.has(order[p] + ' ' + v.id) }).sort((a, b) => Math.abs(a - pos) - Math.abs(b - pos))[0]
     if (p === undefined) break
-    const i = order[p], v = pictureOf(i), frame = v.frames[i], img = el('img', { src: frame.src }), small = el('canvas', { width: 160, height: 100 })
-    cells.set(i + ' ' + v.id, small)
+    const i = order[p], v = pictureOf(i), frame = v.frames[i]
+    let small = el('canvas')
+    cells.set(i + ' ' + v.id, small) // stays empty when the picture is missing
     try {
-      await img.decode()
-      const w = img.naturalWidth, found = i ? v.areas[i] : null, [x, y, share] = frame.w ? closeUp(frame, found) : [0, 0, 1], at = mainPlace(found).at, pen = small.getContext('2d')
+      const found = i ? v.areas[i] : null, [x, y, share] = frame.w ? closeUp(frame, found) : [0, 0, 1], at = mainPlace(found).at
+      cells.set(i + ' ' + v.id, small = await cutOut(frame, [x, y, share], 160))
       if (at) small.style.setProperty('--at', (at[0] + at[2] / 2 - x) / share) // a narrow frame is cut to the change
-      pen.imageSmoothingQuality = 'high'
-      pen.drawImage(img, x * w, y * w, share * w, share * w / 1.6, 0, 0, 160, 100)
     } catch { continue } // a missing picture leaves its frame empty
     if (pictureOf(i) === v) frames.get(i)?.firstChild.replaceChildren(small)
   }

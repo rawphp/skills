@@ -6,7 +6,7 @@
 [hidden]{display:none!important}
 html{scrollbar-width:none}html.whole{overflow:hidden}html.whole footer{display:none}html:has(#finish[open]){overflow:hidden}html::-webkit-scrollbar{display:none}
 body{margin:0;background:var(--stage);color:var(--ink);font:15px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
-#app{position:fixed;inset:0;display:grid;grid-template:"top top" auto "stage side" minmax(0,1fr) "stage review" auto "bar bar" auto / minmax(0,1fr) 328px}
+#app{position:fixed;inset:0;display:grid;grid-template:"top top top" auto "set stage side" minmax(0,1fr) "set stage review" auto "bar bar bar" auto / auto minmax(0,1fr) 328px}
 button,select{font:inherit;color:inherit}
 button{cursor:pointer;background:var(--fill);border:0;border-radius:8px;padding:6px 14px;min-height:36px}
 button:hover{background:color-mix(in srgb,var(--ink) 15%,transparent)}button:disabled{opacity:.35;cursor:default}
@@ -36,7 +36,6 @@ figure{margin:0;flex:1;display:flex;flex-direction:column;gap:8px;height:100%}
 figcaption{font-size:14px;line-height:1.35;color:var(--soft);display:flex;align-items:center;justify-content:center;gap:4px 14px;min-height:42px;flex:none;text-align:center}
 /* The words end at Before and After, which stay in the middle from step to step. */
 figcaption:has(.swap){display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}figcaption:has(.swap)>:first-child{text-align:right;text-wrap:balance}
-figcaption>#more{justify-self:start;flex:none}
 /* Two pictures meet in the middle, with their captions in one row so that they are the same size. */
 #stage:has(figure+figure){display:grid;grid-template:minmax(0,1fr) auto/1fr 1fr}
 #stage:has(figure+figure) figure{display:grid;grid-row:1/3;grid-template-rows:subgrid;grid-template-columns:minmax(0,1fr)}
@@ -67,8 +66,29 @@ body.plain .areas{display:none}.gliding .areas{visibility:hidden}
 @keyframes hush{0%{opacity:0}15%,60%{opacity:.72}100%{opacity:0}}
 @keyframes land{from{transform:scale(1.12);opacity:0}}
 @media(prefers-reduced-motion:reduce){.areas *{animation:none!important}}
+/* What a log says about its shots takes the place of the caption, up to three lines; the words from before go with their picture. */
+.says-both{display:grid}.says-both p{grid-area:1/1;align-self:center;margin:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;overflow-wrap:anywhere}
+#stage.was .says-now:not(:only-child),#stage:not(.was) .says-was{visibility:hidden}
+.room video{max-width:100%;max-height:100%;box-shadow:var(--edge)}
 .none{margin:auto;color:var(--soft);max-width:34ch;text-align:center}
 
+/* The pictures of a step, beside the one on show. The column stays when a step has only one, so that nothing jumps. */
+#set{grid-area:set;position:relative;width:98px;margin-top:4px;padding:4px 4px 4px 12px;display:flex;flex-direction:column;gap:8px;overflow:hidden auto;scrollbar-width:none}
+#set button{flex:none;background:none;padding:0;border-radius:6px;font-size:13px;line-height:18px;color:var(--soft);text-align:left}#set button:hover{color:var(--ink)}#set button:focus-visible{outline-offset:-2px}
+@media(min-width:901px){#set:not([hidden])+#stage{padding-left:12px}}
+.thumb{position:relative;display:block;height:52px;margin:0 4px;border-radius:4px;overflow:hidden;background:var(--bg);box-shadow:var(--edge)}
+.thumb :is(img,video){display:block;width:100%;height:100%;object-fit:cover;object-position:top}
+.clip::after{content:"";position:absolute;inset:0;margin:auto;width:24px;height:24px;border-radius:50%;background:var(--bg)}.clip::before{content:"";position:absolute;z-index:1;inset:0;margin:auto;left:3px;width:9px;height:11px;background:var(--ink);clip-path:polygon(0 0,100% 50%,0 100%)}
+.name{display:block;margin-top:5px;padding:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#set .name{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}
+#set [aria-current=true]{color:var(--ink);font-weight:600}#set [aria-current=true] .thumb{box-shadow:0 0 0 2px var(--stage),0 0 0 4px var(--ink)}
+
+/* A run without fixed views opens on all its rounds. */
+.wall{display:grid;margin:auto;--cut:0}
+.wall button{background:none;padding:0;border-radius:6px;font-size:13px;line-height:18px;color:var(--soft);text-align:left}.wall button:hover{color:var(--ink)}
+.wall .close{border-radius:6px;box-shadow:var(--edge)}.wall button:hover .close{box-shadow:0 0 0 2px var(--ink)}
+.wall canvas{position:absolute;inset:0;width:100%;height:100%}.wall .old{transition:clip-path .4s cubic-bezier(.4,0,.2,1)}
+.wall .name{margin-top:4px;padding:0 2px}.wall b{color:var(--ink);font-weight:600;margin-right:6px}.wall strong{font-weight:400}
 /* The sheet: the notes, and under them the choice. */
 aside,#review{background:var(--bg);margin-right:16px}
 aside{grid-area:side;margin-top:4px;border-radius:14px 14px 0 0;overflow-y:auto;overscroll-behavior:contain;padding:18px 18px 24px}
@@ -83,11 +103,10 @@ aside h2.long{font-size:16px;line-height:1.4;letter-spacing:0;text-wrap:pretty}
 aside h3{font-size:13px;font-weight:600;margin:18px 0 4px}aside h3+div{color:var(--soft)}
 aside div>.prose{margin:0 0 8px}#notes{margin-top:14px}#notes .prose{margin:4px 0 8px}
 summary{cursor:pointer;min-height:36px;padding:7px 0}summary::marker{color:var(--soft);font-size:.8em}
-#shots,.tied{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:4px 0 10px}
-:is(#shots,.tied) button{background:none;padding:0;border-radius:6px;font-size:13px;color:var(--soft);text-align:left}:is(#shots,.tied) button:hover{color:var(--ink)}
-#shots :is(img,video),.tied .close{width:100%;border-radius:6px;box-shadow:var(--edge)}
-#shots img,#shots video{height:64px;object-fit:cover;object-position:top;display:block;background:var(--stage)}
-:is(#shots,.tied) button>span:last-child{display:block;padding:3px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tied{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:4px 0 10px}
+.tied button{background:none;padding:0;border-radius:6px;font-size:13px;color:var(--soft);text-align:left}.tied button:hover{color:var(--ink)}
+.tied .close{width:100%;border-radius:6px;box-shadow:var(--edge)}
+.tied button>span:last-child{display:block;padding:3px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 /* The start step: every round by name, and what landed since the last visit. */
 .story{list-style:none;margin:0 -8px 14px;padding:0}
@@ -100,7 +119,7 @@ summary{cursor:pointer;min-height:36px;padding:7px 0}summary::marker{color:var(-
 html.empty aside{border-radius:14px;margin-bottom:16px}
 html.empty :is(footer,#mode,#whole,#opener){display:none}
 
-#board{grid-area:2/1/3/3;overflow-y:auto;overscroll-behavior:contain;padding:4px 16px 16px;--cut:0}
+#board{grid-area:2/1/3/4;overflow-y:auto;overscroll-behavior:contain;padding:4px 16px 16px;--cut:0}
 #board ul{list-style:none;margin:0;padding:0}
 #board .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,310px),1fr));gap:16px}
 .card{display:flex;flex-direction:column;background:var(--bg);border-radius:14px;overflow:hidden}
@@ -153,7 +172,7 @@ footer{grid-area:bar;padding:4px 16px max(6px,env(safe-area-inset-bottom));displ
 .tie::after{content:"";position:absolute;right:-5px;bottom:-1px;border:4px solid transparent;border-top:6px solid var(--soft);border-bottom:0}
 #range{position:absolute;inset:0;width:100%;margin:0;opacity:0;pointer-events:none}
 #scrub:has(:focus-visible) .now .cell{outline:2px solid var(--soft);outline-offset:6px}
-@media(prefers-reduced-motion:reduce){.frame,.cell{transition:none}}
+@media(prefers-reduced-motion:reduce){.frame,.cell,.wall .old{transition:none}}
 #peek{position:absolute;bottom:82px;width:220px;transform:translateX(-50%);background:var(--bg);border-radius:10px;padding:6px;font-size:13px;box-shadow:var(--edge),0 6px 24px #0003;pointer-events:none;z-index:2}
 #peek span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
 #peek img{width:100%;height:120px;object-fit:cover;object-position:top;display:block;margin-bottom:4px;border-radius:5px}
@@ -178,7 +197,7 @@ html:not(.whole) .start{#pick{display:none}#sum{flex-wrap:wrap}#sum>div{flex:1 0
 html:not(.whole) #todo{padding:6px 10px}html:not(.whole) #review:not(.start) #undo:not([hidden])~#todo:not([hidden]){flex:1}
 html:not(.whole) #review:not(.start) #sum:has(#undo:not([hidden])~#todo:not([hidden]))>div{display:none}
 html:not(.whole) #dropsum span,html.whole :is(#pick,#cost){display:none!important}
-html.whole #review{grid-column:1/3;background:none;margin:0;border:0;border-radius:0;display:flex;flex-wrap:wrap;gap:8px 20px;padding:10px 16px}
+html.whole #review{grid-column:1/4;background:none;margin:0;border:0;border-radius:0;display:flex;flex-wrap:wrap;gap:8px 20px;padding:10px 16px}
 html.whole #sum{flex:1}#sum button{flex:none}
 
 dialog{border:0;padding:0;width:100vw;height:100vh;max-width:none;max-height:none;background:var(--stage);color:inherit}
@@ -206,18 +225,21 @@ textarea{width:100%;height:120px;font:13px ui-monospace,monospace}
 
 @media(max-width:900px){
  /* The picture takes the page's width and the height it needs; what is left goes to the notes. */
- #app{grid-template:"top" auto "stage" minmax(0,calc(100vw*var(--tall,.6) + 82px)) "side" minmax(min(136px,20vh),1fr) "review" auto "bar" auto / minmax(0,1fr)}
+ #app{grid-template:"top" auto "stage" minmax(0,calc(100vw*var(--tall,.6) + 82px)) "set" auto "side" minmax(min(136px,20vh),1fr) "review" auto "bar" auto / minmax(0,1fr)}
  header{padding:8px 6px}header h1{display:none}#views{flex:1;max-width:none}
  #stage{padding:0 6px 8px;gap:8px}figure{gap:4px}.divider>span{bottom:-22px}
  aside,html.empty aside,#review{margin:0;border-radius:0}aside{padding:12px 16px}aside h2{font-size:18px;margin-bottom:6px}
  #review{padding:8px 12px 6px}html:not(.whole) .start{#pick{display:flex}#sum{flex-wrap:nowrap}#sum>div{flex:1}#todo{flex:none}#sum:has(#undo:not([hidden])~#todo:not([hidden]))>div{display:none}}html.whole #review{grid-column:1}#pick #drop{padding:4px 0}kbd,#options dl{display:none}
- figcaption{gap:4px 8px}#more{padding:6px 8px;font-size:13px}
+ figcaption{gap:4px 8px}.says-both p{-webkit-line-clamp:2}
+ #set{width:auto;margin:0;padding:0 6px 8px;flex-direction:row;gap:6px;overflow:auto hidden;touch-action:pan-x}
+ #set button{display:flex;align-items:center;min-height:36px;padding:0 10px 0 4px;background:var(--fill);border-radius:8px}#set .thumb{width:40px;height:28px;margin:0;flex:none}
+ #set .name{display:block;white-space:nowrap;margin:0;padding:0 0 0 8px}#set [aria-current=true]{background:var(--raised)}#set [aria-current=true] .thumb{box-shadow:var(--edge)}#set .clip::after{width:18px;height:18px}
  /* The words get a row, the buttons the next. */
  figcaption:has(.swap){display:flex;flex-wrap:wrap}figcaption:has(.swap)>:first-child{flex:1 0 100%;text-align:center;text-wrap:wrap}figure:only-child figcaption{min-height:66px}
  html.whole #undo:has(~#todo:not([hidden])){display:none}
  #scrub{height:78px}
  footer{gap:0;padding:0 4px max(4px,env(safe-area-inset-bottom))}
- #board{padding:4px 10px 10px;grid-area:2/1/4/2}#boardbar{justify-content:flex-end}#boardsum{display:none}
+ #board{padding:4px 10px 10px;grid-area:2/1/5/2}#boardbar{justify-content:flex-end}#boardsum{display:none}
  #finish>div{padding:18px 16px 0}#finish .close{width:96px}#finish .open{gap:10px}
  .out .along{margin-left:106px}#cost{padding:4px 0;margin-bottom:10px}
  .rest li{flex-wrap:wrap}.rest .open{flex-basis:100%;padding-bottom:0}.rest .choose{flex:1}.rest .choose .note{text-align:left}

@@ -23,6 +23,7 @@
     <button id="steps" title="Back to one step at a time (W)">Step by step</button>
     <button id="opener" popovertarget="options">Options</button>
   </header>
+  <nav id="set" aria-label="Pictures of this step"></nav>
   <main id="stage" aria-label="Screenshot"></main>
   <aside id="side"></aside>
   <section id="board" aria-label="Whole run" hidden></section>
@@ -45,7 +46,7 @@
   <label class="check"><input type="checkbox" id="mark" checked> Outline changes</label>
   <label class="check"><input type="checkbox" id="only"> Only steps with a change</label>
   <button id="play">Play the run</button>
-  <dl><dt>← →</dt><dd>Move, or scroll</dd><dt>B</dt><dd>Before or after</dd><dt>V</dt><dd>Next changed view</dd><dt>K, D</dt><dd>Keep, Drop</dd><dt>U</dt><dd>Undo</dd><dt>N</dt><dd>Next to decide</dd><dt>W</dt><dd>Whole run</dd></dl>
+  <dl><dt>← →</dt><dd>Move, or scroll</dd><dt>B</dt><dd>Before or after</dd><dt>V</dt><dd>Next picture</dd><dt>K, D</dt><dd>Keep, Drop</dd><dt>U</dt><dd>Undo</dd><dt>N</dt><dd>Next to decide</dd><dt>W</dt><dd>Whole run</dd></dl>
 </div>
 <dialog id="zoom"><form method="dialog"><span id="bigswap"></span><button type="button" id="size">Fit width</button><button>Close</button></form><div class="big"></div></dialog>
 <dialog id="finish"><div></div></dialog>

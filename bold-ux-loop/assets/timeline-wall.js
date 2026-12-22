@@ -1,0 +1,60 @@
+// --- the opening of a run without fixed views: every round in one picture ---
+// Joined into timeline.js. Its rounds shot different screens, so there is no start and now of one; instead each round
+// shows the place it changed most, first as it was and then as it is. B turns them all.
+const wallViews = () => steps.map((_, i) => i ? (follow ? changed[i][0] : view.hits[i] && view) || null : null)
+const wallOn = () => !cur() && !timer && !run.fixed && wallViews().some(Boolean)
+const cuts = new Map() // step and view -> its pictures from after and before, cut out
+const swept = new Set() // the ones that have shown what they were
+let queue = Promise.resolve()
+
+// As few columns as fit, so that the pictures are as large as they can be.
+function layWall(n, width, height, gap) {
+  let best = { cols: 1, wide: 0 }
+  for (let cols = 1; cols <= n; cols++) {
+    const rows = Math.ceil(n / cols), wide = Math.floor(Math.min((width - gap * (cols - 1)) / cols, ((height - gap * (rows - 1)) / rows - 24) * 1.6, 420))
+    if (wide > best.wide) best = { cols, wide }
+  }
+  return best
+}
+function cutsOf(i, v, wide) {
+  const key = i + ' ' + v.id
+  // One after the other: forty full screenshots at once would stall the page.
+  if (!cuts.has(key)) cuts.set(key, queue = queue.then(async () => {
+    if (!wallOn()) return void cuts.delete(key) // somebody moved on: later, when they are back
+    const frame = v.frames[i], old = v.before?.[i], part = frame.w ? closeUp(frame, v.areas[i]) : [0, 0, 1], size = Math.round(wide * Math.min(2, devicePixelRatio))
+    return Promise.all([cutOut(frame, part, size), old && old.src !== frame.src ? cutOut(old, alike(frame, old) ? part : [0, 0, 1], size) : null])
+  }).catch(() => null))
+  return cuts.get(key)
+}
+function drawWall() {
+  const stage = $('stage'), list = wallViews().flatMap((v, i) => v ? [[i, v]] : []), n = list.length, gap = narrow.matches ? 6 : 14
+  const cols = n > 30 ? 5 : n > 12 ? 4 : n > 4 ? 3 : 2 // on a phone, where the wall sets how tall the stage is
+  $('app').style.setProperty('--tall', Math.min(1.15, Math.ceil(n / cols) * (.95 / cols / 1.6 + .08)))
+  const turn = (to) => { wall.style.setProperty('--cut', to); setCut(stage, to) }
+  const says = el('span', { textContent: follow ? 'Each round, at the place it changed most' : view.name + ', round by round' }), wall = el('div', { className: 'wall' })
+  stage.two = false
+  stage.replaceChildren(el('figure', {}, el('div', { className: 'room' }, wall), el('figcaption', {}, says, list.some(([i, v]) => v.before?.[i]) ? swap(stage, 'Switch every round between before and after', turn) : '')))
+  const room = wall.parentNode, lay = layWall(n, room.clientWidth, room.clientHeight, gap)
+  wall.style.cssText = 'gap:' + gap + 'px;grid-template-columns:repeat(' + lay.cols + ',' + lay.wide + 'px)'
+  for (const [i, v] of list) {
+    const s = steps[i], box = el('span', { className: 'close' }), b = el('button', { type: 'button', title: s.title, onclick: () => goTo(i) }, box, el('span', { className: 'name' }, el('b', { textContent: s.n }), lay.wide < 150 ? null : el('strong', { textContent: s.title })))
+    b.step = i
+    wall.append(b)
+    cutsOf(i, v, lay.wide).then((both) => {
+      if (!both || !b.isConnected) return
+      const [now, was] = both, old = was && el('span', { className: 'old' }, was), key = i + ' ' + v.id
+      box.replaceChildren(now, ...(old ? [old] : []))
+      if (old && !swept.has(key) && !stage.cut && !matchMedia('(prefers-reduced-motion:reduce)').matches) old.animate([{ clipPath: 'inset(0)' }, { clipPath: 'inset(0 100% 0 0)' }], { duration: 700, delay: 600, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'backwards' })
+      swept.add(key)
+    })
+  }
+  turn(0)
+  markWall()
+}
+function markWall() {
+  for (const b of $('stage').querySelectorAll('.wall button')) {
+    const s = steps[b.step], what = choice(s)
+    b.classList.toggle('off', what === 'drop')
+    b.setAttribute('aria-label', label(s) + ': ' + s.title + (what ? what === 'drop' ? ', dropped' : ', kept' : ''))
+  }
+}

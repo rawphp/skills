@@ -79,7 +79,20 @@ const hero = (list) => {
 }
 const before = (list) => list.find((s) => s.label === 'before') ?? list.find((s) => /^(before|start|walk)/.test(s.label) && !s.video) ?? null
 const strip = (s) => s && { src: s.src, hash: s.hash, w: s.w, h: s.h }
-for (const s of steps) s.shots = (shots.get(s.round?.n) ?? []).map(({ label, video, src }) => ({ label, video, src }))
+// Each round's shots for the page, the most telling first: `after-phone` with `before-phone`, or `phone` with `before-phone`, are one.
+const plain = (label) => label === 'after' ? 'Main' : (label.replace(/^after-(?=.)/, '').replace(/-after$/, '') || label).replace(/^./, (c) => c.toUpperCase()).replaceAll('-', ' ')
+const pairOf = (list, s) => {
+  const what = s.label.replace(/^after(-|$)/, '').replace(/-after$/, '')
+  return list.find((o) => !o.video && o !== s && (what ? [`before-${what}`, `${what}-before`] : ['before']).includes(o.label)) ?? null
+}
+for (const s of steps) {
+  const list = shots.get(s.round?.n) ?? [], lead = hero(list)
+  const pairs = new Map(list.filter((p) => !p.video).map((p) => [p, p === lead ? before(list.filter((o) => o !== p)) : pairOf(list, p)]))
+  const olds = new Set(pairs.values()), rank = (p) => p === lead ? 0 : p.video ? 3 : side.test(p.label) ? 4 : variant.test(p.label) ? 2 : 1
+  const says = (p) => s.round.told[p.label.toLowerCase()]
+  s.shots = list.filter((p) => !olds.has(p)).sort((a, b) => rank(a) - rank(b) || !!pairs.get(b) - !!pairs.get(a))
+    .map((p) => ({ ...strip(p), name: plain(p.label), video: p.video || undefined, says: says(p), old: pairs.get(p) ? { ...strip(pairs.get(p)), says: says(pairs.get(p)) } : undefined }))
+}
 
 const fixed = views.length > 0
 if (shots.size) {
@@ -110,7 +123,8 @@ const COMPARED = 4 // raise it when changes.mjs gives different answers
 const chain = (list) => list.filter(Boolean).map(({ hash }) => ({ hash, file: files.get(hash) }))
 // A fixed view is also compared from the start to now, for the page's opening.
 const ends = (list) => (list[0] ? [list[0], list.findLast(Boolean)] : [])
-const changes = await changedAreas(views.flatMap((v) => (v.before ? v.frames.map((f, i) => chain([v.before[i], f])) : v.own ? [] : [chain(v.frames), chain(ends(v.frames))])),
+const pairs = steps.flatMap((s) => s.shots.filter((p) => p.old).map((p) => chain([p.old, p])))
+const changes = await changedAreas([...pairs, ...views.flatMap((v) => (v.before ? v.frames.map((f, i) => chain([v.before[i], f])) : v.own ? [] : [chain(v.frames), chain(ends(v.frames))]))],
   last?.compared === COMPARED ? last.changes : {})
 
 const data = {
@@ -122,7 +136,7 @@ const data = {
   })),
 }
 const asset = (name) => readFileSync(new URL(`../assets/timeline${name}`, import.meta.url), 'utf8')
-const template = asset('.html').replace('/*CSS*/', () => asset('.css')).replace('/*JS*/', () => asset('.js')).replace('/*REVIEW*/', () => asset('-review.js')).replace('/*PICK*/', () => asset('-pick.js')).replace('/*COST*/', () => asset('-cost.js')).replace('/*OPENING*/', () => asset('-opening.js')).replace('/*STRIP*/', () => asset('-strip.js'))
+const template = asset('.html').replace('/*CSS*/', () => asset('.css')).replace('/*JS*/', () => asset('.js')).replace('/*REVIEW*/', () => asset('-review.js')).replace('/*PICK*/', () => asset('-pick.js')).replace('/*COST*/', () => asset('-cost.js')).replace('/*OPENING*/', () => asset('-opening.js')).replace('/*STRIP*/', () => asset('-strip.js')).replace('/*SET*/', () => asset('-set.js')).replace('/*WALL*/', () => asset('-wall.js'))
 writeFileSync(out, template.replace('/*DATA*/null', () => JSON.stringify(data).replace(/</g, '\\u003c')))
 
 const uncaptured = fixed ? steps.filter((s) => s.sha && !existsSync(join(frameDir, s.sha))) : []

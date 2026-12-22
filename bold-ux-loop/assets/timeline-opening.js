@@ -13,7 +13,7 @@ if (face) { spans.splice(spans.indexOf(face), 1); spans.unshift(face); leads[0] 
 // The rounds' own shots may be of any screen, so they cannot stand for the start and now of one.
 const hasNow = (v) => newest > 0 && !v.own && !!v.frames[0]
 // The views worth going through at a step.
-const worth = (i) => i ? changed[i] : spans
+const worth = (i) => i ? setOf[i] : spans
 
 // A step is new when the page was opened before without it, and stays new until somebody has been there.
 // Opened before the first round there was nothing to compare with, so then none is.

@@ -12,6 +12,7 @@ const label = (s) => s.kind === 'start' ? 'Start' : s.kind === 'round' ? 'Round 
 /*PICK*/
 /*COST*/
 /*OPENING*/
+/*SET*/
 
 let follow = true // show the view each step changed most; picking a view stays on that one
 let view = run.views[0]
@@ -24,6 +25,7 @@ const cur = () => order[pos]
 const narrow = matchMedia('(max-width:900px)')
 
 /*STRIP*/
+/*WALL*/
 
 // Decoded pictures are kept, so a swap is instant and the eye catches the change.
 const cache = new Map()
@@ -89,7 +91,7 @@ function figure(frame, found, alt, old, past, ...caption) {
   const img = image(frame.src)
   img.alt = alt
   const b = el('button', { className: 'pic', title: 'Open full size' })
-  b.onclick = () => zoom(frame.src, false, frame, found, old, past)
+  b.onclick = () => zoom(frame, found, old, past)
   // The button lies inside the picture's box, so the divider can sit beside it.
   const box = shot(frame, found, img, old, past)
   if (box === img) b.append(img)
@@ -106,6 +108,7 @@ const roomForTwo = (a) => {
 }
 function setCut(root, to) {
   root.cut = to
+  root.classList.toggle('was', to === 1)
   root.querySelector('.shot:has(.old)')?.style.setProperty('--cut', to)
   for (const b of root.querySelectorAll('.swap button')) b.setAttribute('aria-pressed', (b.value === 'before') === (to === 1))
   root.querySelector('.divider')?.setAttribute('aria-valuenow', Math.round(to * 100))
@@ -141,13 +144,6 @@ function divide(fig, left, right, name) {
   stage.turn = (to) => setCut(stage, to)
 }
 
-function nextChanged() {
-  const list = worth(cur())
-  view = list[(list.indexOf(view) + 1) % list.length]
-  drawStage(); drawViews()
-  ;($('more') ?? $('stage').querySelector('.pic')).focus()
-}
-
 // The picture to hold beside the one taken at step i, and what to call it.
 function beforeAt(v, i) {
   const own = v.before?.[i], p = v.prev[i]
@@ -163,18 +159,17 @@ function sayChange(found) {
 }
 
 function drawStage(flipped = 0) {
-  const i = cur(), over = !i && !timer && hasNow(view), shown = view.at[over ? newest : i], stage = $('stage'), others = worth(i).filter((v) => v !== view)
-  let more = null
+  const i = cur(), over = !i && !timer && hasNow(view), shown = view.at[over ? newest : i], stage = $('stage')
   stage.turn = null; stage.cut = flipped
-  if (others.length) {
-    more = el('button', { id: 'more', title: others.map((v) => v.name).join(', ') + ' (V)', textContent: !i || view.hits[i] ? 'Next changed view (' + others.length + ')' : 'See what changed' })
-    more.onclick = nextChanged
-  }
+  drawSet()
+  $('mode').disabled = wallOn()
+  if (wallOn()) return drawWall()
   // On a phone the picture is as wide as the page, so its shape sets how tall the stage is.
   const size = view.frames[shown]
   $('app').style.setProperty('--tall', size?.w ? size.h / size.w : 1)
-  if (shown < 0) return stage.replaceChildren(el('div', { className: 'none' }, el('p', { textContent: 'No screenshot of this view yet at this step. It starts at ' + label(steps[view.at.findIndex((x) => x >= 0)]).toLowerCase() + '.' }), more))
+  if (shown < 0) return stage.replaceChildren(el('div', { className: 'none' }, el('p', { textContent: 'No screenshot of this view yet at this step. It starts at ' + label(steps[view.at.findIndex((x) => x >= 0)]).toLowerCase() + '.' })))
   const frame = view.frames[shown], mode = over ? 'start' : $('mode').value, hit = i > 0 && shown === i, name = view.name + ', '
+  if (frame.video) { setCut(stage, 0); return stage.replaceChildren(clip(frame, view.name)) }
   const found = hit && mode !== 'start' ? view.areas[i] : null
   const since = hit && view.gap[i] ? ' since ' + label(steps[view.prev[i]]).toLowerCase() : ''
   const what = !i ? !over ? 'Start' : spans.includes(view) ? 'The start and now' : 'This view is the same now as at the start'
@@ -182,6 +177,7 @@ function drawStage(flipped = 0) {
       : (changed[i].length ? 'This view did not change' : liveAt(i) ? LIVE : 'No view changed at this step') + '. Same as ' + label(steps[shown]).toLowerCase()
     : view.live[i] ? LIVE
     : found && any(found) ? sayChange(found) + (view.own ? '' : since)
+    : view.alone ? found ? 'Looks the same as before' : view.before[i] ? view.name : view.name + '. No picture from before'
     : view.own ? 'Other rounds may show another screen'
     : view.prev[i] < 0 ? 'First screenshot of this view' : 'Changed' + since
   let left = null, leftCaption
@@ -191,12 +187,12 @@ function drawStage(flipped = 0) {
   } else if (mode === 'before' || hit) [left, leftCaption] = beforeAt(view, shown)
   if (left?.src === frame.src) left = null
   if (over) leftCaption = 'Start'
-  const inPlace = left && alike(frame, left), two = mode !== 'one' && !!left && (!inPlace || roomForTwo(frame)), says = el('span', {}, over && two ? 'Now' : what)
+  const inPlace = left && alike(frame, left), two = mode !== 'one' && !!left && (!inPlace || roomForTwo(frame)), says = hit && mode !== 'start' && shotWords.has(frame.src) ? tell(shotWords.get(frame.src), left && shotWords.get(left.src)) : el('span', {}, over && two ? 'Now' : what)
   stage.two = two
   const alt = name + (over ? 'now' : label(steps[shown]))
-  if (stage.two) stage.replaceChildren(figure(left, found, name + leftCaption, null, true, leftCaption), figure(frame, found, alt, inPlace ? left : null, false, says, more))
+  if (stage.two) stage.replaceChildren(figure(left, found, name + leftCaption, null, true, leftCaption), figure(frame, found, alt, inPlace ? left : null, false, says))
   else if (left && mode !== 'one') {
-    const now = figure(frame, found, alt, left, false, says, more)
+    const now = figure(frame, found, alt, left, false, says)
     divide(now, mode === 'start' ? 'Start' : 'Before', mode === 'start' ? 'Now' : 'After', leftCaption)
     stage.replaceChildren(now)
     // The divider starts in the middle of the biggest change, so both sides of it show at once.
@@ -210,7 +206,7 @@ function drawStage(flipped = 0) {
       if (at) stage.querySelector('.swap [value=' + at + ']').focus()
     }
     const other = flipped && !inPlace
-    stage.replaceChildren(figure(other ? left : frame, other ? null : found, other ? name + leftCaption : alt, inPlace ? left : null, false, says, left && swap(stage, leftCaption, turn), more))
+    stage.replaceChildren(figure(other ? left : frame, other ? null : found, other ? name + leftCaption : alt, inPlace ? left : null, false, says, left && swap(stage, leftCaption, turn)))
   }
   setCut(stage, stage.cut)
   for (const d of [1, -1, 2]) { const j = order[pos + d], v = j >= 0 && viewAt(j), n = v ? v.at[j] : -1; if (n >= 0) image(v.frames[n].src) }
@@ -259,15 +255,6 @@ function drawSide() {
     if (says.length) out.push(el('p', { className: 'note', textContent: says.join(' ') }))
   } else if (s.gone >= 0) out.push(el('p', { className: 'note', textContent: 'Taken out later in this branch.' }))
 
-  if (s.shots.length) {
-    const grid = el('div', { id: 'shots' })
-    for (const shot of s.shots) {
-      const b = el('button', { title: shot.label }, shot.video ? el('video', { src: shot.src, muted: true, preload: 'metadata' }) : el('img', { src: shot.src, alt: '', loading: 'lazy' }), el('span', { textContent: shot.label }))
-      b.onclick = () => zoom(shot.src, shot.video)
-      grid.append(b)
-    }
-    out.push(el('details', { open: true }, el('summary', { textContent: "This round's own shots (" + s.shots.length + ')' }), grid))
-  }
   if (s.loose) out.push(el('details', {}, el('summary', { textContent: 'Loose ends' }), prose(s.loose)))
   out.push(commitLink(s))
   const meta = []
@@ -284,7 +271,7 @@ function drawSide() {
 function drawViews() {
   const i = cur(), list = $('views'), says = (v) => v.live[i] ? ', only live content' : !changed[i].includes(v) ? '' : v.prev[i] < 0 ? ', first screenshot' : ', changed here'
   const stay = el('optgroup', { label: 'Stay on one view' }, ...run.views.map((v) => el('option', { value: v.id, textContent: v.name + says(v) })))
-  list.replaceChildren(el('option', { value: '', textContent: follow ? view.name + (view === changed[i][0] && view.prev[i] >= 0 && !view.live[i] ? ', changed most' : !i && view === spans[0] ? ', changed most' : '') : 'What each step changed most' }), stay)
+  list.replaceChildren(el('option', { value: '', textContent: follow ? view.name + (run.fixed && view === changed[i][0] && view.prev[i] >= 0 && !view.live[i] ? ', changed most' : !i && view === spans[0] ? ', changed most' : '') : 'What each step changed most' }), stay)
   list.value = follow ? '' : view.id
 }
 
@@ -356,7 +343,6 @@ function makeBoard() {
   $('boardsum').textContent = rounds + (rounds === 1 ? ' round' : ' rounds') + ', each shown where it changed most'
   $('boardswap').replaceChildren(swap($('board'), 'Switch every picture between before and after', (to) => {
     $('board').style.setProperty('--cut', to)
-    $('board').classList.toggle('was', to === 1)
     setCut($('board'), to)
     for (const b of $('boardswap').querySelectorAll('button')) b.setAttribute('aria-pressed', (b.value === 'before') === (to === 1))
   }))
@@ -375,7 +361,7 @@ function showBoard(on) {
   play(false)
   $('options').hidePopover()
   if (on && !cards) makeBoard()
-  for (const id of ['stage', 'side', 'views', 'mode', 'whole', 'opener']) $(id).hidden = on
+  for (const id of ['stage', 'set', 'side', 'views', 'mode', 'whole', 'opener']) $(id).hidden = on
   for (const id of ['board', 'boardbar', 'steps']) $(id).hidden = !on
   document.documentElement.classList.toggle('whole', on)
   drawReview()
@@ -444,17 +430,16 @@ function play(on) {
   timer = setInterval(() => { jump(pos + 1); if (pos === order.length - 1) play(false) }, 1100)
   jump(pos === order.length - 1 ? 0 : pos)
 }
-function zoom(src, video, frame, found, old, past) {
+function zoom(frame, found, old, past) {
   play(false)
-  const big = $('zoom').querySelector('.big'), img = video ? null : el('img', { src, alt: 'Full size screenshot' })
-  big.replaceChildren(video ? el('video', { src, controls: true, autoplay: true, loop: true }) : frame ? shot(frame, found, img, old, past) : img)
+  const big = $('zoom').querySelector('.big'), img = el('img', { src: frame.src, alt: 'Full size screenshot' })
+  big.replaceChildren(shot(frame, found, img, old, past))
   $('zoom').turn = null
   $('bigswap').replaceChildren(...(old ? [swap($('zoom'), 'Switch between before and after', (to) => { if (to !== $('zoom').cut) glide($('zoom'), to); setCut($('zoom'), to) })] : []))
   setCut($('zoom'), old && $('stage').cut === 1 ? 1 : 0)
-  $('size').hidden = !!video
   $('zoom').showModal()
   // Full size opens at the biggest change, not at the top corner.
-  const mark = big.querySelector('.areas' + (frame && !past && mainPlace(found).gone ? '.past' : '') + ' i')
+  const mark = big.querySelector('.areas' + (!past && mainPlace(found).gone ? '.past' : '') + ' i')
   if (mark && !document.body.classList.contains('plain')) mark.scrollIntoView({ block: mark.offsetHeight > big.clientHeight - 80 ? 'start' : 'center', inline: 'center' })
 }
 const fit = (on) => { $('zoom').classList.toggle('fit', on); $('size').textContent = on ? 'Actual size' : 'Fit width' }
@@ -483,8 +468,8 @@ addEventListener('keydown', (e) => {
   else if (key === 'w') openBoard()
   else if (e.key === 'Home') jump(0)
   else if (e.key === 'End') jump(order.length - 1)
-  else if (key === 'v' && worth(cur()).some((v) => v !== view)) nextChanged()
-  else if (e.key === ' ' && !/^(BUTTON|INPUT|SUMMARY|A)$/.test(e.target.tagName)) play(!timer)
+  else if (key === 'v' && worth(cur()).some((v) => inSet(v).src !== showing()?.src)) nextChanged()
+  else if (e.key === ' ' && !/^(BUTTON|INPUT|SUMMARY|A|VIDEO)$/.test(e.target.tagName)) play(!timer)
   else if (KEYS[key] && canDrop(s)) decide(cur(), KEYS[key])
   else return
   e.preventDefault()
@@ -507,7 +492,8 @@ $('todo').onclick = toNext
 $('done').onclick = openFinish
 addEventListener('resize', () => {
   drawTicks()
-  const frame = view.frames[view.at[cur() || (hasNow(view) ? newest : 0)]], root = $('stage')
+  if (wallOn()) return drawStage()
+  const frame = showing(), root = $('stage')
   if (frame && root.querySelector(root.two ? 'figure + figure .old' : '.divider') && roomForTwo(frame) !== root.two) drawStage()
 })
 // On a phone Back and Forward sit beside Keep and Drop, under the thumb, and Compare moves into the options.
@@ -515,7 +501,7 @@ const place = () => {
   if (narrow.matches) { $('pick').prepend($('prev')); $('pick').append($('next')); $('options').prepend($('mode')) }
   else { $('scrub').before($('prev')); $('scrub').after($('next')); $('views').after($('mode')) }
 }
-narrow.addEventListener('change', () => { place(); drawSide() })
+narrow.addEventListener('change', () => { place(); drawSide(); drawSet() })
 history.scrollRestoration = 'manual'
 
 document.title = run.title
