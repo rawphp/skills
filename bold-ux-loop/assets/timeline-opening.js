@@ -33,7 +33,8 @@ const isNew = new Set(), unseen = new Set()
 function saveSeen() {
   try { localStorage.setItem(KEY + ':seen', JSON.stringify({ known: toDecide.map((s) => s.sha), unseen: [...unseen] })) } catch {}
 }
-const visit = (s) => { if (!document.hidden && unseen.delete(s.sha)) saveSeen() }
+const visit = (list) => { if (!document.hidden && list.filter((s) => unseen.delete(s.sha)).length) saveSeen() }
+const visitHere = () => visit(atAll() ? folded.map((i) => steps[i]) : [here()])
 
 const count = (n, word) => n + ' ' + word + (n === 1 ? '' : 's')
 const day = (d) => d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }), clock = (d) => d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
@@ -41,7 +42,7 @@ const moment = (d) => day(d) + ', ' + clock(d)
 function roundRow(s) {
   const what = choice(s), fresh = isNew.has(s.sha), says = what === 'drop' ? 'Dropped' : noteOf(s) ? 'To change' : what === 'keep' ? 'Kept' : s.gone >= 0 ? 'Taken out' : askOf(s)?.by.length ? 'Changed' : fresh ? 'New' : ''
   const b = el('button', { className: ['told-round', fresh && 'new', what].filter(Boolean).join(' '), onclick: () => { play(false); goTo(steps.indexOf(s)); $('side').querySelector('h2').focus() } },
-    el('span', { className: 'n', textContent: s.kind === 'round' ? s.n : '' }), el('strong', { textContent: s.title }), says ? el('span', { className: 'says', textContent: says }) : null)
+    el('span', { className: 'n', textContent: s.kind === 'round' ? s.n : '' }), el('strong', { textContent: plainName(s).name }), says ? el('span', { className: 'says', textContent: says }) : null)
   b.setAttribute('aria-label', label(s) + ': ' + s.title + (says ? ', ' + says.toLowerCase() : ''))
   return el('li', {}, b)
 }
@@ -56,7 +57,7 @@ function opening() {
   if (fresh.length) {
     const only = fresh.every((s) => s.kind === 'round')
     out.push(el('div', { id: 'landed' }, el('p', { textContent: count(fresh.length, only ? 'new round' : 'new change') + ' since you were last here' }),
-      el('button', { textContent: 'Go to ' + (fresh.length > 1 ? 'the first' : 'it'), onclick: () => { play(false); goTo(steps.indexOf(fresh[0])) } })))
+      el('button', { textContent: 'Go to ' + (fresh.length > 1 ? 'the first' : 'it'), onclick: () => { play(false); goTo(steps.indexOf(fresh[0]), true) } })))
   }
   out.push(el('div', { className: 'kind', textContent: moment(began) + ' to ' + (day(began) === day(to) ? clock(to) : moment(to)) }),
     el('h2', { tabIndex: -1, textContent: count(rounds.length, 'round') + (all ? ' changed ' + reworked.length + ' of ' + count(all, 'view') : '') }),

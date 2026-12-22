@@ -17,7 +17,7 @@ const choice = (s) => dropped.has(s.sha) ? 'drop' : kept.has(s.sha) ? 'keep' : n
 const short = (s) => s.kind === 'round' ? 'round ' + s.n : s.answers.length ? 'your change' : s.sha.slice(0, 7)
 
 function change(i, says, apply) {
-  undone.push({ dropped: [...dropped], kept: [...kept], lastSha, i, says })
+  undone.push({ dropped: [...dropped], kept: [...kept], lastSha, i, all: atAll(), says })
   apply()
   if (steps[i].sha) lastSha = steps[i].sha
   resumed = -1
@@ -31,8 +31,8 @@ function save() {
 }
 // The first step left to decide after this one, else the first one skipped. Steps the line hides come last.
 function nextLeft(from) {
-  const all = steps.map((_, i) => i).filter((i) => isLeft(steps[i])), on = all.filter((i) => order.includes(i)), list = on.length ? on : all
-  return list.find((i) => i > from) ?? list[0] ?? -1
+  const all = steps.map((_, i) => i).filter((i) => isLeft(steps[i])).sort((a, b) => place(a) - place(b)), on = all.filter((i) => posOf(i) >= 0), list = on.length ? on : all
+  return (isFolded.has(from) ? list.find((i) => isFolded.has(i)) : list.find((i) => place(i) > place(from))) ?? list[0] ?? -1
 }
 // Keep or Drop. The same answer twice takes it back. A first answer, one step at a time, moves on to the next step left.
 function decide(i, what) {
@@ -47,40 +47,44 @@ function decide(i, what) {
 // After a choice: on to the next step left, or stay where a choice was changed.
 function settled(i, was) {
   const next = was || $('finish').open ? -1 : nextLeft(i)
-  if (next >= 0) { play(false); goTo(next) } else redraw()
+  if (next >= 0) { play(false); goTo(next, true) } else redraw()
   if (!was && !$('finish').open && !left().length && !going()) openFinish()
-  $('say').textContent = undone.at(-1).says + '. ' + tally() + (next >= 0 ? '. Now ' + label(steps[next]).toLowerCase() + ', ' + steps[next].title : '')
+  $('say').textContent = undone.at(-1).says + '. ' + tally() + (next >= 0 ? '. Now ' + label(here()).toLowerCase() + ', ' + here().title : '')
 }
 function undo() {
   const last = undone.pop()
   if (!last) return
   dropped = new Set(last.dropped); kept = new Set(last.kept); lastSha = last.lastSha
   save()
-  goTo(last.i)
+  goTo(last.i, last.all)
   $('say').textContent = 'Undone. ' + tally()
 }
 function toNext() {
   const i = nextLeft(cur())
   if (i < 0) return
-  play(false); goTo(i)
+  play(false); goTo(i, true)
   $('keep').focus()
 }
-const redraw = () => { drawSide(); drawTicks(); drawReview() }
+const redraw = () => { if (atRest()) drawStage(); drawSide(); drawTicks(); drawReview() }
 const tally = () => toDecide.length - left().length + ' of ' + toDecide.length + ' decided'
 
 function drawReview() {
   markWall(); drawWords(); drawLive()
-  const s = steps[cur()], can = canDrop(s), open = left().length, last = undone.at(-1)
+  const s = here(), all = atAll(), some = asked.filter(isLeft).length, can = all ? some > 0 || !!agreed() : canDrop(s), open = left().length, last = undone.at(-1)
   $('review').hidden = steps.length < 2
   $('review').classList.toggle('start', !cur())
   $('sum').hidden = !toDecide.length
   $('undo').hidden = !last
   $('didsay').textContent = last?.says ?? ''
-  for (const what of ['keep', 'drop']) { $(what).hidden = !can; $(what).setAttribute('aria-pressed', can && choice(s) === what) }
+  for (const what of ['keep', 'drop']) { $(what).hidden = !can; $(what).setAttribute('aria-pressed', can && (all ? !some && agreed() : choice(s)) === what) }
   $('nothing').hidden = can
-  $('ease').textContent = can ? ease(s) : ''
+  $('nothing').textContent = all && asked.length ? asked.filter((s) => kept.has(s.sha)).length + ' kept, ' + asked.filter((s) => dropped.has(s.sha)).length + ' dropped' : 'Nothing to decide at this step'
+  const which = !all || asked.length < 2 ? '' : some && some < asked.length ? 'the other ' + some : 'all ' + asked.length
+  $('ease').textContent = !can ? '' : all ? which || ease(asked[0]) : ease(s)
+  $('but').textContent = all ? which : 'and change it'
+  $('but').hidden = all ? !which : !noteOf(s)
   $('dropsum').replaceChildren(el('strong', { textContent: tally() }))
-  $('todo').hidden = !open || isLeft(s)
+  $('todo').hidden = !open || isLeft(s) || (all && some > 0)
   const mine = left().every((x) => x.answers.length) // all that is left is what the review asked for
   $('todo').textContent = back && !cur() && open && mine ? 'Look at your change' + (open > 1 ? 's' : '') : open < toDecide.length ? 'Next to decide' : 'Start deciding'
   if ($('finish').open) drawFinish()
@@ -111,7 +115,7 @@ function drawFinish() {
   const button = (textContent, onclick, props) => el('button', { type: 'button', textContent, onclick, ...props })
   const go = (s) => { $('finish').close(); follow = true; reorder(); goTo(steps.indexOf(s)); showMark() }
   // One change: its picture and name, the words written about it, and what else to say.
-  const line = (s, says, ...more) => el('li', { className: 'out' }, el('button', { type: 'button', className: 'open', onclick: () => go(s) }, spotted(steps.indexOf(s)), el('span', { className: 'about' }, el('span', { className: 'kind', textContent: label(s) }), el('strong', { textContent: s.title }),
+  const line = (s, says, ...more) => el('li', { className: 'out' }, el('button', { type: 'button', className: 'open', onclick: () => go(s) }, spotted(steps.indexOf(s)), el('span', { className: 'about' }, el('span', { className: 'kind', textContent: label(s) }), el('strong', { textContent: plainName(s).name }),
     noteOf(s) ? el('span', { className: 'words', textContent: noteOf(s).text.trim() }) : null, says ? el('span', { className: 'note', textContent: says }) : null)), ...more)
   const parts = [el('h2', { tabIndex: -1, textContent: back && !open.length && !out.length && !edits.length ? 'Your review is done' : open.length === toDecide.length ? 'Nothing decided yet' : open.length ? open.length + ' of ' + toDecide.length + ' left to decide' : toDecide.length === 1 ? 'Decided' : 'All ' + toDecide.length + ' decided' })]
   if (!open.length && going()) parts.push(el('p', { textContent: 'The run may still be going. Later rounds show up here by themselves, so this can wait until it is done.' }))
@@ -145,7 +149,7 @@ function drawFinish() {
 // Half done: open on the next step to decide. All decided: show what to send.
 function resume() {
   if (left().length === toDecide.length || justBack) return
-  if (!left().length) return going() ? goTo(newest) : openFinish()
+  if (!left().length) return going() ? goTo(newest, true) : openFinish()
   resumed = nextLeft(steps.findIndex((s) => s.sha === lastSha))
-  goTo(resumed)
+  goTo(resumed, true)
 }

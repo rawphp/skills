@@ -1,6 +1,6 @@
 # The timeline viewer
 
-One HTML page per run. It steps through every commit from the start state to the tip, with the screenshot, the commit (hash and GitHub link), what changed, and a Keep or Drop choice. Works on any run, old, finished or still going.
+One HTML page per run. It steps through every round from the start state to the tip, then lists the commits no picture shows, with the screenshot, the commit (hash and GitHub link), what changed, and a Keep or Drop choice. Works on any run, old, finished or still going.
 
 ## Show a run
 
@@ -20,7 +20,8 @@ What they may ask about:
 | "Only live content changed" | A clock or terminal that changes at most steps, not this round's work. |
 | Small pictures beside the big one | The other views the round changed and its own shots and clips. |
 | "comes out cleanly", "hand merge" under Drop | Whether later rounds changed the same lines, and how many places. Arrows on the film go to those rounds. It knows lines of code only: a later round can still use a dropped feature. |
-| Film | Green bar: kept. Sunk with a red line: dropped. Dot: nothing changed in the pictures; filled while still to decide. |
+| Film | Green bar: kept. Sunk with a red line: dropped. Dot: a round nothing in the pictures shows. The last stop, `+11`, holds the commits no picture shows. |
+| "11 commits no picture shows" | Fixes, tests, docs and merges that changed nothing in the pictures, after the rounds, whenever they landed. Keep or Drop answers for all that are left; press one to read it and decide on it alone. |
 | A picture pressed, or two fingers on it | It opens close up at the change. Pinch, drag, press twice for closer or the full width. Words written there mark a place more exactly than on the page. |
 | New, or a number in the tab's title | Landed since they were last here, in this browser, and not looked at yet. |
 | "Round 7 is in", "Up to date" | A page left open finds each rebuild by itself, within about 20 seconds. In the background it updates and keeps their place; while they look it offers **Show it**. With everything decided it waits, and opens the next round when it lands. |
@@ -56,7 +57,7 @@ The request can also list rounds to keep but change: `Change:` is what the user 
 
 | Source | Gives |
 |---|---|
-| `git log --first-parent base..branch` | the steps: rounds, extra commits, merges, reverts |
+| `git log --first-parent base..branch` | the steps: rounds, extra commits (with their message, and whether they touch only tests and docs), merges, reverts |
 | the commits, replayed at build time (`ties.mjs`) | what each drop costs: places to merge by hand, the later steps on the same lines, and which to drop along |
 | `LOG.md` | which commit is which round, its title, screens and notes (sorted by `notes.mjs`: "Now ..." is what is new, "Before ..." or the past tense is why, `Also fixed:` a fix; `Code:`, `Demo data:` and the like stay in the full notes) |
 | `frames/<full sha>/<view id>.png` | the fixed views, from `capture.mjs` |

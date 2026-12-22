@@ -70,7 +70,7 @@ body.plain .areas{display:none}.gliding .areas{visibility:hidden}
 .says-both{display:grid}.says-both p{grid-area:1/1;align-self:center;margin:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;overflow-wrap:anywhere}
 #stage.was .says-now:not(:only-child),#stage:not(.was) .says-was{visibility:hidden}
 .room video{max-width:100%;max-height:100%;box-shadow:var(--edge)}
-.none{margin:auto;color:var(--soft);max-width:34ch;text-align:center}
+.none button{color:var(--ink)}.none{margin:auto;color:var(--soft);max-width:34ch;text-align:center}
 
 /* The pictures of a step, beside the one on show. The column stays when a step has only one, so that nothing jumps. */
 #set{grid-area:set;position:relative;width:98px;margin-top:4px;padding:4px 4px 4px 12px;display:flex;flex-direction:column;gap:8px;overflow:hidden auto;scrollbar-width:none}
@@ -91,6 +91,12 @@ body.plain .areas{display:none}.gliding .areas{visibility:hidden}
 .wall canvas{position:absolute;inset:0;width:100%;height:100%}.wall .old{transition:clip-path .4s cubic-bezier(.4,0,.2,1)}
 .wall .name{margin-top:4px;padding:0 2px}.wall b{color:var(--ink);font-weight:600;margin-right:6px}.wall strong{font-weight:400}
 .wall .off .name{text-decoration:line-through;text-decoration-color:var(--drop)}.wall .off .close>*{opacity:.35}
+/* The commits no picture shows, listed where the picture would be. */
+.rest{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:4px 0 24px}.rest>*{max-width:760px;margin-inline:auto}
+.rest h3{font-size:13px;font-weight:600;color:var(--soft);margin-block:20px 4px;padding:0 14px}.rest h3:first-child{margin-top:8px}.rest ul{list-style:none;padding:0;margin-block:0}
+.rest button{display:flex;align-items:baseline;gap:14px;width:100%;padding:9px 14px;background:none;text-align:left;line-height:1.4}.rest button:hover{background:var(--fill)}.rest button[aria-current=true]{background:var(--bg)}.rest button:focus-visible{outline-offset:-2px}
+.rest button>:first-child{flex:1}.rest strong{font-weight:400;overflow-wrap:anywhere}.rest .note{display:block;margin:1px 0 0}.rest .keep .says{color:var(--keep)}.rest .drop .says{color:var(--drop)}.rest .drop strong{text-decoration:line-through;text-decoration-color:var(--drop)}
+#all{margin:-4px 0 12px}
 /* The sheet: the notes, and under them the choice. */
 aside,#review{background:var(--bg);margin-right:16px}
 aside{grid-area:side;margin-top:4px;border-radius:14px 14px 0 0;overflow-y:auto;overscroll-behavior:contain;padding:18px 18px 24px}
@@ -220,6 +226,7 @@ dialog{border:0;padding:0;width:100vw;height:100vh;max-width:none;max-height:non
 @media(max-width:900px),(max-height:500px){
  /* The picture takes the page's width and the height it needs; what is left goes to the notes. */
  #app{grid-template:"top" auto "stage" minmax(0,calc(100vw*var(--tall,.6) + 60px)) "set" auto "side" minmax(min(136px,20vh),1fr) "review" auto "bar" auto / minmax(0,1fr)}
+ .listing#app{grid-template-rows:auto minmax(0,1fr) auto fit-content(34dvh) auto auto}
  /* While you write, the picture you point at goes before the notes. */
  .writing #app{grid-template-rows:0 minmax(0,1fr) auto 0}.writing :is(header,aside,footer,#sum){display:none}.writing #stage{padding-top:6px}
  header{padding:8px 6px}header h1{display:none}#views{flex:1;max-width:none}

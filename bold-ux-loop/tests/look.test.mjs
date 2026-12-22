@@ -23,6 +23,7 @@ before(async () => {
   writeFileSync(join(loop, 'shots/round-01-after.png'), png(390, 800, a))
   writeFileSync(join(loop, 'views.mjs'), `export default { repo: ${JSON.stringify(repo)}, branch: 'ux/bold-loop', base: '${base}', views: [{ id: 'home', name: 'Home' }, { id: 'menu', name: 'Menu' }] }`)
   writeFileSync(join(loop, 'LOG.md'), '# Loop\n\n' + [1, 2, 3, 4].map((n) => `## ${n}: Title ${n}\nCommit ${sha[n]}. Screens: home.\nBefore, the total was off screen. Now \`home\` shows it.\nLoose ends from ${n}:\n- One.\n`).join('\n'))
+  commit('notes.txt', 'x', 'fix: a small thing'); commit('docs/a.md', 'x', 'docs: say how')
   const built = node('timeline.mjs', loop)
   assert.equal(built.status, 0, built.stderr + built.stdout)
   url = pathToFileURL(join(loop, 'timeline.html')).href
@@ -68,6 +69,9 @@ test('every screen can be read and pressed, in light and dark, on a desktop and 
     assert.deepEqual(row.map(([id]) => id).filter(Boolean), ['undo', 'todo', 'done'])
     assert.ok(row.every(([, from], i) => !i || from >= row[i - 1][2]) && row.at(-1)[2] <= viewport.width, JSON.stringify(row))
     await page.locator('#whole').click(); await page.locator('#set button').first().click(); await page.locator('.wall').waitFor(); await check('every round')
+    await page.keyboard.press('End'); await check('commits no picture shows')
+    await page.locator('.rest button').first().click(); await page.keyboard.press('d'); await check('one of them dropped')
+    await page.locator('.rest button').first().click(); await check('one of them')
     await page.locator('#done').click(); await check('finish')
     await page.context().close()
   }

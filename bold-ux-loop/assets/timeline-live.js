@@ -19,7 +19,7 @@ function rhythm() {
   return label(s) + ' landed ' + (ago < 6e4 ? 'just now' : long(ago) + ' ago') + '.' + (pace >= 6e4 ? ' They come about every ' + long(pace) + '.' : '')
 }
 
-const waiting = () => !left().length && (cur() === newest || steps[cur()].sha === lastSha)
+const waiting = () => !left().length && (cur() === newest || atRest() || steps[cur()].sha === lastSha)
 const landed = () => fresh ? fresh.steps.filter(([sha]) => !steps.some((s) => s.sha === sha)) : []
 const busy = () => writing || timer || $('zoom').open || $('finish').open
 // Whether loading the page again now disturbs nobody. Another branch is another review, so that is always yours to open.
@@ -28,7 +28,7 @@ function quiet() {
   return !busy() && fresh.branch === run.branch && (document.hidden || !newest || (now - shownAt < 5000 && touched < shownAt) || (waiting() && now - touched > 30000))
 }
 function update(go) {
-  const put = { go: go ?? (waiting() && newest ? 'next' : null), at: cur(), sha: steps[cur()].sha, view: follow ? null : view.id, picture: onShow(), cut: $('stage').cut, scroll: $('side').scrollTop,
+  const put = { go: go ?? (waiting() && newest ? 'next' : null), at: cur(), sha: steps[cur()].sha, all: atAll(), view: follow ? null : view.id, picture: onShow(), cut: $('stage').cut, scroll: $('side').scrollTop,
     open: [...$('side').querySelectorAll('details[open]>summary')].map((e) => e.textContent), mark: $('mark').checked, only: $('only').checked, mode: $('mode').value, undone }
   try { if (fresh.branch === run.branch && newest) sessionStorage.setItem(PLACE, JSON.stringify(put)) } catch {}
   location.reload()
@@ -46,7 +46,7 @@ function putBack() {
   const same = steps.findIndex((s) => was.sha && s.sha === was.sha), first = steps.findIndex((s) => unseen.has(s.sha)), next = was.go === 'new' ? first : was.go ? nextLeft(same) : -1
   stayed = true
   reorder()
-  goTo(next >= 0 ? next : same >= 0 ? same : Math.min(was.at, newest))
+  goTo(next >= 0 ? next : same >= 0 ? same : Math.min(was.at, newest), next >= 0 || was.all)
   if (next >= 0) return true
   const v = worth(cur()).find((v) => inSet(v)?.src === was.picture)
   if (v && was.picture !== onShow()) pick(v)
@@ -58,7 +58,7 @@ function putBack() {
 
 // One row above the choice: what has landed, or that you are up to date. It pushes nothing you press.
 function drawLive() {
-  const come = landed(), here = come.length || !stayed ? [] : steps.filter((s) => unseen.has(s.sha)), list = come.length ? come : here.map((s) => [s.sha, s.kind === 'round' ? label(s) : '', s.title])
+  const come = landed(), landedHere = come.length || !stayed ? [] : steps.filter((s) => unseen.has(s.sha)), list = come.length ? come : landedHere.map((s) => [s.sha, s.kind === 'round' ? label(s) : '', s.title])
   const other = fresh && fresh.branch !== run.branch, idle = !fresh && !list.length && going() && !left().length
   const n = unseen.size + come.length
   document.title = (n ? '(' + n + ') ' : '') + run.title
@@ -69,7 +69,7 @@ function drawLive() {
     : list.length === 1 ? [(list[0][1] || 'A new change') + ' is in', list[0][2]]
     : list.length ? [list.length + (list.every((l) => l[1]) ? ' new rounds' : ' new changes') + ' are in', '']
     : idle ? ['Up to date', rhythm() + ' The next one ' + (waiting() ? 'opens' : 'shows up') + ' here by itself.'] : ['There is a newer version of this page', '']
-  const show = idle ? null : el('button', { type: 'button', textContent: list.length > 1 ? 'Show them' : 'Show it', onclick: () => fresh ? update(list.length ? 'new' : null) : (play(false), goTo(steps.indexOf(here[0]))) })
+  const show = idle ? null : el('button', { type: 'button', textContent: list.length > 1 ? 'Show them' : 'Show it', onclick: () => fresh ? update(list.length ? 'new' : null) : (play(false), goTo(steps.indexOf(landedHere[0]), true)) })
   if ($('live').says === says + more) return
   $('live').says = says + more
   $('live').replaceChildren(el('p', {}, el('strong', { textContent: says }), more ? el('span', { className: 'note', textContent: more }) : null), ...(show ? [show] : []))
@@ -94,7 +94,7 @@ function watch() {
   asking = setInterval(ask, 20000)
   addEventListener('focus', ask)
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) { shownAt = performance.now(); visit(steps[cur()]); drawLive() }
+    if (!document.hidden) { shownAt = performance.now(); visitHere(); drawLive() }
     ask()
   })
 }

@@ -8,7 +8,7 @@ const steps = run.steps
 
 const load = (key) => { try { return JSON.parse(localStorage.getItem(key)) } catch { return null } }
 
-const label = (s) => s.kind === 'start' ? 'Start' : s.answers.length ? 'Your change' : s.kind === 'round' ? 'Round ' + s.n : s.kind === 'merge' ? 'Merge' : s.kind === 'revert' ? 'Taken out' : 'Extra commit'
+const label = (s) => s.kind === 'start' ? 'Start' : s.answers.length ? 'Your change' : s.kind === 'round' ? 'Round ' + s.n : s.kind === 'merge' ? 'Merge' : s.kind === 'revert' ? 'Taken out' : s.kind === 'rest' ? 'After the rounds' : 'Extra commit'
 
 /*RETURN*/
 /*REVIEW*/
@@ -18,6 +18,7 @@ const label = (s) => s.kind === 'start' ? 'Start' : s.answers.length ? 'Your cha
 /*OPENING*/
 /*LIVE*/
 /*SET*/
+/*REST*/
 
 let follow = true // show the view each step changed most; picking a view stays on that one
 let view = run.views[0]
@@ -26,7 +27,7 @@ const hitAt = (i) => follow ? changed[i].length > 0 : view.hits[i] && !view.live
 let order = steps.map((_, i) => i)
 let pos = 0
 let timer = null
-const cur = () => order[pos]
+const cur = () => one >= 0 ? one : order[pos]
 const narrow = matchMedia('(max-width:900px),(max-height:500px)') // a phone, either way up, or a small window
 
 /*STRIP*/
@@ -165,16 +166,23 @@ function sayChange(found) {
   return (n ? 'New or changed in ' + places(n) + (g ? ', gone from ' + g : '') : 'Taken away from ' + places(g)) + (found.moved.reduce((sum, [, , w, h]) => sum + w * h, 0) > .02 ? '. The rest only moved' : '')
 }
 
+// A round nobody took a picture of. An older one shows only when it is asked for.
+const unshot = (i) => i > 0 && !run.views.some((v) => v.frames[i])
+let lookAt = -1
 function drawStage(flipped = 0) {
   const i = cur(), over = !i && !timer && hasNow(view), shown = view.at[over ? newest : i], stage = $('stage')
   stage.turn = null; stage.cut = flipped
   drawSet()
   $('mode').hidden = $('whole').hidden = !i // the opening is about the whole run, and always start against now
+  $('app').classList.toggle('listing', atRest())
+  if ($('views').hidden = atRest()) { $('mode').hidden = true; return drawRest() }
   if (wallOn()) return drawWall()
   // On a phone the picture is as wide as the page, so its shape sets how tall the stage is.
   const size = view.frames[shown]
   $('app').style.setProperty('--tall', size?.w ? size.h / size.w : 1)
   if (shown < 0) return stage.replaceChildren(el('div', { className: 'none' }, el('p', { textContent: 'No screenshot of this view yet at this step. It starts at ' + label(steps[view.at.findIndex((x) => x >= 0)]).toLowerCase() + '.' })))
+  if (unshot(i) && follow && !timer && lookAt !== i && $('mode').value !== 'start') return stage.replaceChildren(el('div', { className: 'none' }, el('p', { textContent: 'No screenshot was taken of this round. The notes say what it did.' }),
+    el('button', { type: 'button', textContent: 'Show the app at ' + label(steps[shown]).toLowerCase(), onclick: () => { lookAt = i; drawStage() } })))
   const frame = view.frames[shown], mode = over ? 'start' : $('mode').value, hit = i > 0 && shown === i, name = view.name + ', '
   if (frame.video) { setCut(stage, 0); return stage.replaceChildren(clip(frame, view.name)) }
   const found = over && back ? between(view) : hit && mode !== 'start' ? view.areas[i] : null
@@ -228,11 +236,11 @@ function prose(text) {
 // The notes sorted at build time: what is new first, then why, then bugs fixed on the way, which a drop takes out too.
 const texts = (list, props) => el('div', props, ...list.map(prose))
 function drawNotes(s) {
-  const { now, why, fixed } = s.notes, all = s.what.replace(/^\s*[-*•]\s+/gm, '').split('\n').filter((l) => l.trim())
+  const { now, why, fixed } = s.notes, text = s.what || s.body, all = text.replace(/^\s*[-*•]\s+/gm, '').split('\n').filter((l) => l.trim())
   const part = (name, list) => list.length ? [el('h3', { textContent: name }), texts(list)] : []
   const out = [texts(now, { id: 'now' }), ...part('Why', why), ...part('Also fixed', fixed)]
   // Nothing was left out: no need to say it all again.
-  if ([now, why, fixed].flat().join('').length < s.what.length * .9) out.push(el('details', { id: 'notes' }, el('summary', { textContent: 'Full notes' }), texts(all)))
+  if ([now, why, fixed].flat().join('').length < text.length * .9) out.push(el('details', { id: 'notes' }, el('summary', { textContent: 'Full notes' }), texts(all)))
   return out
 }
 function commitLink(s) {
@@ -242,19 +250,22 @@ function commitLink(s) {
   copy.onclick = async () => { copy.textContent = await toClipboard(sha) ? 'Copied' : 'Copy failed' }
   return el('div', { className: 'commit' }, s.url ? el('a', { href: s.url, target: '_blank', rel: 'noopener' }, name, ' on GitHub') : name, copy)
 }
+const welcome = () => {
+  const landed = left().filter((d) => isNew.has(d.sha)).length
+  return el('p', { id: 'resumed', textContent: 'Welcome back. ' + (toDecide.length - left().length) + ' decided, ' + left().length + ' left' + (landed ? ', ' + landed + ' of them new' : '') + '. This is the next one.' })
+}
 function drawSide() {
-  const s = steps[cur()], out = []
-  visit(s)
+  const s = here(), out = []
+  visitHere()
   drawCost(s)
+  if (atAll()) { $('side').replaceChildren(...restSide()); $('side').scrollTop = 0; return }
   if (!cur()) { $('side').replaceChildren(...(back ? answered() : opening())); $('side').scrollTop = 0; return }
-  if (cur() === resumed) {
-    const landed = left().filter((d) => isNew.has(d.sha)).length
-    out.push(el('p', { id: 'resumed', textContent: 'Welcome back. ' + (toDecide.length - left().length) + ' decided, ' + left().length + ' left' + (landed ? ', ' + landed + ' of them new' : '') + '. This is the next one.' }))
-  }
+  if (atRest()) { if (folded.length > 1) out.push(toAll()) }
+  else if (cur() === resumed) out.push(welcome())
   out.push(el('div', { className: 'kind', textContent: label(s) + (s.date ? ', ' + new Date(s.date).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '') + (isNew.has(s.sha) ? ', new since last time' : '') }))
-  out.push(el('h2', { tabIndex: -1, className: s.title.length > 70 ? 'long' : '', textContent: s.title }))
+  out.push(el('h2', { tabIndex: -1, className: s.title.length > 70 ? 'long' : '', textContent: plainName(s).name }))
   out.push(...reminder(s))
-  if (s.what) out.push(...drawNotes(s))
+  if (s.what || s.body) out.push(...drawNotes(s))
   if (narrow.matches) out.push(costBox)
   else if (costBox.parentNode !== $('review')) $('review').prepend(costBox)
   if (canDrop(s)) {
@@ -308,10 +319,13 @@ function cutTo(f, [x, y, w]) {
   box.append(img)
   return box
 }
-function goTo(i) {
-  if (!order.includes(i)) { $('only').checked = false; reorder() }
-  jump(order.indexOf(i))
+// To a step. One that no picture shows opens in its list, or the list alone.
+function goTo(i, all) {
+  if (isFolded.has(i)) seeRest = true
+  if (posOf(i) < 0) { $('only').checked = false; reorder() }
+  jump(posOf(i), isFolded.has(i) && !all ? i : -1)
 }
+const choose = (what) => atAll() ? decideRest(what) : decide(cur(), what)
 const KEYS = { k: 'keep', d: 'drop' }
 
 function draw() {
@@ -321,28 +335,31 @@ function draw() {
   drawStage(); drawSide(); drawTicks(); drawViews(); drawReview()
 }
 // The page's real scroll position is the time axis, so wheel, trackpad and touch all feel native.
-const jump = (p) => {
+const jump = (p, row = -1) => {
+  one = row
   pos = Math.max(0, Math.min(order.length - 1, p))
   scrollTo(0, pos * STEP)
   draw()
 }
 function reorder() {
   const keep = cur()
-  order = $('only').checked ? steps.map((_, i) => i).filter((i) => i === 0 || hitAt(i)) : steps.map((_, i) => i)
+  const rounds = steps.map((_, i) => i).filter((i) => !isFolded.has(i))
+  order = $('only').checked ? rounds.filter((i) => i === 0 || hitAt(i)) : [...rounds, ...(seeRest ? folded.slice(0, 1) : [])]
   $('track').style.height = 'calc(100vh + ' + (order.length - 1) * STEP + 'px)'
-  jump(Math.max(0, order.findLastIndex((i) => i <= keep)))
+  jump(posOf(keep) >= 0 ? posOf(keep) : Math.max(0, order.findLastIndex((i) => i <= keep && !isFolded.has(i))))
 }
 function play(on) {
   clearInterval(timer)
   timer = null
   $('play').textContent = on ? 'Pause' : 'Play the run'
   if (!on) return
-  timer = setInterval(() => { jump(pos + 1); if (pos === order.length - 1) play(false) }, 1100)
-  jump(pos === order.length - 1 ? 0 : pos)
+  const end = order.findLastIndex((i) => !isFolded.has(i))
+  timer = setInterval(() => { jump(pos + 1); if (pos >= end) play(false) }, 1100)
+  jump(pos >= end ? 0 : pos)
 }
 addEventListener('scroll', () => {
   const p = Math.max(0, Math.min(order.length - 1, Math.round(scrollY / STEP)))
-  if (p !== pos) { pos = p; draw() }
+  if (p !== pos) { pos = p; one = -1; draw() }
 }, { passive: true })
 for (const kind of ['wheel', 'touchstart']) addEventListener(kind, () => timer && play(false), { passive: true })
 addEventListener('keydown', (e) => {
@@ -358,14 +375,15 @@ addEventListener('keydown', (e) => {
   if ($('zoom').open) return
   const key = e.key.toLowerCase()
   if (key === 'u' || key === 'n') { key === 'u' ? undo() : toNext(); return e.preventDefault() }
-  const s = steps[cur()], go = { ArrowRight: 1, ArrowDown: 1, PageDown: 1, ArrowLeft: -1, ArrowUp: -1, PageUp: -1 }[e.key]
+  const s = here(), go = { ArrowRight: 1, ArrowDown: 1, PageDown: 1, ArrowLeft: -1, ArrowUp: -1, PageUp: -1 }[e.key]
   if (go) { play(false); jump(pos + go) }
   else if (e.key === 'Home') jump(0)
   else if (e.key === 'End') jump(order.length - 1)
   else if (key === 'v' && worth(cur()).some((v) => inSet(v).src !== onShow())) nextChanged()
   else if (e.key === ' ' && !/^(BUTTON|INPUT|SUMMARY|A|VIDEO)$/.test(e.target.tagName)) play(!timer)
   else if (key === 'c' && canDrop(s)) field.focus()
-  else if (KEYS[key] && canDrop(s)) decide(cur(), KEYS[key])
+  else if (KEYS[key] && (canDrop(s) || atAll())) choose(KEYS[key])
+  else if (e.key === 'Escape' && one >= 0) goTo(one, true)
   else return
   e.preventDefault()
 })
@@ -377,7 +395,7 @@ $('only').onchange = reorder
 $('mode').onchange = () => { drawStage(); $('options').hidePopover() }
 $('views').onchange = (e) => { follow = !e.target.value; view = run.views.find((v) => v.id === e.target.value) ?? view; reorder() }
 $('mark').onchange = () => document.body.classList.toggle('plain', !$('mark').checked)
-for (const what of ['keep', 'drop']) $(what).onclick = () => decide(cur(), what)
+for (const what of ['keep', 'drop']) $(what).onclick = () => choose(what)
 $('undo').onclick = undo
 $('todo').onclick = toNext
 $('done').onclick = openFinish
@@ -389,17 +407,17 @@ addEventListener('resize', () => {
   if (frame && root.querySelector(root.two ? 'figure + figure .old' : '.divider') && roomForTwo(frame) !== root.two) drawStage()
 })
 // On a phone Back and Forward sit beside Keep and Drop, under the thumb, and Compare moves into the options.
-const place = () => {
+const dock = () => {
   if (narrow.matches) { $('pick').prepend($('prev')); $('pick').append($('next')); $('options').prepend($('mode')) }
   else { $('scrub').before($('prev')); $('scrub').after($('next')); $('views').after($('mode')) }
 }
-narrow.addEventListener('change', () => { place(); drawSide(); drawSet() })
+narrow.addEventListener('change', () => { dock(); drawSide(); drawSet() })
 history.scrollRestoration = 'manual'
 
 $('title').textContent = run.title
 $('title').title = run.title + ' (' + run.branch + ')'
 document.documentElement.classList.toggle('empty', !newest)
-place(); reorder()
+dock(); reorder()
 if (!putBack()) { resume(); reveal() }
 watch()
 }

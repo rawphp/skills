@@ -24,6 +24,8 @@ const picture = (file) => {
 
 // --- git facts per step ---
 const github = tryGit(repo, 'remote', 'get-url', 'origin')?.match(/github[^:/]*[:/]([^/]+\/[^/]+?)(?:\.git)?$/)?.[1]
+// Files that are only tests or documents, by their path: src/a.test.ts, tests/x.php, AppUITests/y.swift, docs/z.md, README.
+const ASIDE = /(^|\/)((e2e|__tests__|([\w-]*[-_])?(tests?|specs?|fixtures?)|\w+Tests)\/|docs?\/|(README|CHANGELOG|CLAUDE|AGENTS|LICENSE)(\.\w+)?$)|[._-](test|spec|fixture)s?\.\w+$|\wTests?\.\w+$/
 const unpushed = new Set((tryGit(repo, 'rev-list', run.tip, '--not', '--remotes') ?? '').split('\n'))
 for (const s of steps) {
   s.url = github && s.sha ? `https://github.com/${github}/commit/${s.sha}` : null
@@ -32,6 +34,7 @@ for (const s of steps) {
   if (s.kind === 'merge') { s.mergedFiles = git(repo, 'diff', '--name-only', '--no-renames', `${s.sha}^1`, s.sha).split('\n'); continue }
   const stat = git(repo, 'diff-tree', '-r', '--no-commit-id', '--numstat', '--no-renames', s.sha).split('\n').filter(Boolean).map((l) => l.split('\t'))
   s.files = stat.map((l) => l[2])
+  s.aside = s.files.length > 0 && s.files.every((f) => ASIDE.test(f)) || undefined
   s.added = stat.reduce((n, l) => n + (+l[0] || 0), 0)
   s.removed = stat.reduce((n, l) => n + (+l[1] || 0), 0)
 }
@@ -149,7 +152,7 @@ const data = {
   title: run.title, loop, branch: run.branch, review, github: github ?? null, fixed, views, compared: COMPARED, changes, tied: TIED, tip: run.tip, built: new Date().toISOString(),
   dropScript: join(dirname(fileURLToPath(import.meta.url)), 'drop.mjs'),
   steps: steps.map(({ round, files, mergedFiles, merge, ...s }) => ({
-    ...s, n: round?.n ?? null, title: round?.title ?? s.subject, screens: round?.screens ?? '', what: round?.what ?? '', notes: digest(round?.what ?? ''), loose: round?.loose ?? '',
+    ...s, n: round?.n ?? null, title: round?.title ?? s.subject, screens: round?.screens ?? '', what: round?.what ?? '', notes: digest(round?.what ?? s.body ?? ''), loose: round?.loose ?? '',
     fileCount: files?.length ?? 0,
   })),
 }
@@ -157,7 +160,7 @@ const data = {
 data.mark = createHash('sha1').update(JSON.stringify([data.branch, data.steps.map(({ url, pushed, ...s }) => s), views])).digest('hex').slice(0, 12)
 const latest = { mark: data.mark, branch: data.branch, review: !!review, steps: data.steps.filter((s) => s.sha && (s.kind === 'round' || s.kind === 'extra')).map((s) => [s.sha, s.kind === 'round' ? `Round ${s.n}` : '', s.title]) }
 const asset = (name) => readFileSync(new URL(`../assets/timeline${name}`, import.meta.url), 'utf8')
-const template = asset('.html').replace('/*CSS*/', () => asset('.css')).replace('/*JS*/', () => asset('.js')).replace('/*RETURN*/', () => asset('-return.js')).replace('/*REVIEW*/', () => asset('-review.js')).replace('/*SAY*/', () => asset('-say.js')).replace('/*PICK*/', () => asset('-pick.js')).replace('/*COST*/', () => asset('-cost.js')).replace('/*OPENING*/', () => asset('-opening.js')).replace('/*LIVE*/', () => asset('-live.js')).replace('/*STRIP*/', () => asset('-strip.js')).replace('/*SET*/', () => asset('-set.js')).replace('/*WALL*/', () => asset('-wall.js')).replace('/*ZOOM*/', () => asset('-zoom.js'))
+const template = asset('.html').replace('/*CSS*/', () => asset('.css')).replace('/*JS*/', () => asset('.js')).replace('/*RETURN*/', () => asset('-return.js')).replace('/*REVIEW*/', () => asset('-review.js')).replace('/*SAY*/', () => asset('-say.js')).replace('/*PICK*/', () => asset('-pick.js')).replace('/*COST*/', () => asset('-cost.js')).replace('/*OPENING*/', () => asset('-opening.js')).replace('/*LIVE*/', () => asset('-live.js')).replace('/*STRIP*/', () => asset('-strip.js')).replace('/*SET*/', () => asset('-set.js')).replace('/*REST*/', () => asset('-rest.js')).replace('/*WALL*/', () => asset('-wall.js')).replace('/*ZOOM*/', () => asset('-zoom.js'))
 writeFileSync(out, template.replace('/*DATA*/null', () => JSON.stringify(data).replace(/</g, '\\u003c')))
 writeFileSync(join(loop, 'timeline-latest.js'), `timelineLatest(${JSON.stringify(latest)})\n`)
 

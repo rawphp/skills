@@ -19,10 +19,10 @@ function drawTicks() {
   box.style.setProperty('--tall', f.tall + 'px'); box.style.setProperty('--wide', f.wide + 'px')
   let free = -99 // where the last number ended; the step on show always has its own
   const list = order.map((i, p) => {
-    const s = steps[i], v = pictureOf(i), text = s.kind === 'start' ? 'Start' : s.kind === 'round' ? String(s.n) : '', half = text.length * 4 + 4, at = f.middle(p)
+    const s = steps[i], v = pictureOf(i), many = isFolded.has(i), text = many ? '+' + (asked.length || folded.length) : s.kind === 'start' ? 'Start' : s.kind === 'round' ? String(s.n) : '', half = text.length * 4 + 4, at = f.middle(p)
     if (!frames.has(i)) frames.set(i, el('span', {}, el('span', { className: 'cell' }), el('b')))
     const frame = frames.get(i), [cell, number] = frame.children, small = v && cells.get(i + ' ' + v.id)
-    frame.className = ['frame', !v && 'stub', canDrop(s) && 'own', (dropped.has(s.sha) || s.gone >= 0) && 'dropped', kept.has(s.sha) && 'kept', p === pos && 'now', isNew.has(s.sha) && 'new'].filter(Boolean).join(' ')
+    frame.className = ['frame', !v && 'stub', (many ? asked.length : canDrop(s)) && 'own', (many ? agreed() === 'drop' : dropped.has(s.sha) || s.gone >= 0) && 'dropped', (many ? asked.length && !asked.some(isLeft) && agreed() !== 'drop' : kept.has(s.sha)) && 'kept', p === pos && 'now', (many ? folded.some((j) => isNew.has(steps[j].sha)) : isNew.has(s.sha)) && 'new'].filter(Boolean).join(' ')
     frame.style.left = f.left(p) + 'px'; frame.style.width = f.size(p) + 'px'
     if (small ? cell.firstChild !== small : cell.firstChild) cell.replaceChildren(...(small ? [small] : []))
     const room = at - half >= free && (p >= pos || at + half < f.middle(pos) - 22)
@@ -30,14 +30,14 @@ function drawTicks() {
     if (number.textContent) free = at + half + 6
     return frame
   })
-  const joined = canDrop(steps[cur()]) ? inTheWay(steps[cur()]).map((j) => order.indexOf(j)).filter((p) => p > pos) : []
+  const joined = canDrop(here()) ? [...new Set(inTheWay(here()).map(posOf))].filter((p) => p > pos) : []
   for (const old of [...box.children]) if (!list.includes(old)) old.remove()
   // Frames stay in place, so that they slide and open up instead of jumping.
   list.forEach((frame, p) => { if (box.children[p] !== frame) box.insertBefore(frame, box.children[p] ?? null) })
   box.append(...joined.map((p) => { const t = el('u', { className: 'tie' }); t.style.left = f.middle(pos) + 'px'; t.style.width = f.middle(p) - f.middle(pos) + 'px'; return t }))
   $('range').max = order.length - 1
   $('range').value = pos
-  $('range').setAttribute('aria-valuetext', label(steps[cur()]) + ', ' + steps[cur()].title)
+  $('range').setAttribute('aria-valuetext', label(here()) + ', ' + here().title)
   paint()
 }
 // Part of a picture, as closeUp gives it, drawn small.
@@ -101,11 +101,11 @@ async function paint() {
   range.oninput = (e) => { play(false); jump(+e.target.value) }
 }
 function peek(p) {
-  const i = order[p], v = viewAt(i), at = v.at[i]
+  const i = order[p], v = viewAt(i), at = isFolded.has(i) || unshot(i) ? -1 : v.at[i], s = isFolded.has(i) ? REST : steps[i]
   $('peek').hidden = false
   if ($('peek').step !== i || $('peek').view !== v) {
     Object.assign($('peek'), { step: i, view: v })
-    $('peek').replaceChildren(...(at >= 0 ? [el('img', { src: v.frames[at].src, alt: '' })] : []), el('span', { textContent: label(steps[i]) + (steps[i].kind === 'start' ? '' : ': ' + steps[i].title) }))
+    $('peek').replaceChildren(...(at >= 0 ? [el('img', { src: v.frames[at].src, alt: '' })] : []), el('span', { textContent: label(s) + (s.kind === 'start' ? '' : ': ' + s.title) }))
   }
   $('peek').style.left = Math.max(110, Math.min($('scrub').clientWidth - 110, film.middle(p))) + 'px'
 }

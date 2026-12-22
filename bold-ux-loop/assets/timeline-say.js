@@ -9,7 +9,7 @@ const toChange = () => toDecide.filter((s) => noteOf(s) && !dropped.has(s.sha))
 let writing = false
 
 function drawWords() {
-  const s = steps[cur()], n = told[s.sha]
+  const s = here(), n = told[s.sha]
   if (field.step !== s) { stopWriting(); field.step = s; field.value = n?.text ?? '' }
   $('tell').hidden = !canDrop(s)
   field.style.height = 'auto'
@@ -17,7 +17,7 @@ function drawWords() {
   $('where').hidden = !writing
   $('where').firstChild.textContent = n?.at ? 'Place marked' : $('stage').querySelector('.shot') ? 'Press the picture to show where' : ''
   $('unmark').hidden = !n?.at
-  $('but').hidden = !noteOf(s)
+  if (!atAll()) $('but').hidden = !noteOf(s)
 }
 function startWriting() {
   if (writing) return

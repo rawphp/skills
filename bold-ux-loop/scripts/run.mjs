@@ -106,11 +106,14 @@ export async function loadRun(loop, flags = {}) {
   return { loop, config, repo, home, branch: branch ?? tip.slice(0, 9), tip, base, rounds, title: logText.match(/^# (.+)$/m)?.[1] ?? basename(loop), steps: readSteps(repo, base, tip, rounds) }
 }
 
+// A commit's own message as paragraphs: its fixed line breaks joined, its trailers left out.
+const tidy = (body) => body.split(/\n\s*\n/).map((p) => p.split('\n').filter((l) => !/^([A-Z][\w-]+-by: |This (changes|reverts) commit )/i.test(l)).join('\n').replace(/\n(?!\s*(?:[-*•]|\d+[.)]))\s*/g, ' ').trim()).filter(Boolean).join('\n')
+
 function readSteps(repo, base, tip, rounds) {
   const read = (...range) => git(repo, 'log', '--first-parent', '--format=%H%x1f%P%x1f%aI%x1f%s%x1f%b%x1e', ...range)
     .split('\x1e').map((r) => r.trim()).filter(Boolean).map((r) => {
       const [sha, parents, date, subject, body] = r.split('\x1f')
-      return { sha, date, subject, merge: parents.includes(' '), reverts: body?.match(/This reverts commit ([0-9a-f]{40})/)?.[1] ?? null, changes: [...(body ?? '').matchAll(/This changes commit ([0-9a-f]{7,40})/g)].map((m) => m[1]) }
+      return { sha, date, subject, merge: parents.includes(' '), body: tidy(body ?? ''), reverts: body?.match(/This reverts commit ([0-9a-f]{40})/)?.[1] ?? null, changes: [...(body ?? '').matchAll(/This changes commit ([0-9a-f]{7,40})/g)].map((m) => m[1]) }
     })
   const commits = base === tip ? [] : read('--reverse', `${base}..${tip}`)
   const unmatched = new Map(rounds.map((r) => [r.n, r]))
