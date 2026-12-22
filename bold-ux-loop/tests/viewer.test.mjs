@@ -45,7 +45,7 @@ const shown = (page) => page.locator('#views option:checked').textContent()
 test('each step opens on the view it changed, with the change outlined', { skip }, async () => {
   const page = await open(1)
   assert.equal(await shown(page), 'Basket, changed most', 'not Dark, which only has its first screenshot here')
-  assert.deepEqual(await page.locator('#views optgroup option').allTextContents(), ['Home', 'Basket, changed here', 'Dark, first screenshot', "Each round's own shots"])
+  assert.deepEqual(await page.locator('#views optgroup option').allTextContents(), ['Home, 1 change', 'Basket, 2 changes', 'Dark, no change', "Each round's own shots"])
   const [mark, picture] = [await page.locator('.areas i').boundingBox(), await page.locator('#stage .shot').boundingBox()]
   assert.ok(Math.abs((mark.x - picture.x) / picture.width - .1) < .01 && Math.abs((mark.y - picture.y) / picture.height - .1) < .01, 'the outline sits on the change')
 
@@ -61,14 +61,15 @@ test('each step opens on the view it changed, with the change outlined', { skip 
   assert.equal(await page.locator('.areas i').count(), 0)
 })
 
-test('a picked view stays put until What changed is chosen again', { skip }, async () => {
+test('a picked view stays put, at the steps that changed it, until What changed is chosen again', { skip }, async () => {
   const page = await open(1)
   await page.locator('#views').selectOption('home')
   assert.equal(await shown(page), 'Home')
-  assert.match(await page.locator('figcaption').textContent(), /did not change/)
-  await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowLeft')
+  assert.equal(await page.locator('#side h2').textContent(), 'Home', 'round 1 left it alone, so it is as it was at the start')
+  await page.keyboard.press('ArrowRight')
+  assert.equal(await page.locator('#side h2').textContent(), 'Round title 2')
   assert.equal(await shown(page), 'Home')
-  await page.locator('#views').selectOption({ index: 0 })
+  await page.locator('#views').selectOption({ index: 0 }); await page.keyboard.press('ArrowLeft')
   assert.equal(await shown(page), 'Basket, changed most')
   await page.getByRole('button', { name: 'Options' }).click()
   await page.locator('#mark').uncheck()

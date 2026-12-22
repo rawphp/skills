@@ -30,6 +30,7 @@ let timer = null
 const cur = () => one >= 0 ? one : order[pos]
 const narrow = matchMedia('(max-width:900px),(max-height:500px)') // a phone, either way up, or a small window
 
+/*FOLLOW*/
 /*STRIP*/
 /*WALL*/
 /*ZOOM*/
@@ -75,18 +76,19 @@ function shot(frame, found, img, old, past) {
   return box
 }
 // Flipping: what only moved glides from its old place to its new one, while the rest fades from one picture to the other.
-function glide(root, to) {
+function glide(root, to, fade) {
   const box = root.querySelector('.shot'), old = box?.querySelector('.old')
   box?.querySelector('.glide')?.remove()
   box?.classList.remove('gliding')
   old?.getAnimations().forEach((a) => a.cancel())
-  if (!box?.moves?.length || matchMedia('(prefers-reduced-motion:reduce)').matches) return
-  const time = { duration: 420, easing: 'cubic-bezier(.4,0,.2,1)', direction: to ? 'reverse' : 'normal' }
+  const moves = box?.moves ?? []
+  if (!old || (!fade && !moves.length) || matchMedia('(prefers-reduced-motion:reduce)').matches) return
+  const time = { duration: fade ?? 420, easing: 'cubic-bezier(.4,0,.2,1)', direction: to ? 'reverse' : 'normal' }
   const layer = el('span', { className: 'glide' })
-  layer.style.height = box.now.h / parseFloat(box.style.getPropertyValue('--h')) * 100 + '%'
+  if (moves.length) layer.style.height = box.now.h / parseFloat(box.style.getPropertyValue('--h')) * 100 + '%'
   old.animate([{ clipPath: 'inset(0)', opacity: 1 }, { clipPath: 'inset(0)', opacity: 0 }], time).onfinish = () => { layer.remove(); box.classList.remove('gliding') }
   box.classList.add('gliding')
-  for (const [x, y, w, h, dx, dy] of box.moves) {
+  for (const [x, y, w, h, dx, dy] of moves) {
     const piece = el('span')
     piece.style.cssText = 'left:' + x * 100 + '%;top:' + y * 100 + '%;width:' + w * 100 + '%;height:' + h * 100 + '%;background:url("' + box.now.src + '") ' + (w < 1 ? x / (1 - w) * 100 : 0) + '% ' + (h < 1 ? y / (1 - h) * 100 : 0) + '%/' + 100 / w + '% ' + 100 / h + '%'
     piece.animate([{ transform: 'translate(' + -dx / w * 100 + '%,' + -dy / h * 100 + '%)' }, { transform: 'none' }], time)
@@ -170,10 +172,11 @@ function sayChange(found) {
 const unshot = (i) => i > 0 && !run.views.some((v) => v.frames[i])
 let lookAt = -1
 function drawStage(flipped = 0) {
-  const i = cur(), over = !i && !timer && hasNow(view), shown = view.at[over ? newest : i], stage = $('stage')
-  stage.turn = null; stage.cut = flipped
-  drawSet()
-  $('mode').hidden = $('whole').hidden = !i // the opening is about the whole run, and always start against now
+  const i = cur(), pair = pairNow(), over = follow && !i && !timer && hasNow(view), shown = view.at[over ? newest : pair ? pair[1] : i], stage = $('stage'), wasCut = stage.pair && pair && stage.cut > 0 && stage.cut < 1 ? stage.cut : null
+  stage.turn = null; stage.cut = flipped; stage.pair = pair
+  drawTools(); drawSet() // in this order: the buttons leave the small pictures before those are made anew
+  $('whole').hidden = !i && follow
+  $('mode').hidden = !i || !follow // the opening is about the whole run, and always start against now
   $('app').classList.toggle('listing', atRest())
   if ($('views').hidden = atRest()) { $('mode').hidden = true; return drawRest() }
   if (wallOn()) return drawWall()
@@ -183,11 +186,11 @@ function drawStage(flipped = 0) {
   if (shown < 0) return stage.replaceChildren(el('div', { className: 'none' }, el('p', { textContent: 'No screenshot of this view yet at this step. It starts at ' + label(steps[view.at.findIndex((x) => x >= 0)]).toLowerCase() + '.' })))
   if (unshot(i) && follow && !timer && lookAt !== i && $('mode').value !== 'start') return stage.replaceChildren(el('div', { className: 'none' }, el('p', { textContent: 'No screenshot was taken of this round. The notes say what it did.' }),
     el('button', { type: 'button', textContent: 'Show the app at ' + label(steps[shown]).toLowerCase(), onclick: () => { lookAt = i; drawStage() } })))
-  const frame = view.frames[shown], mode = over ? 'start' : $('mode').value, hit = i > 0 && shown === i, name = view.name + ', '
+  const frame = view.frames[shown], mode = over ? 'start' : pair ? 'pair' : follow ? $('mode').value : 'one', hit = i > 0 && shown === i && !pair, name = view.name + ', '
   if (frame.video) { setCut(stage, 0); return stage.replaceChildren(clip(frame, view.name)) }
-  const found = over && back ? between(view) : hit && mode !== 'start' ? view.areas[i] : null
+  const found = over && back ? between(view) : pair ? run.changes[view.frames[pair[0]].hash + ' ' + frame.hash] : hit && mode !== 'start' ? view.areas[i] : null
   const since = hit && view.gap[i] ? ' since ' + label(steps[view.prev[i]]).toLowerCase() : ''
-  const what = !i ? !over ? 'Start' : spans.includes(view) ? back ? 'Before your review and now' : 'The start and now' : 'This view is the same now as ' + (back ? 'before your review' : 'at the start')
+  const what = pair ? label(steps[pair[0]]) + ' and ' + label(steps[pair[1]]).toLowerCase() : held === i ? 'Held. Now go to another one, to see both' : !i ? !over ? 'Start' : spans.includes(view) ? back ? 'Before your review and now' : 'The start and now' : 'This view is the same now as ' + (back ? 'before your review' : 'at the start')
     : !hit ? !view.frames[i] ? 'No screenshot at this step. Showing ' + label(steps[shown]).toLowerCase()
       : (changed[i].length ? 'This view did not change' : liveAt(i) ? LIVE : 'No view changed at this step') + '. Same as ' + label(steps[shown]).toLowerCase()
     : view.live[i] ? LIVE
@@ -200,19 +203,20 @@ function drawStage(flipped = 0) {
     const f = view.frames.findIndex(Boolean)
     if (over) { left = wasThen(view); leftCaption = back ? 'Before your review' : 'Start' }
     else if (f !== shown) { left = view.frames[f]; leftCaption = 'First: ' + label(steps[f]).toLowerCase() }
-  } else if (mode === 'before' || hit) [left, leftCaption] = beforeAt(view, shown)
+  } else if (pair) [left, leftCaption] = [view.frames[pair[0]], label(steps[pair[0]])]
+  else if (mode === 'before' || hit) [left, leftCaption] = beforeAt(view, shown)
   if (left?.src === frame.src) left = null
-  const inPlace = left && alike(frame, left), two = mode !== 'one' && !!left && (!inPlace || roomForTwo(frame)), says = hit && mode !== 'start' && shotWords.has(frame.src) ? tell(shotWords.get(frame.src), left && shotWords.get(left.src)) : el('span', {}, over && two ? 'Now' : what)
+  const inPlace = left && alike(frame, left), two = mode !== 'one' && !!left && (!inPlace || roomForTwo(frame)), says = hit && mode !== 'start' && shotWords.has(frame.src) ? tell(shotWords.get(frame.src), left && shotWords.get(left.src)) : el('span', {}, over && two ? 'Now' : pair && two ? label(steps[shown]) : what)
   stage.two = two
   const alt = name + (over ? 'now' : label(steps[shown]))
   if (stage.two) stage.replaceChildren(figure(left, found, name + leftCaption, null, true, leftCaption), figure(frame, found, alt, inPlace ? left : null, false, says))
   else if (left && mode !== 'one') {
     const now = figure(frame, found, alt, left, false, says)
-    divide(now, mode === 'start' && !(over && back) ? 'Start' : 'Before', mode === 'start' ? 'Now' : 'After', leftCaption)
+    divide(now, pair ? leftCaption : mode === 'start' && !(over && back) ? 'Start' : 'Before', pair ? label(steps[shown]) : mode === 'start' ? 'Now' : 'After', leftCaption)
     stage.replaceChildren(now)
     // The divider starts in the middle of the biggest change, so both sides of it show at once.
-    const [x, , w] = mainPlace(over ? between(view) : found).at ?? [0, 0, 1]
-    stage.cut = Math.max(.1, Math.min(.9, x + w / 2))
+    const [x, , w] = mainPlace(over ? between(view) : found ?? view.areas[shown]).at ?? [0, 0, 1]
+    stage.cut = wasCut ?? Math.max(.1, Math.min(.9, x + w / 2)) // comparing one moment after the other, it stays where it was put
   } else {
     const turn = (to) => {
       if (inPlace) { if (to !== stage.cut) glide(stage, to); return setCut(stage, to) }
@@ -259,7 +263,7 @@ function drawSide() {
   visitHere()
   drawCost(s)
   if (atAll()) { $('side').replaceChildren(...restSide()); $('side').scrollTop = 0; return }
-  if (!cur()) { $('side').replaceChildren(...(back ? answered() : opening())); $('side').scrollTop = 0; return }
+  if (!cur()) { $('side').replaceChildren(...(!follow && run.fixed ? screenStory() : back ? answered() : opening())); $('side').scrollTop = 0; return }
   if (atRest()) { if (folded.length > 1) out.push(toAll()) }
   else if (cur() === resumed) out.push(welcome())
   out.push(el('div', { className: 'kind', textContent: label(s) + (s.date ? ', ' + new Date(s.date).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '') + (isNew.has(s.sha) ? ', new since last time' : '') }))
@@ -289,8 +293,8 @@ function drawSide() {
 
 // The view on show. The first choice follows what each step changed most; any other stays on that view.
 function drawViews() {
-  const i = cur(), list = $('views'), says = (v) => v.live[i] ? ', only live content' : !changed[i].includes(v) ? '' : v.prev[i] < 0 ? ', first screenshot' : ', changed here'
-  const stay = el('optgroup', { label: 'Stay on one view' }, ...run.views.map((v) => el('option', { value: v.id, textContent: v.name + says(v) })))
+  const i = cur(), list = $('views'), says = (v) => { const n = moments(v).length - 1; return v.own || (!follow && v === view) ? '' : n ? ', ' + count(n, 'change') : ', no change' }
+  const stay = el('optgroup', { label: 'Follow one screen' }, ...run.views.map((v) => el('option', { value: v.id, textContent: v.name + says(v) })))
   list.replaceChildren(el('option', { value: '', textContent: follow && wallOn() ? EVERY.name : follow ? view.name + (run.fixed && view === changed[i][0] && view.prev[i] >= 0 && !view.live[i] ? ', changed most' : !i && view === spans[0] ? ', changed most' : '') : 'What each step changed most' }), stay)
   list.value = follow ? '' : view.id
 }
@@ -322,7 +326,7 @@ function cutTo(f, [x, y, w]) {
 // To a step. One that no picture shows opens in its list, or the list alone.
 function goTo(i, all) {
   if (isFolded.has(i)) seeRest = true
-  if (posOf(i) < 0) { $('only').checked = false; reorder() }
+  if (posOf(i) < 0) { $('only').checked = false; follow = true; reorder() }
   jump(posOf(i), isFolded.has(i) && !all ? i : -1)
 }
 const choose = (what) => atAll() ? decideRest(what) : decide(cur(), what)
@@ -332,7 +336,8 @@ function draw() {
   $('prev').disabled = pos === 0
   $('next').disabled = pos === order.length - 1
   view = viewAt(cur())
-  drawStage(); drawSide(); drawTicks(); drawViews(); drawReview()
+  drawStage(); drawSide(); drawTicks(); drawViews(); drawReview(); drawTools()
+  grow()
 }
 // The page's real scroll position is the time axis, so wheel, trackpad and touch all feel native.
 const jump = (p, row = -1) => {
@@ -343,8 +348,9 @@ const jump = (p, row = -1) => {
 }
 function reorder() {
   const keep = cur()
+  if (follow) held = -1
   const rounds = steps.map((_, i) => i).filter((i) => !isFolded.has(i))
-  order = $('only').checked ? rounds.filter((i) => i === 0 || hitAt(i)) : [...rounds, ...(seeRest ? folded.slice(0, 1) : [])]
+  order = !follow ? moments(view) : $('only').checked ? rounds.filter((i) => i === 0 || hitAt(i)) : [...rounds, ...(seeRest ? folded.slice(0, 1) : [])]
   $('track').style.height = 'calc(100vh + ' + (order.length - 1) * STEP + 'px)'
   jump(posOf(keep) >= 0 ? posOf(keep) : Math.max(0, order.findLastIndex((i) => i <= keep && !isFolded.has(i))))
 }
@@ -352,9 +358,14 @@ function play(on) {
   clearInterval(timer)
   timer = null
   $('play').textContent = on ? 'Pause' : 'Play the run'
-  if (!on) return
+  if (!on) return drawTools()
   const end = order.findLastIndex((i) => !isFolded.has(i))
-  timer = setInterval(() => { jump(pos + 1); if (pos >= end) play(false) }, 1100)
+  timer = setInterval(() => {
+    const i = order[pos + 1], v = i >= 0 && viewAt(i), next = v && v.frames[v.at[i]]
+    if (next && !follow && !image(next.src).complete) return // a large picture still on its way
+    jump(pos + 1)
+    if (pos >= end) play(false)
+  }, follow ? 1100 : 1700)
   jump(pos >= end ? 0 : pos)
 }
 addEventListener('scroll', () => {
@@ -379,21 +390,23 @@ addEventListener('keydown', (e) => {
   if (go) { play(false); jump(pos + go) }
   else if (e.key === 'Home') jump(0)
   else if (e.key === 'End') jump(order.length - 1)
+  else if (key === 'v' && !follow) followOn(screens[(screens.indexOf(view) + 1) % screens.length] ?? view)
   else if (key === 'v' && worth(cur()).some((v) => inSet(v).src !== onShow())) nextChanged()
   else if (e.key === ' ' && !/^(BUTTON|INPUT|SUMMARY|A|VIDEO)$/.test(e.target.tagName)) play(!timer)
   else if (key === 'c' && canDrop(s)) field.focus()
   else if (KEYS[key] && (canDrop(s) || atAll())) choose(KEYS[key])
   else if (e.key === 'Escape' && one >= 0) goTo(one, true)
+  else if (e.key === 'Escape' && !follow) leave()
   else return
   e.preventDefault()
 })
-$('whole').onclick = () => { play(false); jump(0); $('side').querySelector('h2').focus() }
+$('whole').onclick = () => { play(false); follow ? jump(0) : leave(); $('side').querySelector('h2').focus() }
 $('prev').onclick = () => { play(false); jump(pos - 1) }
 $('next').onclick = () => { play(false); jump(pos + 1) }
 $('play').onclick = () => { play(!timer); $('options').hidePopover() }
 $('only').onchange = reorder
 $('mode').onchange = () => { drawStage(); $('options').hidePopover() }
-$('views').onchange = (e) => { follow = !e.target.value; view = run.views.find((v) => v.id === e.target.value) ?? view; reorder() }
+$('views').onchange = (e) => { const v = run.views.find((v) => v.id === e.target.value); v ? followOn(v) : leave() }
 $('mark').onchange = () => document.body.classList.toggle('plain', !$('mark').checked)
 for (const what of ['keep', 'drop']) $(what).onclick = () => choose(what)
 $('undo').onclick = undo
@@ -411,7 +424,7 @@ const dock = () => {
   if (narrow.matches) { $('pick').prepend($('prev')); $('pick').append($('next')); $('options').prepend($('mode')) }
   else { $('scrub').before($('prev')); $('scrub').after($('next')); $('views').after($('mode')) }
 }
-narrow.addEventListener('change', () => { dock(); drawSide(); drawSet() })
+narrow.addEventListener('change', () => { dock(); drawSide(); drawTools(); drawSet() })
 history.scrollRestoration = 'manual'
 
 $('title').textContent = run.title

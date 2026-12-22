@@ -17,9 +17,9 @@ const onShow = () => wallOn() ? EVERY.id : showing()?.src
 const inSet = (v) => v === EVERY ? { src: EVERY.id } : cur() ? v.frames[cur()] : v.frames[v.at[newest]]
 
 function pick(v) {
+  if (!follow) leave()
   every = v === EVERY
   if (!every) view = v
-  if ((every || v.alone) && !follow) { follow = true; drawTicks() } // a shot belongs to its round, so there is no staying on it
   drawStage(); drawViews()
 }
 function nextChanged() {
@@ -28,6 +28,7 @@ function nextChanged() {
   $('set').querySelector('[aria-current=true]')?.focus()
 }
 function drawSet() {
+  if (!follow) return drawScreens()
   const i = cur(), box = $('set'), list = worth(i), now = onShow(), there = list.some((v) => inSet(v).src === now)
   const shown = list.length > 1 || (list.length && !there) ? list : []
   box.hidden = !shown.length && (wallOn() || narrow.matches || !setOf.some((s) => s.length > 1))

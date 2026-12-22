@@ -22,6 +22,7 @@ function drawWords() {
 function startWriting() {
   if (writing) return
   play(false)
+  hold(-1) // the place is marked on this round's own pictures
   writing = true
   document.documentElement.classList.add('writing') // the wheel would take you to another step
   showMark()

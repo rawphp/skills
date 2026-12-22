@@ -22,7 +22,7 @@ function drawTicks() {
     const s = steps[i], v = pictureOf(i), many = isFolded.has(i), text = many ? '+' + (asked.length || folded.length) : s.kind === 'start' ? 'Start' : s.kind === 'round' ? String(s.n) : '', half = text.length * 4 + 4, at = f.middle(p)
     if (!frames.has(i)) frames.set(i, el('span', {}, el('span', { className: 'cell' }), el('b')))
     const frame = frames.get(i), [cell, number] = frame.children, small = v && cells.get(i + ' ' + v.id)
-    frame.className = ['frame', !v && 'stub', (many ? asked.length : canDrop(s)) && 'own', (many ? agreed() === 'drop' : dropped.has(s.sha) || s.gone >= 0) && 'dropped', (many ? asked.length && !asked.some(isLeft) && agreed() !== 'drop' : kept.has(s.sha)) && 'kept', p === pos && 'now', (many ? folded.some((j) => isNew.has(steps[j].sha)) : isNew.has(s.sha)) && 'new'].filter(Boolean).join(' ')
+    frame.className = ['frame', !v && 'stub', (many ? asked.length : canDrop(s)) && 'own', (many ? agreed() === 'drop' : dropped.has(s.sha) || s.gone >= 0) && 'dropped', (many ? asked.length && !asked.some(isLeft) && agreed() !== 'drop' : kept.has(s.sha)) && 'kept', p === pos && 'now', i === held && 'held', (many ? folded.some((j) => isNew.has(steps[j].sha)) : isNew.has(s.sha)) && 'new'].filter(Boolean).join(' ')
     frame.style.left = f.left(p) + 'px'; frame.style.width = f.size(p) + 'px'
     if (small ? cell.firstChild !== small : cell.firstChild) cell.replaceChildren(...(small ? [small] : []))
     const room = at - half >= free && (p >= pos || at + half < f.middle(pos) - 22)

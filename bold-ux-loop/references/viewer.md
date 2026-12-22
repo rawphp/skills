@@ -10,7 +10,7 @@ One HTML page per run. It steps through every round from the start state to the 
 2. Build it: `node ~/EA/skills/bold-ux-loop/scripts/timeline.mjs <loop>`. If it prints a `NOTE` that a review was carried out, build again with the `--branch` it names. Add `--repo`, `--branch` or `--base` only when it says it can't work one out.
 3. Open it: `open <loop>/timeline.html`. It loads its pictures from the loop folder, so to share it, send the folder. The build also writes `timeline-latest.js`, by which a page that is open learns of a newer one.
 
-Tell the user this much, no more: it opens on the whole run, start and now. Scroll, the arrow keys or the film at the bottom go through the rounds. `K` keeps, `D` drops, `C` says what to change and a press on the picture marks where. `B` flips before and after, `V` shows the next picture. **Finish** copies the request to paste back. The page saves as they go and picks up where they stopped. For a long run, suggest **Every round** first.
+Tell the user this much, no more: it opens on the whole run, start and now. Scroll, the arrow keys or the film at the bottom go through the rounds. `K` keeps, `D` drops, `C` says what to change and a press on the picture marks where. `B` flips before and after, `V` shows the next picture. **Watch it change** plays one screen from start to now. **Finish** copies the request to paste back. The page saves as they go and picks up where they stopped. For a long run, suggest **Every round** first.
 
 What they may ask about:
 
@@ -19,6 +19,7 @@ What they may ask about:
 | Outlines | New or changed here; dashed on the before picture: changed or taken away. Content that was only pushed along is not outlined. |
 | "Only live content changed" | A clock or terminal that changes at most steps, not this round's work. |
 | Small pictures beside the big one | The other views the round changed and its own shots and clips. |
+| Follow this screen, or a name from the list at the top | Only that screen, at the start and at each step that changed it. Play shows it grow; **Compare from here** holds the picture on show, to lay any other moment beside it. **All screens** goes back. |
 | "comes out cleanly", "hand merge" under Drop | Whether later rounds changed the same lines, and how many places. Arrows on the film go to those rounds. It knows lines of code only: a later round can still use a dropped feature. |
 | Film | Green bar: kept. Sunk with a red line: dropped. Dot: a round nothing in the pictures shows. The last stop, `+11`, holds the commits no picture shows. |
 | "11 commits no picture shows" | Fixes, tests, docs and merges that changed nothing in the pictures, after the rounds, whenever they landed. Keep or Drop answers for all that are left; press one to read it and decide on it alone. |

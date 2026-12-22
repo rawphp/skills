@@ -69,6 +69,7 @@ test('every screen can be read and pressed, in light and dark, on a desktop and 
     assert.deepEqual(row.map(([id]) => id).filter(Boolean), ['undo', 'todo', 'done'])
     assert.ok(row.every(([, from], i) => !i || from >= row[i - 1][2]) && row.at(-1)[2] <= viewport.width, JSON.stringify(row))
     await page.locator('#whole').click(); await page.locator('#set button').first().click(); await page.locator('.wall').waitFor(); await check('every round')
+    await page.locator('#views').selectOption('home'); await check('one screen'); await page.getByRole('button', { name: 'Compare from here' }).click(); await check('its start held'); await page.keyboard.press('End'); await check('two of its moments'); await page.locator('#whole').click()
     await page.keyboard.press('End'); await check('commits no picture shows')
     await page.locator('.rest button').first().click(); await page.keyboard.press('d'); await check('one of them dropped')
     await page.locator('.rest button').first().click(); await check('one of them')

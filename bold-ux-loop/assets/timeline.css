@@ -31,6 +31,11 @@ header h1{font-size:15px;font-weight:600;margin:0 8px 0 0;white-space:nowrap;ove
 header button{flex:none}
 #views{max-width:44ch;text-overflow:ellipsis}#whole,#whole[hidden]+#opener{margin-left:auto}
 
+/* Following one screen: what goes with it, beside its name. */
+#tools{display:flex;gap:8px;flex:none}#tools button{display:flex;align-items:center;gap:8px;white-space:nowrap}#tools svg{width:14px;height:14px;fill:currentColor;flex:none}#tools .name{display:block;margin:0;padding:0;overflow:visible}
+#watch .wait,#watch.on .go-on{display:none}#watch.on .wait{display:inline}
+.following .areas svg{animation:none}
+
 #stage{grid-area:stage;display:flex;gap:24px;padding:4px 16px 0;overflow:hidden;position:relative}
 figure{margin:0;flex:1;display:flex;flex-direction:column;gap:8px;height:100%}
 figcaption{font-size:14px;line-height:1.35;color:var(--soft);display:flex;align-items:center;justify-content:center;gap:4px 14px;min-height:42px;flex:none;text-align:center}
@@ -156,6 +161,7 @@ footer{grid-area:bar;padding:4px 16px max(6px,env(safe-area-inset-bottom));displ
 /* A dropped frame sinks out of the film, struck through. */
 .dropped .cell{transform:translateY(7px);opacity:.4}.dropped::after{content:"";top:calc(50% + 5px);background:var(--drop)}
 .now{z-index:1}.now .cell{box-shadow:0 0 0 2px var(--stage),0 0 0 4px var(--ink)}.now.stub .cell{left:calc(50% - 14px);right:calc(50% - 14px);background:var(--ink)}
+.held:not(.now) .cell{box-shadow:0 0 0 2px var(--stage),0 0 0 4px var(--soft)}.held:not(.now){z-index:1}
 .frame b{position:absolute;top:calc(100% + 9px);left:50%;transform:translateX(-50%);font-weight:400;font-size:13px;line-height:16px;color:var(--soft);white-space:nowrap;font-variant-numeric:tabular-nums}
 .frame:is(.now,.new) b{color:var(--ink);font-weight:600}
 /* From the step on show to each later one that changed the same lines. */
@@ -238,6 +244,7 @@ dialog{border:0;padding:0;width:100vw;height:100vh;max-width:none;max-height:non
  #set{width:auto;margin:0;padding:0 6px 8px;flex-direction:row;gap:6px;overflow:auto hidden;touch-action:pan-x}
  #set button{display:flex;align-items:center;min-height:36px;padding:0 10px 0 4px;background:var(--fill);border-radius:8px}#set .thumb{width:40px;height:28px;margin:0;flex:none}
  #set .name{display:block;white-space:nowrap;margin:0;padding:0 0 0 8px}#set [aria-current=true]{background:var(--raised)}#set [aria-current=true] .thumb{box-shadow:var(--edge)}#set .clip::after{width:18px;height:18px}
+ #set #tools{gap:6px}#set #tools button{padding:0 12px 0 10px;gap:0;color:var(--ink)}#pick #tools{flex:1}#pick #tools button{flex:1;min-height:44px;justify-content:center;font-weight:600}
  /* The words and the buttons share a row, so that the picture gets the height. */
  figcaption{min-height:44px}figcaption:has(.swap){display:flex;padding-left:6px}figcaption:has(.swap)>:first-child{flex:1;text-align:left;text-wrap:pretty}
  #scrub{height:78px}
@@ -255,4 +262,5 @@ dialog{border:0;padding:0;width:100vw;height:100vh;max-width:none;max-height:non
  /* The small pictures stand beside the big one, without their names. */
  #set{width:58px;padding:6px 0 6px 8px;flex-direction:column;overflow:hidden auto;touch-action:pan-y}
  #set button{padding:4px;justify-content:center}#set .name{position:absolute;opacity:0;pointer-events:none;width:1px}
+ #set #tools{flex-direction:column}#set #tools button{padding:4px}
 }

@@ -28,7 +28,7 @@ function quiet() {
   return !busy() && fresh.branch === run.branch && (document.hidden || !newest || (now - shownAt < 5000 && touched < shownAt) || (waiting() && now - touched > 30000))
 }
 function update(go) {
-  const put = { go: go ?? (waiting() && newest ? 'next' : null), at: cur(), sha: steps[cur()].sha, all: atAll(), view: follow ? null : view.id, picture: onShow(), cut: $('stage').cut, scroll: $('side').scrollTop,
+  const put = { go: go ?? (waiting() && newest ? 'next' : null), at: cur(), sha: steps[cur()].sha, all: atAll(), view: follow ? null : view.id, held: steps[held]?.sha, picture: onShow(), cut: $('stage').cut, scroll: $('side').scrollTop,
     open: [...$('side').querySelectorAll('details[open]>summary')].map((e) => e.textContent), mark: $('mark').checked, only: $('only').checked, mode: $('mode').value, undone }
   try { if (fresh.branch === run.branch && newest) sessionStorage.setItem(PLACE, JSON.stringify(put)) } catch {}
   location.reload()
@@ -42,7 +42,7 @@ function putBack() {
   $('mode').value = was.mode
   if ($('mark').checked !== was.mark) $('mark').click()
   $('only').checked = was.only
-  if (was.view) { view = run.views.find((v) => v.id === was.view) ?? view; follow = view.id !== was.view }
+  if (was.view) { view = run.views.find((v) => v.id === was.view) ?? view; follow = view.id !== was.view; held = was.held ? steps.findIndex((s) => s.sha === was.held) : -1 }
   const same = steps.findIndex((s) => was.sha && s.sha === was.sha), first = steps.findIndex((s) => unseen.has(s.sha)), next = was.go === 'new' ? first : was.go ? nextLeft(same) : -1
   stayed = true
   reorder()
