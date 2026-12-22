@@ -13,6 +13,9 @@ dropped = new Set([...dropped].filter((sha) => steps.some((s) => s.sha === sha &
 
 const label = (s) => s.kind === 'start' ? 'Start' : s.kind === 'round' ? 'Round ' + s.n : s.kind === 'merge' ? 'Merge' : s.kind === 'revert' ? 'Taken out' : 'Extra commit'
 
+// Whether two pictures differ in a way somebody can see: something new, gone or moved.
+const any = (found) => found.boxes.length + found.gone.length + found.moved.length > 0
+
 // Per view: which step's picture is on screen at each step, and which steps changed it. A picture that only
 // differs in ways nobody can see (no areas) is not a change.
 for (const v of run.views) {
@@ -23,7 +26,7 @@ for (const v of run.views) {
     if (f) {
       const old = v.before?.[i] ?? v.frames[seen]
       const found = old && run.changes[old.hash + ' ' + f.hash]
-      hit = last < 0 || (f.hash !== v.frames[seen].hash && !(found && !v.own && !found.boxes.length))
+      hit = last < 0 || (f.hash !== v.frames[seen].hash && !(found && !v.own && !any(found)))
       v.prev[i] = last
       v.areas[i] = !v.own || v.before?.[i] ? found ?? null : null
       v.gap[i] = seen >= 0 && steps.slice(seen + 1, i).some((s) => s.kind === 'round')
@@ -45,7 +48,7 @@ const changed = steps.map((s, i) => {
   const lead = fixed.find((v) => size(v) >= most / 2)
   const rest = fixed.filter((v) => v !== lead).sort((a, b) => size(b) - size(a))
   const list = lead ? [lead, ...rest] : []
-  return most < .02 || lead.gap[i] ? [...own, ...list] : [...list, ...own]
+  return most < .004 || lead.gap[i] ? [...own, ...list] : [...list, ...own]
 })
 const leads = []
 steps.forEach((_, i) => leads.push(changed[i][0] ?? leads[i - 1] ?? run.views[0]))
@@ -66,33 +69,66 @@ const image = (src) => {
   return cache.get(src)
 }
 
-// A picture with the places that changed outlined. When most of it changed, outlines would only be in the way.
+// Most of it changed: outlines would only be in the way.
 const spread = (found) => !found || found.area > .5 || found.boxes.some(([, , w, h]) => w * h > .5)
-function shot(frame, found, img, old) {
-  if (!frame.w) return img
-  const box = el('span', { className: 'shot' }, img), tall = old ? Math.max(frame.h, old.h * frame.w / old.w) : frame.h
-  box.style.setProperty('--w', frame.w); box.style.setProperty('--h', tall)
-  if (old) box.append(el('span', { className: 'old' }, el('img', { src: old.src, alt: '', draggable: false })))
-  if (spread(found) || !found.boxes.length) return box
-  const hole = ([x, y, w, h]) => 'M' + x + ' ' + y + 'h' + w + 'v' + h + 'h' + -w + 'z'
-  const marks = el('span', { className: 'areas' })
-  marks.style.height = frame.h / tall * 100 + '%'
-  marks.innerHTML = '<svg viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true"><path fill="#777" fill-rule="evenodd" d="M0 0h1v1h-1z' + found.boxes.map(hole).join('') + '"/></svg>'
-  for (const at of found.boxes) {
+// The place that tells most about a change, and whether it is one in the old picture, where something was taken away.
+function mainPlace(found) {
+  const size = (b) => b ? b[2] * b[3] : 0, now = found?.boxes[0], old = found?.gone[0]
+  return size(old) > size(now) * 2 ? { at: old, gone: true } : { at: now ?? found?.moved[0] }
+}
+// Outlines over a picture: "new" ones belong to the new picture, "past" ones to the old, "slid" is for a step that only moved things.
+function outline(kind, places, height) {
+  const marks = el('span', { className: 'areas ' + kind }), hole = ([x, y, w, h]) => 'M' + x + ' ' + y + 'h' + w + 'v' + h + 'h' + -w + 'z'
+  marks.style.height = height
+  if (kind === 'new') marks.innerHTML = '<svg viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true"><path fill="#777" fill-rule="evenodd" d="M0 0h1v1h-1z' + places.map(hole).join('') + '"/></svg>'
+  for (const at of places) {
     const i = el('i')
     ;['left', 'top', 'width', 'height'].forEach((k, n) => { i.style[k] = at[n] * 100 + '%' })
     marks.append(i)
   }
-  box.append(marks)
+  return marks
+}
+// A picture with outlines: on the new one what is new, on the old one what was changed or taken away. What only moved has none.
+function shot(frame, found, img, old, past) {
+  if (!frame.w) return img
+  const box = el('span', { className: 'shot' }, img), tall = old ? Math.max(frame.h, old.h * frame.w / old.w) : frame.h
+  box.style.setProperty('--w', frame.w); box.style.setProperty('--h', tall)
+  if (old) box.append(el('span', { className: 'old' }, el('img', { src: old.src, alt: '', draggable: false })))
+  if (spread(found)) return box
+  const { boxes, gone, was, moved } = found, height = (h) => h / tall * 100 + '%'
+  if (!past && boxes.length) box.append(outline('new', boxes, height(frame.h)))
+  if (!past && !boxes.length && !gone.length) box.append(outline('slid', moved.slice(0, 6), height(frame.h)))
+  if (old || past) box.append(outline('past', [...gone, ...was], height((old ?? frame).h * (old ? frame.w / old.w : 1))))
+  if (old && old.w === frame.w) { box.moves = moved; box.now = frame }
   return box
 }
-function figure(frame, found, alt, old, ...caption) {
+// Flipping: what only moved glides from its old place to its new one, while the rest fades from one picture to the other.
+function glide(root, to) {
+  const box = root.querySelector('.shot'), old = box?.querySelector('.old')
+  box?.querySelector('.glide')?.remove()
+  box?.classList.remove('gliding')
+  old?.getAnimations().forEach((a) => a.cancel())
+  if (!box?.moves?.length || matchMedia('(prefers-reduced-motion:reduce)').matches) return
+  const time = { duration: 420, easing: 'cubic-bezier(.4,0,.2,1)', direction: to ? 'reverse' : 'normal' }
+  const layer = el('span', { className: 'glide' })
+  layer.style.height = box.now.h / parseFloat(box.style.getPropertyValue('--h')) * 100 + '%'
+  old.animate([{ clipPath: 'inset(0)', opacity: 1 }, { clipPath: 'inset(0)', opacity: 0 }], time).onfinish = () => { layer.remove(); box.classList.remove('gliding') }
+  box.classList.add('gliding')
+  for (const [x, y, w, h, dx, dy] of box.moves) {
+    const piece = el('span')
+    piece.style.cssText = 'left:' + x * 100 + '%;top:' + y * 100 + '%;width:' + w * 100 + '%;height:' + h * 100 + '%;background:url("' + box.now.src + '") ' + (w < 1 ? x / (1 - w) * 100 : 0) + '% ' + (h < 1 ? y / (1 - h) * 100 : 0) + '%/' + 100 / w + '% ' + 100 / h + '%'
+    piece.animate([{ transform: 'translate(' + -dx / w * 100 + '%,' + -dy / h * 100 + '%)' }, { transform: 'none' }], time)
+    layer.append(piece)
+  }
+  old.after(layer)
+}
+function figure(frame, found, alt, old, past, ...caption) {
   const img = image(frame.src)
   img.alt = alt
   const b = el('button', { className: 'pic', title: 'Open full size' })
-  b.onclick = () => zoom(frame.src, false, frame, found, old)
+  b.onclick = () => zoom(frame.src, false, frame, found, old, past)
   // The button lies inside the picture's box, so the divider can sit beside it.
-  const box = shot(frame, found, img, old)
+  const box = shot(frame, found, img, old, past)
   if (box === img) b.append(img)
   else { b.append(...box.childNodes); box.append(b) }
   return el('figure', {}, el('div', { className: 'room' }, box === img ? b : box), el('figcaption', {}, ...caption))
@@ -155,6 +191,14 @@ function beforeAt(v, i) {
   return own ? [own, 'Before ' + label(steps[i]).toLowerCase()] : p >= 0 ? [v.frames[p], 'Before: ' + label(steps[p]).toLowerCase()] : [null]
 }
 
+// In words, for the caption: new or changed, gone, or only moved.
+function sayChange(found) {
+  const n = found.boxes.length, g = found.gone.length, places = (k) => k + (k === 1 ? ' place' : ' places')
+  if (spread(found)) return 'Most of it changed'
+  if (!n && !g) return 'Nothing new here, things only moved'
+  return (n ? 'New or changed in ' + places(n) + (g ? ', gone from ' + g : '') : 'Taken away from ' + places(g)) + (found.moved.reduce((sum, [, , w, h]) => sum + w * h, 0) > .02 ? '. The rest only moved' : '')
+}
+
 function drawStage(flipped = 0) {
   const i = cur(), shown = view.at[i], stage = $('stage'), others = changed[i].filter((v) => v !== view)
   let more = null
@@ -167,11 +211,10 @@ function drawStage(flipped = 0) {
   const frame = view.frames[shown], mode = $('mode').value, hit = i > 0 && shown === i, name = view.name + ', '
   const found = hit && mode !== 'start' ? view.areas[i] : null
   const since = hit && view.gap[i] ? ' since ' + label(steps[view.prev[i]]).toLowerCase() : ''
-  const places = (n) => 'Changed in ' + n + (n === 1 ? ' place' : ' places')
   const what = !i ? 'Start'
     : !hit ? !view.frames[i] ? 'No screenshot at this step. Showing ' + label(steps[shown]).toLowerCase()
       : (changed[i].length ? 'This view did not change' : 'No view changed at this step') + '. Same as ' + label(steps[shown]).toLowerCase()
-    : found?.boxes.length ? (spread(found) ? 'Most of it changed' : places(found.boxes.length)) + (view.own ? '' : since)
+    : found && any(found) ? sayChange(found) + (view.own ? '' : since)
     : view.own ? 'Other rounds may show another screen'
     : view.prev[i] < 0 ? 'First screenshot of this view' : 'Changed' + since
   let left = null, leftCaption
@@ -183,23 +226,23 @@ function drawStage(flipped = 0) {
   const inPlace = left && alike(frame, left), says = el('span', {}, el('span', { className: 'name', textContent: view.name + '. ' }), what)
   stage.two = mode !== 'one' && !!left && (!inPlace || roomForTwo(frame))
   const alt = name + label(steps[shown])
-  if (stage.two) stage.replaceChildren(figure(left, null, name + leftCaption, null, leftCaption), figure(frame, found, alt, inPlace ? left : null, says, more))
+  if (stage.two) stage.replaceChildren(figure(left, found, name + leftCaption, null, true, leftCaption), figure(frame, found, alt, inPlace ? left : null, false, says, more))
   else if (left && mode !== 'one') {
-    const now = figure(frame, found, alt, left, says, more)
+    const now = figure(frame, found, alt, left, false, says, more)
     divide(now, mode === 'start' ? 'Start' : 'Before', mode === 'start' ? 'Now' : 'After', leftCaption)
     stage.replaceChildren(now)
     // The divider starts in the middle of the biggest change, so both sides of it show at once.
-    const [x, , w] = found?.boxes[0] ?? [0, 0, 1]
+    const [x, , w] = mainPlace(found).at ?? [0, 0, 1]
     stage.cut = Math.max(.1, Math.min(.9, x + w / 2))
   } else {
     const turn = (to) => {
-      if (inPlace) return setCut(stage, to)
+      if (inPlace) { if (to !== stage.cut) glide(stage, to); return setCut(stage, to) }
       const at = document.activeElement?.closest?.('.swap') && document.activeElement.value
       drawStage(to)
       if (at) stage.querySelector('.swap [value=' + at + ']').focus()
     }
     const other = flipped && !inPlace
-    stage.replaceChildren(figure(other ? left : frame, other ? null : found, other ? name + leftCaption : alt, inPlace ? left : null, says, left && swap(stage, leftCaption, turn), more))
+    stage.replaceChildren(figure(other ? left : frame, other ? null : found, other ? name + leftCaption : alt, inPlace ? left : null, false, says, left && swap(stage, leftCaption, turn), more))
   }
   setCut(stage, stage.cut)
   for (const d of [1, -1, 2]) { const j = order[pos + d], v = j >= 0 && viewAt(j), n = v ? v.at[j] : -1; if (n >= 0) image(v.frames[n].src) }
@@ -312,11 +355,12 @@ const boardOpen = () => !$('board').hidden
 // The part of a picture to show in a card, as [left, top, width] in shares of the picture's width.
 function closeUp(frame, found) {
   const tall = frame.h / frame.w, inside = (at, size) => Math.max(0, Math.min(size, at))
-  if (!found?.boxes.length) return [0, 0, 1]
-  // All the places together when they are near each other, else the biggest one.
-  const edge = (pick, at) => pick(...found.boxes.map(at)), left = edge(Math.min, (b) => b[0]), up = edge(Math.min, (b) => b[1])
+  const main = mainPlace(found)
+  if (!main.at) return [0, 0, 1]
+  // All the new places together when they are near each other, else the one that tells most.
+  const near = main.gone || !found.boxes.length ? [main.at] : found.boxes, edge = (pick, at) => pick(...near.map(at)), left = edge(Math.min, (b) => b[0]), up = edge(Math.min, (b) => b[1])
   const all = [left, up, edge(Math.max, (b) => b[0] + b[2]) - left, edge(Math.max, (b) => b[1] + b[3]) - up]
-  const [x, y, w, h] = Math.max(all[2], all[3] * tall * 1.6) < .55 ? all : found.boxes[0], top = y * tall, height = h * tall
+  const [x, y, w, h] = Math.max(all[2], all[3] * tall * 1.6) < .55 ? all : main.at, top = y * tall, height = h * tall
   if (spread(found)) return [0, inside(up * tall - .03, Math.max(0, tall - 1 / 1.6)), 1]
   const width = Math.min(1, Math.max(w * 1.2, height * 1.2 * 1.6, tall > 1 ? .8 : .38)), room = width / 1.6
   return [inside(x + w / 2 - width / 2, 1 - width), inside(height > room ? top - room * .06 : top + height / 2 - room / 2, Math.max(0, tall - room)), width]
@@ -338,6 +382,7 @@ function close(i) {
     box.append(el('span', { className: 'old' }, was))
   }
   box.append(el('span', { className: 'tag', textContent: pair ? 'Before' : 'No picture from before' }))
+  if (pair && !spread(v.areas[i]) && mainPlace(v.areas[i]).gone) box.append(el('span', { className: 'tag away', textContent: 'Something here was taken away' }))
   return box
 }
 function makeBoard() {
@@ -474,17 +519,17 @@ function play(on) {
   if (pos === order.length - 1) jump(0)
   timer = setInterval(() => { jump(pos + 1); if (pos === order.length - 1) play(false) }, 1100)
 }
-function zoom(src, video, frame, found, old) {
+function zoom(src, video, frame, found, old, past) {
   play(false)
   const big = $('zoom').querySelector('.big'), img = video ? null : el('img', { src, alt: 'Full size screenshot' })
-  big.replaceChildren(video ? el('video', { src, controls: true, autoplay: true, loop: true }) : frame ? shot(frame, found, img, old) : img)
+  big.replaceChildren(video ? el('video', { src, controls: true, autoplay: true, loop: true }) : frame ? shot(frame, found, img, old, past) : img)
   $('zoom').turn = null
-  $('bigswap').replaceChildren(...(old ? [swap($('zoom'), 'Switch between before and after', (to) => setCut($('zoom'), to))] : []))
+  $('bigswap').replaceChildren(...(old ? [swap($('zoom'), 'Switch between before and after', (to) => { if (to !== $('zoom').cut) glide($('zoom'), to); setCut($('zoom'), to) })] : []))
   setCut($('zoom'), old && $('stage').cut === 1 ? 1 : 0)
   $('size').hidden = !!video
   $('zoom').showModal()
   // Full size opens at the biggest change, not at the top corner.
-  const mark = big.querySelector('.areas i')
+  const mark = big.querySelector('.areas' + (frame && !past && mainPlace(found).gone ? '.past' : '') + ' i')
   if (mark && !document.body.classList.contains('plain')) mark.scrollIntoView({ block: mark.offsetHeight > big.clientHeight - 80 ? 'start' : 'center', inline: 'center' })
 }
 const fit = (on) => { $('zoom').classList.toggle('fit', on); $('size').textContent = on ? 'Actual size' : 'Fit width' }

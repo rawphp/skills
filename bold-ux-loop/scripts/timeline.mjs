@@ -103,7 +103,7 @@ if (shots.size) {
 }
 
 // --- where each picture changed --- (answers from the last build are reused: only new pictures cost time)
-const COMPARED = 1 // raise it when changes.mjs gives different answers
+const COMPARED = 4 // raise it when changes.mjs gives different answers
 const out = join(loop, 'timeline.html')
 let last = null
 try { last = JSON.parse(readFileSync(out, 'utf8').match(/^const run = (.*)$/m)[1]) } catch {}

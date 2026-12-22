@@ -27,7 +27,7 @@ export const data = (loop) => JSON.parse(readFileSync(join(loop, 'timeline.html'
 export function png(w, h, ...blocks) {
   const raw = Buffer.alloc((w * 3 + 1) * h, 255)
   for (let y = 0; y < h; y++) raw[y * (w * 3 + 1)] = 0
-  for (const [x, y, bw, bh, grey] of blocks) for (let v = y; v < y + bh; v++) raw.fill(grey, v * (w * 3 + 1) + 1 + x * 3, v * (w * 3 + 1) + 1 + (x + bw) * 3)
+  for (const [x, y, bw, bh, grey] of blocks) for (let v = y; v < Math.min(h, y + bh); v++) raw.fill(grey, v * (w * 3 + 1) + 1 + x * 3, v * (w * 3 + 1) + 1 + (x + bw) * 3)
   // Rows stored as the difference from the row above, as real screenshots are.
   for (let y = h - 1; y > 0; y--) { const at = y * (w * 3 + 1); raw[at] = 2; for (let i = 1; i <= w * 3; i++) raw[at + i] -= raw[at + i - w * 3 - 1] }
   const chunk = (type, body) => {
@@ -37,4 +37,16 @@ export function png(w, h, ...blocks) {
   }
   const head = Buffer.alloc(13); head.writeUInt32BE(w); head.writeUInt32BE(h, 4); head[8] = 8; head[9] = 2
   return Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), chunk('IHDR', head), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))])
+}
+
+// Blocks for png() that look like lines of text, 20 px apart: the same seed always gives the same lines.
+export function lines(seed, x, y, w, count) {
+  const out = []
+  for (let l = 0; l < count; l++) for (let u = 0; u < w - 9;) {
+    seed = (seed * 48271 + 11) % 2147483647
+    const wide = 2 + seed % 5, tall = 5 + (seed >> 4) % 8
+    out.push([x + u, y + l * 20 + 12 - tall, wide, tall, (seed >> 8) % 90])
+    u += wide + 2 + (seed >> 6) % 3
+  }
+  return out
 }

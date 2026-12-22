@@ -1,10 +1,13 @@
 // Where two screenshots differ, worked out at build time: a page opened from disk may not read pixels.
-// changedAreas(chains) -> { "<old hash> <new hash>": { area, boxes: [[x, y, w, h]] } | null }
-// area and boxes are shares of the picture (0 to 1). null: the two can't be compared (other width, not a plain PNG).
+// changedAreas(chains) -> { "<old hash> <new hash>": { area, boxes, gone, was, moved } | null }
+// boxes: places in the new picture with something new or changed. gone: places in the old one whose content was taken
+// away; was: places in the old one whose content was changed. moved: blocks that only went somewhere else (moves.mjs).
+// All are shares of the picture (0 to 1). null: the two can't be compared (other width, not a plain PNG).
 import { readFileSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
 import { Worker, isMainThread, parentPort } from 'node:worker_threads'
 import { inflateSync } from 'node:zlib'
+import { greyOf, sortOut } from './moves.mjs'
 
 const CHANNELS = { 0: 1, 2: 3, 4: 2, 6: 4 }
 const COLUMNS = 96 // cells across a picture
@@ -43,43 +46,65 @@ export function decode(bytes) {
 
 export function compare(a, b) {
   if (!a || !b || a.w !== b.w) return null
-  const cell = Math.max(4, Math.round(b.w / COLUMNS)), cols = Math.ceil(b.w / cell), rows = Math.ceil(b.h / cell)
+  const cell = Math.max(4, Math.round(b.w / COLUMNS)), cols = Math.ceil(b.w / cell), rows = Math.ceil(Math.max(a.h, b.h) / cell)
   const grid = new Uint8Array(cols * rows), colours = a.n < 3 || b.n < 3 ? 1 : 3
-  for (let y = 0; y < b.h; y++) {
+  for (let y = 0; y < Math.max(a.h, b.h); y++) {
     const line = Math.floor(y / cell) * cols, from = y * b.w * b.n, old = y * a.w * a.n
-    if (y >= a.h) { grid.fill(1, line, line + cols); continue } // the page grew
+    if (y >= a.h || y >= b.h) { grid.fill(1, line, line + cols); continue } // the page grew or shrank
     if (a.n === b.n && a.px.compare(b.px, from, from + b.w * b.n, old, old + a.w * a.n) === 0) continue
     for (let x = 0; x < b.w; x++) {
       const p = old + x * a.n, q = from + x * b.n
       for (let c = 0; c < colours; c++) if (Math.abs(a.px[p + c] - b.px[q + c]) > 12) { grid[line + Math.floor(x / cell)] = 1; break }
     }
   }
-  const boxes = areas(grid, cols, rows)
-  const share = (v, total) => +Math.min(1, v * cell / total).toFixed(4)
+  if (!grid.includes(1)) return { area: 0, boxes: [], gone: [], was: [], moved: [] }
+  const { fresh, gone, moves } = sortOut(greyOf(a), greyOf(b), grid, cell, cols)
+  const short = (v) => +v.toFixed(4)
+  const share = ([l, t, r, d], { w, h }) => { const x = short(l * cell / w), y = short(t * cell / h); return [x, y, short(Math.min(1, (r + 1) * cell / w) - x), short(Math.min(1, (d + 1) * cell / h) - y)] }
+  // Plain cells are only new when nothing went from there: an empty spot is what a gone thing leaves behind.
+  const has = (list, cells) => cells.some((at) => list[at] === 2)
+  let news = areas(fresh, cols, rows, (cells) => has(fresh, cells) || !has(gone, cells))
+  const olds = areas(gone, cols, rows, (cells) => has(gone, cells)).filter((p) => size(p) > 6 || !news.length || size(p) > size(news[0]) * .02)
+  // Every difference is plain, or in colour alone.
+  if (!news.length && !olds.length && !moves.length) news = areas(grid, cols, rows)
+  // Old content whose place, or the place it would have moved to, now holds something new was changed, not taken away.
+  const shifts = [0, ...new Set(moves.filter((m) => !m.dx).map((m) => m.dy / cell))]
+  const overlap = (p, q, dy) => Math.max(0, Math.min(p[2], q[2]) - Math.max(p[0], q[0]) + 1) * Math.max(0, Math.min(p[3] + dy, q[3]) - Math.max(p[1] + dy, q[1]) + 1)
+  const replaced = (p) => shifts.some((dy) => news.reduce((n, q) => n + overlap(p, q, dy), 0) > size(p) * .3)
+  const inside = (at) => { const x = at % cols, y = (at - x) / cols; return news.some(([l, t, r, d]) => x >= l && x <= r && y >= t && y <= d) }
   return {
-    area: +(grid.reduce((n, v) => n + v, 0) / grid.length).toFixed(4),
-    boxes: boxes.map(([l, t, r, d]) => { const x = share(l, b.w), y = share(t, b.h); return [x, y, +(share(r + 1, b.w) - x).toFixed(4), +(share(d + 1, b.h) - y).toFixed(4)] }),
+    area: short(grid.reduce((n, _, at) => n + (gone[at] === 2 || (fresh[at] && inside(at))), 0) / grid.length),
+    boxes: news.map((box) => share(box, b)),
+    gone: olds.filter((box) => !replaced(box)).map((box) => share(box, a)),
+    was: olds.filter(replaced).map((box) => share(box, a)),
+    // The biggest blocks that moved, as [x, y, w, h, dx, dy] in the new picture.
+    moved: moves.sort((p, q) => q.cells.length - p.cells.length).slice(0, 24).map(({ dx, dy, cells }) => {
+      const xs = cells.map((at) => at % cols), ys = cells.map((at) => Math.floor(at / cols))
+      return [...share([Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], b), short(dx / b.w), short(dy / b.h)]
+    }),
   }
 }
 
+const size = (b) => (b[2] - b[0] + 1) * (b[3] - b[1] + 1)
+
 // Changed cells -> a few [left, top, right, bottom] boxes that never overlap, biggest first.
-function areas(grid, cols, rows) {
+function areas(grid, cols, rows, keep = () => true) {
   const boxes = [], seen = new Uint8Array(grid.length)
   for (let start = 0; start < grid.length; start++) {
     if (!grid[start] || seen[start]) continue
-    const box = [cols, rows, 0, 0], todo = [start]
+    const box = [cols, rows, 0, 0], todo = [start], cells = []
     seen[start] = 1
     while (todo.length) {
       const at = todo.pop(), x = at % cols, y = (at - x) / cols
+      cells.push(at)
       box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], y); box[2] = Math.max(box[2], x); box[3] = Math.max(box[3], y)
       for (let v = Math.max(0, y - JOIN); v <= Math.min(rows - 1, y + JOIN); v++) for (let u = Math.max(0, x - JOIN); u <= Math.min(cols - 1, x + JOIN); u++) {
         const next = v * cols + u
         if (grid[next] && !seen[next]) { seen[next] = 1; todo.push(next) }
       }
     }
-    boxes.push(box)
+    if (keep(cells)) boxes.push(box)
   }
-  const size = (b) => (b[2] - b[0] + 1) * (b[3] - b[1] + 1)
   const both = (a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]
   const touch = (a, b) => a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3]
   for (;;) {
@@ -88,7 +113,13 @@ function areas(grid, cols, rows) {
       const c = touch(boxes[i], boxes[j]) ? -1 : size(both(boxes[i], boxes[j])) - size(boxes[i]) - size(boxes[j])
       if (c < cost) { cost = c; best = [i, j] }
     }
-    if (!best || (cost >= 0 && boxes.length <= MOST)) return boxes.sort((a, b) => size(b) - size(a))
+    if (!best || (cost >= 0 && boxes.length <= MOST)) {
+      boxes.sort((a, b) => size(b) - size(a)) // beside a big change, a stray corner or line is only noise
+      return boxes.filter((b) => size(b) > 6 || size(b) > size(boxes[0]) * .02)
+    }
+    // Joining far-off specks would outline what lies between them, so the smallest one goes instead.
+    const least = boxes.reduce((m, b, i) => (size(b) < size(boxes[m]) ? i : m), 0)
+    if (cost > size(boxes[least]) * 4) { boxes.splice(least, 1); continue }
     const [j] = boxes.splice(best[1], 1)
     boxes[best[0]] = both(boxes[best[0]], j)
   }

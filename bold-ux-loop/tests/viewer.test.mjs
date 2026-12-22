@@ -6,7 +6,7 @@ import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { decode } from '../scripts/changes.mjs'
-import { makeRun, node, png } from './made-up.mjs'
+import { data, lines, makeRun, node, png } from './made-up.mjs'
 
 const skip = !process.env.PLAYWRIGHT_DIR
 let browser, url
@@ -70,7 +70,7 @@ test('a picked view stays put until What changed is chosen again', { skip }, asy
   await page.locator('#follow').click()
   assert.equal(await shown(page), 'Basket')
   await page.locator('#mark').uncheck()
-  assert.equal(await page.locator('.areas').isVisible(), false)
+  assert.equal(await page.locator('.areas.new').isVisible(), false)
 })
 
 // How light the page is, 0 to 255, at a place given as shares of a picture.
@@ -149,4 +149,40 @@ test('the whole run shows a close-up of every change, and drops from there', { s
   assert.match(await page.locator('#side h2').textContent(), /Round title 3/)
   await page.keyboard.press('ArrowLeft')
   assert.equal(await page.locator('#drop').getAttribute('aria-pressed'), 'true', 'the same choice in both places')
+})
+
+// Two rounds on one view: 1 slips a banner in above a list, 2 takes the banner out again.
+test('what is new is outlined, what went is dashed on the old picture, and what moved glides', { skip }, async () => {
+  const { repo, loop, commit, base } = makeRun()
+  const sha = [base, commit('1.txt', 'x', 'round 1'), commit('2.txt', 'x', 'round 2')]
+  const list = (y) => lines(1, 96, y, 400, 8), without = png(960, 600, ...list(120)), withIt = png(960, 600, ...lines(3, 96, 120, 400, 4), ...list(240))
+  ;[without, withIt, without].forEach((bytes, i) => { mkdirSync(join(loop, 'frames', sha[i]), { recursive: true }); writeFileSync(join(loop, 'frames', sha[i], 'home.png'), bytes) })
+  writeFileSync(join(loop, 'views.mjs'), `export default { repo: ${JSON.stringify(repo)}, branch: 'ux/bold-loop', base: '${base}', views: [{ id: 'home', name: 'Home' }] }`)
+  writeFileSync(join(loop, 'LOG.md'), `# Loop\n\n## 1: Banner in\nCommit ${sha[1]}.\nWhat.\n\n## 2: Banner out\nCommit ${sha[2]}.\nWhat.\n`)
+  assert.equal(node('timeline.mjs', loop).status, 0)
+  // An answer kept from an older build has no places for gone and moved, so a rebuild must work it out again.
+  const file = join(loop, 'timeline.html'), old = JSON.stringify({ ...data(loop), compared: 1, changes: Object.fromEntries(Object.keys(data(loop).changes).map((k) => [k, { area: 1, boxes: [] }])) })
+  writeFileSync(file, `const run = ${old}\n`)
+  assert.equal(node('timeline.mjs', loop).status, 0)
+
+  const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage()
+  page.on('pageerror', (e) => { throw e })
+  await page.goto(pathToFileURL(file).href)
+  await page.keyboard.press('ArrowRight')
+  assert.equal(await page.locator('.new i').count(), 1)
+  await page.waitForTimeout(500) // the outline lands
+  const picture = await page.locator('#stage .shot').boundingBox(), mark = await page.locator('.new i').boundingBox()
+  assert.ok(Math.abs((mark.y - picture.y) / picture.height - .2) < .04 && mark.height / picture.height < .2, 'around the banner, not the list under it')
+  assert.match(await page.locator('figcaption').textContent(), /New or changed in 1 place\. The rest only moved/)
+  await page.keyboard.press('b')
+  assert.ok(await page.locator('.glide span').count() >= 1, 'the list is on its way')
+  await page.waitForFunction(() => !document.querySelector('.glide'))
+
+  await page.keyboard.press('ArrowRight')
+  assert.match(await page.locator('figcaption').textContent(), /Taken away from 1 place/)
+  assert.equal(await page.locator('.new i').count(), 0)
+  assert.equal(await page.locator('.past i').count(), 1)
+  await page.keyboard.press('w')
+  assert.equal(await page.locator('.away').isVisible(), true, 'the card says something was taken away')
+  await page.context().close()
 })

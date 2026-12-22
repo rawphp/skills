@@ -80,7 +80,7 @@ test('the build says where a picture changed, and reuses its answers', () => {
   for (const [sha, picture] of shots) { mkdirSync(join(loop, 'frames', sha), { recursive: true }); writeFileSync(join(loop, 'frames', sha, 'home.png'), picture) }
   const build = () => { const r = node('timeline.mjs', loop, '--repo', join(loop, '../app'), '--branch', 'ux/bold-loop', '--base', base); assert.equal(r.status, 0, r.stderr); return data(loop) }
   const d = build(), f = d.views[0].frames, between = (a, b) => d.changes[`${f[a].hash} ${f[b].hash}`]
-  assert.deepEqual(between(0, 1), { area: 0.0125, boxes: [[0.5, 0.5, 0.125, 0.1]] })
+  assert.deepEqual(between(0, 1), { area: 0.0125, boxes: [[0.5, 0.5, 0.125, 0.1]], gone: [], was: [], moved: [] })
   assert.deepEqual(between(1, 2).boxes, [], 'a shade nobody can see is not a change')
   assert.deepEqual(between(2, 3).boxes, [[0, 0.75, 1, 0.25]], 'the page grew at the bottom')
 
