@@ -123,3 +123,30 @@ test('before and after share one full-width picture with a divider to drag', { s
   await page.setViewportSize({ width: 1280, height: 420 })
   await page.waitForFunction(() => document.querySelectorAll('#stage figure').length === 2) // side by side when that costs no size
 })
+
+test('the whole run shows a close-up of every change, and drops from there', { skip }, async () => {
+  const page = await open(1)
+  await page.keyboard.press('w')
+  const card = (n) => page.locator('#board li').filter({ hasText: `Round title ${n}` })
+  assert.equal(await page.locator('#board li').count(), 4)
+  assert.equal(await page.evaluate(() => document.activeElement.closest('li').textContent.includes('Round title 1')), true, 'starts on the step you were at')
+
+  // Round 1's change covers 10% of the picture's width; the card must show it much larger, and in view.
+  const close = card(1).locator('.close'), box = await close.boundingBox(), whole = await close.locator('img').first().boundingBox()
+  assert.ok(whole.width > box.width * 2, 'zoomed in')
+  const at = [(whole.x + whole.width * .15 - box.x) / box.width, (whole.y + whole.height * .15 - box.y) / box.height]
+  assert.equal(await light(page, box, ...at), 0, 'the block round 1 added is in the close-up')
+  await page.keyboard.press('b')
+  assert.equal(await light(page, box, ...at), 255, 'and gone in the picture from before')
+
+  await page.keyboard.press('ArrowRight'); await page.keyboard.press('d')
+  await card(4).getByRole('button', { name: /^Drop/ }).click()
+  assert.match(await page.locator('#dropsum').textContent(), /round 2, round 4/)
+  await card(4).getByRole('button', { name: /^Drop/ }).click()
+
+  await card(3).locator('.open').click()
+  assert.equal(await page.locator('#board').isVisible(), false)
+  assert.match(await page.locator('#side h2').textContent(), /Round title 3/)
+  await page.keyboard.press('ArrowLeft')
+  assert.equal(await page.locator('#drop').getAttribute('aria-pressed'), 'true', 'the same choice in both places')
+})

@@ -149,6 +149,12 @@ function nextChanged() {
   ;($('more') ?? $('stage').querySelector('.pic')).focus()
 }
 
+// The picture to hold beside the one taken at step i, and what to call it.
+function beforeAt(v, i) {
+  const own = v.before?.[i], p = v.prev[i]
+  return own ? [own, 'Before ' + label(steps[i]).toLowerCase()] : p >= 0 ? [v.frames[p], 'Before: ' + label(steps[p]).toLowerCase()] : [null]
+}
+
 function drawStage(flipped = 0) {
   const i = cur(), shown = view.at[i], stage = $('stage'), others = changed[i].filter((v) => v !== view)
   let more = null
@@ -172,12 +178,7 @@ function drawStage(flipped = 0) {
   if (mode === 'start') {
     const f = view.frames.findIndex(Boolean)
     if (f !== shown) { left = view.frames[f]; leftCaption = 'First: ' + label(steps[f]).toLowerCase() }
-  } else if (mode === 'before' || hit) {
-    const own = view.before?.[shown]
-    const p = view.prev[shown]
-    if (own) { left = own; leftCaption = 'Before ' + label(steps[shown]).toLowerCase() }
-    else if (p >= 0) { left = view.frames[p]; leftCaption = 'Before: ' + label(steps[p]).toLowerCase() }
-  }
+  } else if (mode === 'before' || hit) [left, leftCaption] = beforeAt(view, shown)
   if (left?.src === frame.src) left = null
   const inPlace = left && alike(frame, left), says = el('span', {}, el('span', { className: 'name', textContent: view.name + '. ' }), what)
   stage.two = mode !== 'one' && !!left && (!inPlace || roomForTwo(frame))
@@ -209,6 +210,7 @@ function prose(text) {
   text.replaceAll('**', '').split(/`([^`\n]+)`/).forEach((t, i) => p.append(i % 2 ? el('code', { textContent: t }) : t))
   return p
 }
+const clashing = (s) => s.blockers.filter((j) => !dropped.has(steps[j].sha))
 const names = (list) => list.map((j) => steps[j].kind === 'round' ? 'round ' + steps[j].n : steps[j].kind === 'merge' ? 'merge ' + steps[j].sha.slice(0, 7) : steps[j].sha.slice(0, 7)).join(', ')
 
 function drawSide() {
@@ -237,7 +239,7 @@ function drawSide() {
     keep.setAttribute('aria-pressed', !off); drop.setAttribute('aria-pressed', off)
     keep.onclick = () => setDrop(s, false); drop.onclick = () => setDrop(s, true)
     out.push(el('div', { id: 'pick' }, keep, drop))
-    const open = s.blockers.filter((j) => !dropped.has(steps[j].sha))
+    const open = clashing(s)
     const clean = !s.clash.length ? 'Comes out cleanly.'
       : open.length ? 'Needs a hand merge: later work changed the same lines or files.'
       : 'Should come out cleanly, since you are dropping the later work it clashed with.'
@@ -302,7 +304,124 @@ function drawViews() {
   if (a < nav.scrollLeft + stuck || a + on.offsetWidth > nav.scrollLeft + nav.clientWidth) nav.scrollLeft = a - stuck
 }
 
+// --- the whole run on one page: a close-up of what each step changed, and Drop beside it ---
+let cards = null // step -> its card, made when the page is first opened
+let lastCard = 0 // the step of the card last focused, to go back to
+const boardOpen = () => !$('board').hidden
+
+// The part of a picture to show in a card, as [left, top, width] in shares of the picture's width.
+function closeUp(frame, found) {
+  const tall = frame.h / frame.w, inside = (at, size) => Math.max(0, Math.min(size, at))
+  if (!found?.boxes.length) return [0, 0, 1]
+  // All the places together when they are near each other, else the biggest one.
+  const edge = (pick, at) => pick(...found.boxes.map(at)), left = edge(Math.min, (b) => b[0]), up = edge(Math.min, (b) => b[1])
+  const all = [left, up, edge(Math.max, (b) => b[0] + b[2]) - left, edge(Math.max, (b) => b[1] + b[3]) - up]
+  const [x, y, w, h] = Math.max(all[2], all[3] * tall * 1.6) < .55 ? all : found.boxes[0], top = y * tall, height = h * tall
+  if (spread(found)) return [0, inside(up * tall - .03, Math.max(0, tall - 1 / 1.6)), 1]
+  const width = Math.min(1, Math.max(w * 1.2, height * 1.2 * 1.6, tall > 1 ? .8 : .38)), room = width / 1.6
+  return [inside(x + w / 2 - width / 2, 1 - width), inside(height > room ? top - room * .06 : top + height / 2 - room / 2, Math.max(0, tall - room)), width]
+}
+function close(i) {
+  const v = changed[i][0], box = el('span', { className: 'close' })
+  if (!v) { box.append(el('span', { className: 'none', textContent: 'No screenshot shows a change here' })); return box }
+  const frame = v.frames[i], [old] = beforeAt(v, i), part = frame.w ? closeUp(frame, v.areas[i]) : [0, 0, 1]
+  const cut = (f, [x, y, w]) => {
+    const img = el('img', { alt: '', loading: 'lazy', decoding: 'async', draggable: false, src: f.src })
+    img.style.cssText = 'width:' + 100 / w + '%;left:' + -x / w * 100 + '%;top:' + -y / w * 160 + '%' + (f.w ? ';aspect-ratio:' + f.w + '/' + f.h : '')
+    return img
+  }
+  const now = cut(frame, part), pair = old && old.src !== frame.src
+  box.append(now)
+  if (pair) {
+    const was = cut(old, alike(frame, old) ? part : [0, 0, 1])
+    now.onload = () => { was.loading = 'eager' } // cut off, so it would never count as near the screen
+    box.append(el('span', { className: 'old' }, was))
+  }
+  box.append(el('span', { className: 'tag', textContent: pair ? 'Before' : 'No picture from before' }))
+  return box
+}
+function makeBoard() {
+  cards = new Map()
+  const big = el('ul', { className: 'cards' }), small = el('ul', { className: 'rest' })
+  steps.forEach((s, i) => {
+    if (!i) return
+    const full = s.kind === 'round' || changed[i].length > 0
+    const open = el('button', { className: 'open' }, full ? close(i) : null, el('span', { className: 'kind', textContent: label(s) }), el('strong', { textContent: s.title }))
+    open.onclick = () => showStep(i)
+    const drop = canDrop(s) ? el('button', { className: 'toss', textContent: 'Drop' }) : null
+    if (drop) {
+      drop.setAttribute('aria-label', 'Drop ' + label(s).toLowerCase() + ': ' + s.title)
+      drop.onclick = () => setDrop(s, !dropped.has(s.sha))
+    }
+    const card = el('li', { className: full ? 'card' : '' }, open, full && s.what ? prose(s.what) : null, el('div', { className: 'choose' }, el('span', { className: 'note' }), drop))
+    card.step = i
+    cards.set(i, card)
+    ;(full ? big : small).append(card)
+  })
+  $('board').replaceChildren(big, ...(small.childElementCount ? [el('h2', { textContent: 'Commits that changed nothing in the screenshots (' + small.childElementCount + ')' }), small] : []))
+  if (!cards.size) return $('board').append(el('p', { className: 'none', textContent: 'No rounds yet. They show up here as the loop ships them.' }))
+  const rounds = steps.filter((s) => s.kind === 'round').length
+  $('boardsum').textContent = rounds + (rounds === 1 ? ' round' : ' rounds') + ', each shown where it changed most'
+  $('boardswap').replaceChildren(swap($('board'), 'Switch every picture between before and after', (to) => {
+    $('board').style.setProperty('--cut', to)
+    $('board').classList.toggle('was', to === 1)
+    setCut($('board'), to)
+    for (const b of $('boardswap').querySelectorAll('button')) b.setAttribute('aria-pressed', (b.value === 'before') === (to === 1))
+  }))
+  $('board').turn(0)
+}
+function markBoard() {
+  for (const [i, card] of cards ?? []) {
+    const s = steps[i], off = dropped.has(s.sha)
+    card.classList.toggle('off', off)
+    card.querySelector('.toss')?.setAttribute('aria-pressed', off)
+    card.querySelector('.note').textContent = canDrop(s) ? clashing(s).length ? 'Needs a hand merge to drop' : 'Comes out cleanly'
+      : s.gone >= 0 ? 'Taken out later in this branch' : !s.sha ? 'This commit is not on ' + run.branch : ''
+  }
+}
+function showBoard(on) {
+  play(false)
+  if (on && !cards) makeBoard()
+  markBoard()
+  for (const id of ['stage', 'side', 'views']) $(id).hidden = on
+  for (const id of ['board', 'boardbar']) $(id).hidden = !on
+  document.documentElement.classList.toggle('whole', on)
+  $('whole').setAttribute('aria-pressed', on); $('steps').setAttribute('aria-pressed', !on)
+}
+function openBoard() {
+  if (boardOpen()) return
+  showBoard(true)
+  lastCard = cur()
+  const card = cards.get(cur()) ?? cards.get(1)
+  card?.scrollIntoView({ block: 'center' })
+  card?.querySelector('.open').focus({ preventScroll: true, focusVisible: true })
+}
+// Back to one step, showing the same picture its card did.
+function showStep(i) {
+  showBoard(false)
+  follow = true
+  if (!order.includes(i)) $('only').checked = false
+  reorder()
+  jump(order.indexOf(i))
+}
+function boardKeys(e) {
+  const list = [...cards.values()], at = list.indexOf(document.activeElement.closest('li')), key = e.key.toLowerCase()
+  if (key === 'w' || key === 'escape') showStep(lastCard)
+  else if (key === 'd' && at >= 0 && canDrop(steps[list[at].step])) { const s = steps[list[at].step]; setDrop(s, !dropped.has(s.sha)); list[at].scrollIntoView({ block: 'nearest' }) } // the drop bar may have covered it
+  else if (key.startsWith('arrow') && list.length) {
+    // Up and down go to the nearest card in the row above or below.
+    const from = list[Math.max(0, at)].getBoundingClientRect(), down = key === 'arrowdown' ? 1 : -1
+    const row = list.map((c) => [c, c.getBoundingClientRect()]).filter(([, r]) => (r.top - from.top) * down > 1)
+      .sort(([, a], [, b]) => (a.top - b.top) * down || Math.abs(a.left - from.left) - Math.abs(b.left - from.left))
+    const to = at < 0 ? list[0] : key === 'arrowleft' ? list[at - 1] : key === 'arrowright' ? list[at + 1] : row[0]?.[0]
+    to?.querySelector('.open').focus({ focusVisible: true, preventScroll: true })
+    to?.scrollIntoView({ block: 'nearest' })
+  } else return
+  e.preventDefault()
+}
+
 function drawDrops() {
+  markBoard()
   const list = steps.filter((s) => dropped.has(s.sha)), total = steps.filter(canDrop).length
   $('dropbar').hidden = !list.length
   $('dropsum').replaceChildren(el('strong', { textContent: 'Dropping ' + list.length }), ' of ' + total + ': ' + list.map((s) => s.kind === 'round' ? 'round ' + s.n : s.sha.slice(0, 7)).join(', '))
@@ -324,6 +443,7 @@ function setDrop(s, off) {
   try { localStorage.setItem(KEY, JSON.stringify([...dropped])) } catch {}
   const focus = document.activeElement?.id
   drawSide(); drawTicks(); drawDrops()
+  $('say').textContent = (off ? 'Dropping ' : 'Keeping ') + label(s).toLowerCase()
   if (focus === 'keep' || focus === 'drop') $(off ? 'drop' : 'keep').focus()
 }
 
@@ -376,7 +496,7 @@ addEventListener('scroll', () => {
 for (const kind of ['wheel', 'touchstart']) addEventListener(kind, () => timer && play(false), { passive: true })
 addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey || /^(SELECT|TEXTAREA)$/.test(e.target.tagName)) return
-  const at = $('zoom').open ? $('zoom') : $('stage')
+  const at = $('zoom').open ? $('zoom') : boardOpen() ? $('board') : $('stage')
   if (e.key.toLowerCase() === 'b' && at.turn) {
     const to = at.cut === 1 ? 0 : 1
     at.turn(to)
@@ -384,8 +504,10 @@ addEventListener('keydown', (e) => {
     return e.preventDefault()
   }
   if ($('zoom').open) return
+  if (boardOpen()) return boardKeys(e)
   const s = steps[cur()], go = { ArrowRight: 1, ArrowDown: 1, PageDown: 1, ArrowLeft: -1, ArrowUp: -1, PageUp: -1 }[e.key]
   if (go) { play(false); jump(pos + go) }
+  else if (e.key.toLowerCase() === 'w') openBoard()
   else if (e.key === 'Home') jump(0)
   else if (e.key === 'End') jump(order.length - 1)
   else if (e.key.toLowerCase() === 'v' && changed[cur()].some((v) => v !== view)) nextChanged()
@@ -394,6 +516,9 @@ addEventListener('keydown', (e) => {
   else return
   e.preventDefault()
 })
+$('whole').onclick = openBoard
+$('steps').onclick = () => boardOpen() && showStep(lastCard)
+$('board').addEventListener('focusin', (e) => { lastCard = e.target.closest('li')?.step ?? lastCard })
 $('prev').onclick = () => { play(false); jump(pos - 1) }
 $('next').onclick = () => { play(false); jump(pos + 1) }
 $('play').onclick = () => play(!timer)
@@ -428,5 +553,5 @@ history.scrollRestoration = 'manual'
 document.title = run.title
 $('title').textContent = run.title
 $('title').title = run.title + ' (' + run.branch + ')'
-drawDrops(); reorder()
+showBoard(false); drawDrops(); reorder()
 }

@@ -12,10 +12,13 @@
 <div id="app">
   <header>
     <h1 id="title"></h1>
+    <span id="mover" class="swap" role="group" aria-label="Show"><button id="steps">Step by step</button><button id="whole" title="Every change on one page (W)">Whole run</button></span>
     <nav id="views" aria-label="Views"></nav>
+    <div id="boardbar" hidden><span class="note" id="boardsum"></span><span id="boardswap"></span></div>
   </header>
   <main id="stage" aria-label="Screenshot"></main>
   <aside id="side"></aside>
+  <section id="board" aria-label="Whole run" hidden></section>
   <footer>
     <div class="controls">
       <button id="prev" aria-label="Back one step">←</button>

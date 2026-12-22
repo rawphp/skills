@@ -1,7 +1,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#fff,#17181a);--ink:light-dark(#17181a,#f1f1ef);--soft:light-dark(#5d6068,#a6a9b0);--line:light-dark(#dcdde1,#33353a);--stage:light-dark(#d5d7dc,#0c0d0e);--on:light-dark(#1f4fd8,#8fb0ff);--on-ink:light-dark(#fff,#10131c);--drop:light-dark(#b3261e,#ff9a90);--mark:#e6007a}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-html{scrollbar-width:none}html::-webkit-scrollbar{display:none}
+html{scrollbar-width:none}html.whole{overflow:hidden}html.whole :is(.controls,#scrub),html.whole footer:has(#dropbar[hidden]){display:none}html.whole #dropbar{margin:0;padding:0;border:0}html::-webkit-scrollbar{display:none}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
 #app{position:fixed;inset:0;display:grid;grid-template:"top top" auto "stage side" minmax(0,1fr) "bar bar" auto / minmax(0,1fr) 360px}
 button,select{font:inherit;color:inherit}
@@ -69,6 +69,32 @@ summary{cursor:pointer}
 #shots img,#shots video{width:100%;height:64px;object-fit:cover;object-position:top;display:block;background:var(--stage)}
 #shots span{display:block;padding:3px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
+#board{grid-area:stage/stage/side/side;overflow-y:auto;overscroll-behavior:contain;background:var(--stage);padding:16px;--cut:0}
+#board ul{list-style:none;margin:0;padding:0}
+#board .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,310px),1fr));gap:16px}
+.card{display:flex;flex-direction:column;background:var(--bg);border-radius:10px;overflow:hidden}
+.open{border:0;border-radius:10px 10px 0 0;padding:0;text-align:left;display:block;width:100%}
+.open:focus-visible{outline:0}#board li:has(.open:focus-visible){outline:3px solid var(--on);outline-offset:2px}.rest li:has(.open:focus-visible){border-radius:8px}
+.close{display:block;position:relative;aspect-ratio:16/10;overflow:hidden;background:var(--stage);border-bottom:1px solid var(--line)}
+.close img{position:absolute;display:block;max-width:none}
+.close .none{position:absolute;inset:0;display:grid;place-items:center;font-size:14px;max-width:none;padding:0 24px;background:var(--bg)}
+.close .tag{position:absolute;left:8px;bottom:8px;z-index:1;padding:2px 10px;border-radius:12px;font-size:13px;background:var(--bg);border:1px solid var(--soft);visibility:hidden}
+#board.was .tag{visibility:visible}
+.open .kind,.open strong{display:block;padding:0 14px}
+.open .kind{padding-top:10px}
+.open strong{font-size:17px;line-height:1.3;text-wrap:balance;overflow-wrap:anywhere}
+.card .prose{margin:6px 14px 0;font-size:14px;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.choose{display:flex;align-items:center;gap:12px;margin-top:auto;padding:10px 14px 12px}
+.choose .note{flex:1;margin:0}
+.choose button{flex:none}.choose button[aria-pressed=true]{background:var(--drop);border-color:var(--drop)}
+.card.off{box-shadow:0 0 0 2px var(--drop)}.off strong{text-decoration:line-through;text-decoration-color:var(--drop)}.off .close>*{opacity:.35}
+#board h2{font-size:15px;margin:24px 0 8px}
+.rest{background:var(--bg);border-radius:10px}.rest li{display:flex;align-items:center;border-top:1px solid var(--line)}.rest li:first-child{border:0}
+.rest .open{flex:1;padding:10px 0;border-radius:10px}.rest .open .kind{padding-top:0}.rest .open strong{font-size:15px;font-weight:400}
+.rest .choose{margin:0}.rest .choose .note{text-align:right}
+#boardbar{flex:1;display:flex;align-items:center;justify-content:space-between;gap:8px 16px}#boardbar .note{margin:0;font-size:14px}
+#mover,#boardswap{flex:none}
+
 footer{grid-area:bar;border-top:1px solid var(--line);padding:10px 16px max(10px,env(safe-area-inset-bottom))}
 .controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 #where{font-variant-numeric:tabular-nums;min-width:9ch;text-align:center}
@@ -106,6 +132,8 @@ textarea{width:100%;height:120px;font:13px ui-monospace,monospace}
  #app{grid-template:"top" auto "stage" minmax(0,1fr) "side" minmax(0,34vh) "bar" auto / minmax(0,1fr)}
  aside{border-left:0;border-top:1px solid var(--line);padding-top:12px}
  header{flex-wrap:wrap}header h1{max-width:100%}#views{flex-basis:100%}
+ #board{padding:10px}#boardbar{flex-basis:100%}header h1{flex:1}
+ .rest li{flex-wrap:wrap}.rest .open{flex-basis:100%;padding-bottom:0}.rest .choose{flex:1}.rest .choose .note{text-align:left}
  #stage{padding:10px}.divider>span{bottom:-22px}
  #hint,.controls .grow,figcaption .name{display:none}
  #where{min-width:7ch}#mode{order:-1;flex:1;padding:4px}.controls button{order:-1}#where{order:-1}
