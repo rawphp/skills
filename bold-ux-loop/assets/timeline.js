@@ -254,6 +254,16 @@ function prose(text) {
   text.replaceAll('**', '').split(/`([^`\n]+)`/).forEach((t, i) => p.append(i % 2 ? el('code', { textContent: t }) : t))
   return p
 }
+// The notes sorted at build time: what is new first, then why, then bugs fixed on the way, which a drop takes out too.
+const texts = (list, props) => el('div', props, ...list.map(prose))
+function drawNotes(s) {
+  const { now, why, fixed } = s.notes, all = s.what.replace(/^\s*[-*•]\s+/gm, '').split('\n').filter((l) => l.trim())
+  const part = (name, list) => list.length ? [el('h3', { textContent: name }), texts(list)] : []
+  const out = [texts(now, { id: 'now' }), ...part('Why', why), ...part('Also fixed', fixed)]
+  // Nothing was left out: no need to say it all again.
+  if ([now, why, fixed].flat().join('').length < s.what.length * .9) out.push(el('details', { id: 'notes' }, el('summary', { textContent: 'Full notes' }), texts(all)))
+  return out
+}
 const clashing = (s) => s.blockers.filter((j) => !dropped.has(steps[j].sha))
 const names = (list) => list.map((j) => steps[j].kind === 'round' ? 'round ' + steps[j].n : steps[j].kind === 'merge' ? 'merge ' + steps[j].sha.slice(0, 7) : steps[j].sha.slice(0, 7)).join(', ')
 
@@ -262,7 +272,7 @@ function drawSide() {
   if (cur() === resumed) out.push(el('p', { id: 'resumed', textContent: 'Welcome back. ' + (toDecide.length - left().length) + ' decided, ' + left().length + ' left. This is the next one.' }))
   out.push(el('div', { className: 'kind', textContent: label(s) + (s.date ? ', ' + new Date(s.date).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '') }))
   out.push(el('h2', { textContent: s.kind === 'start' ? 'Before the loop' : s.title }))
-  if (s.what) out.push(prose(s.what))
+  if (s.what) out.push(...drawNotes(s))
   if (canDrop(s)) {
     const open = clashing(s), says = []
     if (s.clash.length && !open.length) says.push('It clashed only with later work you are dropping too.')
@@ -365,6 +375,11 @@ function close(i) {
   if (pair && !spread(v.areas[i]) && mainPlace(v.areas[i]).gone) box.append(el('span', { className: 'tag away', textContent: 'Something here was taken away' }))
   return box
 }
+// A card's words follow its picture: what is new beside after, the old state beside before. Asides in brackets wait for the step.
+const told = ({ now, why }) => {
+  const brief = (list) => prose(list.join(' ').replace(/ \([^()]*\)/g, ''))
+  return el('div', { className: 'told' + (why.length ? ' both' : '') }, brief(now), why.length ? brief(why) : null)
+}
 function makeBoard() {
   cards = new Map()
   const big = el('ul', { className: 'cards' }), small = el('ul', { className: 'rest' })
@@ -378,7 +393,7 @@ function makeBoard() {
       b.setAttribute('aria-label', word + ' ' + label(s).toLowerCase() + ': ' + s.title)
       return b
     }) : []
-    const card = el('li', { className: full ? 'card' : '' }, open, full && s.what ? prose(s.what) : null, el('div', { className: 'choose' }, el('span', { className: 'note' }), ...pick))
+    const card = el('li', { className: full ? 'card' : '' }, open, full && s.what ? told(s.notes) : null, el('div', { className: 'choose' }, el('span', { className: 'note' }), ...pick))
     card.step = i
     cards.set(i, card)
     ;(full ? big : small).append(card)

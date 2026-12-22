@@ -25,7 +25,7 @@ before(async () => {
   })
   writeFileSync(join(loop, 'shots/round-03-before.png'), png(480, 300)); writeFileSync(join(loop, 'shots/round-03-after.png'), png(480, 300, [48, 30, 48, 30, 0]))
   writeFileSync(join(loop, 'views.mjs'), `export default { repo: ${JSON.stringify(repo)}, branch: 'ux/bold-loop', base: '${base}', views: [{ id: 'home', name: 'Home' }, { id: 'basket', name: 'Basket' }, { id: 'dark', name: 'Dark' }] }`)
-  writeFileSync(join(loop, 'LOG.md'), '# Loop\n\n' + [1, 2, 3, 4].map((n) => `## ${n}: Round title ${n}\nCommit ${sha[n]}.\nWhat.\n`).join('\n'))
+  writeFileSync(join(loop, 'LOG.md'), '# Loop\n\n' + [1, 2, 3, 4].map((n) => `## ${n}: Round title ${n}\nCommit ${sha[n]}.\n${n === 1 ? 'The total sat off screen. Now the total is always in view (at the top). Logic in `Basket` (3 tests).\nAlso fixed: a lost coupon.' : 'What.'}\n`).join('\n'))
   const built = node('timeline.mjs', loop)
   assert.equal(built.status, 0, built.stderr + built.stdout)
   url = pathToFileURL(join(loop, 'timeline.html')).href
@@ -258,4 +258,22 @@ test('what is new is outlined, what went is dashed on the old picture, and what 
   await page.keyboard.press('w')
   assert.equal(await page.locator('.away').isVisible(), true, 'the card says something was taken away')
   await page.context().close()
+})
+
+test('the notes say what is new first and why after, and a card tells the old state beside the old picture', { skip }, async () => {
+  const page = await open(1), side = page.locator('#side')
+  assert.deepEqual(await side.locator('#now .prose').allTextContents(), ['Now the total is always in view (at the top).'])
+  assert.match(await side.innerText(), /Why\s+The total sat off screen\.\s+Also fixed\s+A lost coupon\./)
+  assert.equal(await side.getByText('Logic in').isVisible(), false)
+  await side.getByText('Full notes').click()
+  assert.equal(await side.getByText('Logic in').isVisible(), true)
+  await page.keyboard.press('ArrowRight')
+  assert.equal(await side.getByText('Full notes').count(), 0, 'nothing was left out of round 2')
+
+  await page.keyboard.press('w')
+  const card = page.locator('.card').first(), now = card.getByText('Now the total is always in view.', { exact: true }), was = card.getByText('The total sat off screen.')
+  assert.deepEqual([await now.isVisible(), await was.isVisible()], [true, false])
+  await page.keyboard.press('b')
+  assert.deepEqual([await now.isVisible(), await was.isVisible()], [false, true])
+  assert.equal(await page.locator('.card').nth(1).locator('.prose').isVisible(), true, 'a round that never says how it was keeps its words')
 })

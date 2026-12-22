@@ -60,6 +60,8 @@ aside h2{font-size:21px;line-height:1.2;margin:2px 0 12px;text-wrap:balance;over
 .meta{color:var(--soft);font-size:13px;margin:4px 0 14px}
 .note{font-size:13px;color:var(--soft);margin:0 0 16px}
 .prose{white-space:pre-line;overflow-wrap:anywhere;margin:0 0 14px}
+aside h3{font-size:14px;font-weight:600;margin:16px 0 4px}aside h3+div{color:var(--soft)}
+aside div>.prose{margin:0 0 8px}#notes{margin-top:14px}#notes .prose{margin:10px 0 0}
 details{border-top:1px solid var(--line);padding:10px 0}
 summary{cursor:pointer}
 #shots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0}
@@ -81,7 +83,8 @@ summary{cursor:pointer}
 .open .kind,.open strong{display:block;padding:0 14px}
 .open .kind{padding-top:10px}
 .open strong{font-size:17px;line-height:1.3;text-wrap:balance;overflow-wrap:anywhere}
-.card .prose{margin:6px 14px 0;font-size:14px;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.told{display:grid;margin:6px 14px 0}.told>*{grid-area:1/1}#board:not(.was) .both>:last-child,#board.was .both>:first-child{visibility:hidden}
+.card .prose{margin:0;font-size:14px;align-self:start;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
 .choose{display:flex;align-items:center;gap:12px;margin-top:auto;padding:10px 14px 12px}
 .choose .note{flex:1;margin:0}
 .choose button{flex:none}.choose button+button{margin-left:-6px}

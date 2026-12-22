@@ -7,6 +7,7 @@ import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { changedAreas, pngSize } from './changes.mjs'
+import { digest } from './notes.mjs'
 import { git, listFiles, loadRun, parseArgs, tryGit, undo } from './run.mjs'
 
 const { loop, flags } = parseArgs(process.argv.slice(2), 'usage: timeline.mjs <loop folder> [--branch <ref>] [--base <ref>] [--repo <path>]')
@@ -115,7 +116,7 @@ const data = {
   title: run.title, loop, branch: run.branch, github: github ?? null, fixed, views, compared: COMPARED, changes,
   dropScript: join(dirname(fileURLToPath(import.meta.url)), 'drop.mjs'),
   steps: steps.map(({ round, files, mergedFiles, merge, ...s }) => ({
-    ...s, n: round?.n ?? null, title: round?.title ?? s.subject, screens: round?.screens ?? '', what: round?.what ?? '', loose: round?.loose ?? '',
+    ...s, n: round?.n ?? null, title: round?.title ?? s.subject, screens: round?.screens ?? '', what: round?.what ?? '', notes: digest(round?.what ?? ''), loose: round?.loose ?? '',
     fileCount: files?.length ?? 0,
   })),
 }
