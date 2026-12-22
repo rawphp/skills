@@ -9,11 +9,13 @@ export const script = (name) => new URL(`../scripts/${name}`, import.meta.url).p
 export const node = (name, ...args) => spawnSync('node', [script(name), ...args], { encoding: 'utf8' })
 export const page = (title, rows) => `<!doctype html><title>x</title><h1>${title}</h1>\n<!-- a -->\n<!-- b -->\n<!-- c -->\n<!-- d -->\n<p>${rows}</p>\n`
 
-export function makeRun() {
+// Its commits are from long ago, as in a finished run, unless it is still going.
+export function makeRun({ going = false } = {}) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'bold-')))
   const repo = join(root, 'app'), loop = join(root, 'loop')
   mkdirSync(repo); mkdirSync(join(repo, 'docs')); mkdirSync(join(loop, 'shots'), { recursive: true })
-  const git = (...a) => execFileSync('git', ['-C', repo, ...a], { encoding: 'utf8' }).trim()
+  const then = '2026-01-05T10:00:00Z', env = going ? process.env : { ...process.env, GIT_AUTHOR_DATE: then, GIT_COMMITTER_DATE: then }
+  const git = (...a) => execFileSync('git', ['-C', repo, ...a], { encoding: 'utf8', env }).trim()
   git('init', '-q', '-b', 'main'); git('config', 'user.email', 't@example.test'); git('config', 'user.name', 'T')
   git('remote', 'add', 'origin', 'git@github.com:acme/app.git')
   const commit = (file, text, message) => { writeFileSync(join(repo, file), text); git('add', '.'); git('commit', '-qm', message); return git('rev-parse', 'HEAD') }

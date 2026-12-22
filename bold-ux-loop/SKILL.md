@@ -43,7 +43,7 @@ Done when every item below is true and written down in the loop folder.
 3. When it reports, **capture, then verify**. `node ~/EA/skills/bold-ux-loop/scripts/capture.mjs {loop}` shoots every view for the new commit, then `verify.sh` shows one new commit, a clean tree, a log entry for round N, the frames, and the app still answering.
    - Capture after every commit on the branch, not only rounds: fix commits, scoped builds and merges of main each get frames, or the viewer blames the next round for their changes. An amended commit has a new SHA, so capture again and correct the SHA in `LOG.md`.
    - A view that fails to capture is often a real regression. Look at the page first. If the round moved or replaced the screen on purpose, change that view's `path` or `open` and keep its id. If the screen is gone, set `retired: true`. If the round added a main screen, add a view and capture again.
-   - Rebuild the viewer: `node ~/EA/skills/bold-ux-loop/scripts/timeline.mjs {loop}`. The user can keep `{loop}/timeline.html` open during the run and refresh it.
+   - Rebuild the viewer: `node ~/EA/skills/bold-ux-loop/scripts/timeline.mjs {loop}`. The user can keep `{loop}/timeline.html` open during the run: it picks up each rebuild by itself.
    - Any miss means you send the round back to the same agent to fix, or fix it yourself with a separate fix commit. The next round never starts on a dirty or unverified tree.
    - A report that admits an edit after its green gate, or skipping a check the brief requires (such as e2e), means you run that check yourself on the tip.
    - Agents often report twice (a message, then an idle notice): verify on the first and answer the second in one line.

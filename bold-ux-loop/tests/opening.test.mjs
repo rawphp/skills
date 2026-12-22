@@ -53,7 +53,7 @@ test('the page opens on what the run did, and says what landed since the last vi
   assert.match(await side.locator('h2').textContent(), /Title 1/)
   grow(run, 3)
   await page.reload()
-  assert.match(await side.innerText(), /1 new round since you last opened/)
+  assert.match(await side.innerText(), /1 new round since you were last here/)
   assert.deepEqual(await fresh.allTextContents(), ['Title 3'], 'rounds you were shown before are not new, looked at or not')
   await page.reload()
   assert.deepEqual(await fresh.allTextContents(), ['Title 3'], 'still new until you have been there')

@@ -165,6 +165,8 @@ footer{grid-area:bar;padding:4px 16px max(6px,env(safe-area-inset-bottom));displ
 /* The choice sits at the bottom of the panel and grows upwards, so Keep and Drop stay in one place from round to round. */
 #review{grid-area:review;border-radius:0 0 14px 14px;border-top:1px solid var(--line);padding:12px 18px 14px;display:grid;gap:8px}
 :is(#pick,#sum) .note{margin:0}
+/* What has landed since, or that you are up to date: the first row, so that it moves nothing you press. */
+#live{order:-1;display:flex;align-items:center;gap:10px;padding-bottom:4px;line-height:1.35}#live p{flex:1;margin:0}#live strong{font-weight:600}#live .note{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;margin:0}#live button{flex:none}.writing #live{display:none}
 /* What a drop costs when it does not come out cleanly: one line above the choice, opening to the later rounds it is tied to. */
 #cost summary{line-height:1.4}#cost p.note{margin:8px 0 0}
 #review #cost[open]{max-height:min(50vh,400px);overflow-y:auto;padding-bottom:4px}

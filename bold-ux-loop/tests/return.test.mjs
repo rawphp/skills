@@ -43,7 +43,11 @@ test('after the review is carried out, the page answers it: what went, what chan
   assert.match(build(loop), /--branch ux\/bold-loop-picked/, 'a rebuild of the old branch would ask for the same again, so it says where the new one is')
   build(loop, '--branch', 'ux/bold-loop-picked')
 
-  await page.reload()
+  // The page is still open: it offers the answer, and does not swap one review for another by itself.
+  await page.keyboard.press('Escape')
+  await page.evaluate(() => dispatchEvent(new Event('focus')))
+  await page.locator('#live', { hasText: 'Your review has been carried out' }).locator('button').click()
+  await side.locator('.done').first().waitFor()
   assert.equal(await side.locator('h2').textContent(), '1 taken out, 1 changed, 1 not done'.replaceAll(/ (?!\d)/g, '\u00a0'))
   assert.match(await side.locator('.done', { hasText: 'Title 2' }).innerText(), /Nobody needs it/)
   assert.match(await side.locator('.done', { hasText: 'Title 3' }).innerText(), /Make it grey[^]*The block is grey/)

@@ -33,7 +33,7 @@ const isNew = new Set(), unseen = new Set()
 function saveSeen() {
   try { localStorage.setItem(KEY + ':seen', JSON.stringify({ known: toDecide.map((s) => s.sha), unseen: [...unseen] })) } catch {}
 }
-const visit = (s) => { if (unseen.delete(s.sha)) saveSeen() }
+const visit = (s) => { if (!document.hidden && unseen.delete(s.sha)) saveSeen() }
 
 const count = (n, word) => n + ' ' + word + (n === 1 ? '' : 's')
 const day = (d) => d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }), clock = (d) => d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
@@ -47,7 +47,7 @@ function roundRow(s) {
 }
 function opening() {
   const [start, ...rest] = steps, rounds = rest.filter((s) => s.kind === 'round'), others = rest.filter((s) => s.kind !== 'round')
-  const built = el('p', { className: 'note', textContent: 'This page was made ' + moment(new Date(run.built)) + '. While the loop is going, refresh it to see newer rounds.' })
+  const built = el('p', { className: 'note', textContent: (going() ? rhythm() : 'This page was made ' + moment(new Date(run.built)) + '.') + ' Newer rounds show up here by themselves.' })
   const link = commitLink(start)
   if (!rest.length) return [el('div', { className: 'kind', textContent: 'Start, ' + moment(new Date(start.date)) }), el('h2', { tabIndex: -1, textContent: 'No rounds yet' }),
     el('p', { className: 'prose', textContent: 'This is the app before the loop changes anything' + (run.views.length > 1 ? ', in ' + run.views.length + ' views. Pick one at the top.' : '.') + ' Each round that lands adds a step here, for you to keep or drop.' }), built, link]
@@ -55,7 +55,7 @@ function opening() {
   const out = [], fresh = toDecide.filter((s) => isNew.has(s.sha))
   if (fresh.length) {
     const only = fresh.every((s) => s.kind === 'round')
-    out.push(el('div', { id: 'landed' }, el('p', { textContent: count(fresh.length, only ? 'new round' : 'new change') + ' since you last opened this page' }),
+    out.push(el('div', { id: 'landed' }, el('p', { textContent: count(fresh.length, only ? 'new round' : 'new change') + ' since you were last here' }),
       el('button', { textContent: 'Go to ' + (fresh.length > 1 ? 'the first' : 'it'), onclick: () => { play(false); goTo(steps.indexOf(fresh[0])) } })))
   }
   out.push(el('div', { className: 'kind', textContent: moment(began) + ' to ' + (day(began) === day(to) ? clock(to) : moment(to)) }),

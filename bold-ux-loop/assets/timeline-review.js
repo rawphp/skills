@@ -48,7 +48,7 @@ function decide(i, what) {
 function settled(i, was) {
   const next = was || $('finish').open ? -1 : nextLeft(i)
   if (next >= 0) { play(false); goTo(next) } else redraw()
-  if (!was && !$('finish').open && !left().length) openFinish()
+  if (!was && !$('finish').open && !left().length && !going()) openFinish()
   $('say').textContent = undone.at(-1).says + '. ' + tally() + (next >= 0 ? '. Now ' + label(steps[next]).toLowerCase() + ', ' + steps[next].title : '')
 }
 function undo() {
@@ -69,7 +69,7 @@ const redraw = () => { drawSide(); drawTicks(); drawReview() }
 const tally = () => toDecide.length - left().length + ' of ' + toDecide.length + ' decided'
 
 function drawReview() {
-  markWall(); drawWords()
+  markWall(); drawWords(); drawLive()
   const s = steps[cur()], can = canDrop(s), open = left().length, last = undone.at(-1)
   $('review').hidden = steps.length < 2
   $('review').classList.toggle('start', !cur())
@@ -83,7 +83,6 @@ function drawReview() {
   $('todo').hidden = !open || isLeft(s)
   const mine = left().every((x) => x.answers.length) // all that is left is what the review asked for
   $('todo').textContent = back && !cur() && open && mine ? 'Look at your change' + (open > 1 ? 's' : '') : open < toDecide.length ? 'Next to decide' : 'Start deciding'
-  $('done').classList.toggle('go', !open)
   if ($('finish').open) drawFinish()
 }
 
@@ -115,6 +114,7 @@ function drawFinish() {
   const line = (s, says, ...more) => el('li', { className: 'out' }, el('button', { type: 'button', className: 'open', onclick: () => go(s) }, spotted(steps.indexOf(s)), el('span', { className: 'about' }, el('span', { className: 'kind', textContent: label(s) }), el('strong', { textContent: s.title }),
     noteOf(s) ? el('span', { className: 'words', textContent: noteOf(s).text.trim() }) : null, says ? el('span', { className: 'note', textContent: says }) : null)), ...more)
   const parts = [el('h2', { tabIndex: -1, textContent: back && !open.length && !out.length && !edits.length ? 'Your review is done' : open.length === toDecide.length ? 'Nothing decided yet' : open.length ? open.length + ' of ' + toDecide.length + ' left to decide' : toDecide.length === 1 ? 'Decided' : 'All ' + toDecide.length + ' decided' })]
+  if (!open.length && going()) parts.push(el('p', { textContent: 'The run may still be going. Later rounds show up here by themselves, so this can wait until it is done.' }))
   if (open.length) parts.push(
     el('p', { textContent: 'You can stop here. What you have not decided stays in, and this page remembers where you were.' }),
     el('div', { className: 'row' }, button(open.length < toDecide.length ? 'Go on deciding' : 'Start deciding', () => { $('finish').close(); toNext() }),
@@ -145,7 +145,7 @@ function drawFinish() {
 // Half done: open on the next step to decide. All decided: show what to send.
 function resume() {
   if (left().length === toDecide.length || justBack) return
-  if (!left().length) return openFinish()
+  if (!left().length) return going() ? goTo(newest) : openFinish()
   resumed = nextLeft(steps.findIndex((s) => s.sha === lastSha))
   goTo(resumed)
 }

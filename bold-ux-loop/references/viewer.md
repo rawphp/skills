@@ -8,7 +8,7 @@ One HTML page per run. It steps through every commit from the start state to the
    `find ~/EA/projects ~/.cache -maxdepth 7 \( -name node_modules -o -name vendor -o -name .git \) -prune -o -name RUNBOOK.md -print`
    Several matches: take the newest run in the project the user is talking about, and say which.
 2. Build it: `node ~/EA/skills/bold-ux-loop/scripts/timeline.mjs <loop>`. If it prints a `NOTE` that a review was carried out, build again with the `--branch` it names. Add `--repo`, `--branch` or `--base` only when it says it can't work one out.
-3. Open it: `open <loop>/timeline.html`. It loads its pictures from the loop folder, so to share it, send the folder.
+3. Open it: `open <loop>/timeline.html`. It loads its pictures from the loop folder, so to share it, send the folder. The build also writes `timeline-latest.js`, by which a page that is open learns of a newer one.
 
 Tell the user this much, no more: it opens on the whole run, start and now. Scroll, the arrow keys or the film at the bottom go through the rounds. `K` keeps, `D` drops, `C` says what to change and a press on the picture marks where. `B` flips before and after, `V` shows the next picture. **Finish** copies the request to paste back. The page saves as they go and picks up where they stopped. For a long run, suggest **Every round** first.
 
@@ -22,7 +22,8 @@ What they may ask about:
 | "comes out cleanly", "hand merge" under Drop | Whether later rounds changed the same lines, and how many places. Arrows on the film go to those rounds. It knows lines of code only: a later round can still use a dropped feature. |
 | Film | Green bar: kept. Sunk with a red line: dropped. Dot: nothing changed in the pictures; filled while still to decide. |
 | A picture pressed, or two fingers on it | It opens close up at the change. Pinch, drag, press twice for closer or the full width. Words written there mark a place more exactly than on the page. |
-| New | Landed since they last opened the page in this browser. |
+| New, or a number in the tab's title | Landed since they were last here, in this browser, and not looked at yet. |
+| "Round 7 is in", "Up to date" | A page left open finds each rebuild by itself, within about 20 seconds. In the background it updates and keeps their place; while they look it offers **Show it**. With everything decided it waits, and opens the next round when it lands. |
 | Undecided steps | They stay in. |
 | "2 taken out, 1 changed", "Not done" | Built from the picked branch, the page opens on the user's last request, in their words, and what each part of it became. Before is how the app stood before that review. Not done: no commit names that round; the next request has it again. |
 
@@ -40,7 +41,7 @@ The user marks changes as Drop and pastes the request the viewer's Finish screen
    - At each conflict keep the later rounds' work and remove only what the dropped round added. Read the dropped commit and the later commits the script listed before editing.
    - If a kept round only makes sense with the dropped one (it extends the dropped feature), stop and ask the user: drop both, or keep both.
 3. In a worktree on the picked branch, run the repo's full gate. Tests the dropped round added go with it; a test from a kept round that now fails is a real break to fix in its own commit.
-4. Start the app from that worktree (Set up, step 4) and run `node ~/EA/skills/bold-ux-loop/scripts/capture.mjs <loop> --worktree <path>`, then `timeline.mjs <loop> --branch <branch>-picked`. The page now opens on before the review and now. Look at each view and check that what was dropped is gone and nothing kept went with it. Then `open <loop>/timeline.html`, in the browser they reviewed in, and tell them to refresh a page they still have open: it keeps their choices and asks only about what is new.
+4. Start the app from that worktree (Set up, step 4) and run `node ~/EA/skills/bold-ux-loop/scripts/capture.mjs <loop> --worktree <path>`, then `timeline.mjs <loop> --branch <branch>-picked`. The page now opens on before the review and now. Look at each view and check that what was dropped is gone and nothing kept went with it. Then `open <loop>/timeline.html`, in the browser they reviewed in; a page they still have open offers it. It keeps their choices and asks only about what is new.
 5. When they say it is right (Finish copies a go-ahead when nothing is left), open the PR from the picked branch, or if a PR is already open from the loop branch and the user wants the drops in it, fast-forward the loop branch to the picked one and push. Name the dropped rounds in the body.
 
 ## Change what stays

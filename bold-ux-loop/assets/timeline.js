@@ -16,6 +16,7 @@ const label = (s) => s.kind === 'start' ? 'Start' : s.answers.length ? 'Your cha
 /*PICK*/
 /*COST*/
 /*OPENING*/
+/*LIVE*/
 /*SET*/
 
 let follow = true // show the view each step changed most; picking a view stays on that one
@@ -395,9 +396,10 @@ const place = () => {
 narrow.addEventListener('change', () => { place(); drawSide(); drawSet() })
 history.scrollRestoration = 'manual'
 
-document.title = run.title
 $('title').textContent = run.title
 $('title').title = run.title + ' (' + run.branch + ')'
 document.documentElement.classList.toggle('empty', !newest)
-place(); reorder(); resume(); reveal()
+place(); reorder()
+if (!putBack()) { resume(); reveal() }
+watch()
 }
