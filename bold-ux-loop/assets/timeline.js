@@ -21,6 +21,9 @@ let order = steps.map((_, i) => i)
 let pos = 0
 let timer = null
 const cur = () => order[pos]
+const narrow = matchMedia('(max-width:900px)')
+
+/*STRIP*/
 
 // Decoded pictures are kept, so a swap is instant and the eye catches the change.
 const cache = new Map()
@@ -277,26 +280,6 @@ function drawSide() {
   $('side').scrollTop = 0
 }
 
-const x = (p) => (order.length > 1 ? p / (order.length - 1) * 100 : 0) + '%'
-function drawTicks() {
-  const box = $('ticks'), gap = box.clientWidth / Math.max(1, order.length - 1)
-  box.style.setProperty('--dot', Math.max(5, Math.min(12, gap - 3)) + 'px') // on a long run or a phone the dots shrink before they touch
-  const joined = canDrop(steps[cur()]) ? inTheWay(steps[cur()]).map((j) => order.indexOf(j)).filter((p) => p > pos) : []
-  let free = 0 // the next position whose label would not touch the last one
-  box.replaceChildren(...order.flatMap((i, p) => {
-    const s = steps[i], t = el('i', { className: [hitAt(i) && 'hit', isLeft(s) && 'left', (dropped.has(s.sha) || s.gone >= 0) && 'dropped', kept.has(s.sha) && 'kept', p === pos && 'now'].filter(Boolean).join(' ') })
-    t.style.left = x(p)
-    const text = s.kind === 'start' ? 'Start' : s.kind === 'round' ? s.n : ''
-    if (text === '' || p * gap < free) return [t]
-    free = p * gap + (p ? 26 : 38)
-    const b = el('b', { textContent: text, className: isNew.has(s.sha) ? 'new' : '' }); b.style.left = x(p)
-    return [t, b]
-  }), ...joined.map((p) => { const t = el('u', { className: 'tie' }); t.style.left = x(pos); t.style.width = x(p - pos); return t }))
-  $('range').max = order.length - 1
-  $('range').value = pos
-  $('range').setAttribute('aria-valuetext', label(steps[cur()]) + ', ' + steps[cur()].title)
-}
-
 // The view on show. The first choice follows what each step changed most; any other stays on that view.
 function drawViews() {
   const i = cur(), list = $('views'), says = (v) => v.live[i] ? ', only live content' : !changed[i].includes(v) ? '' : v.prev[i] < 0 ? ', first screenshot' : ', changed here'
@@ -513,7 +496,6 @@ $('board').addEventListener('focusin', (e) => { lastCard = e.target.closest('li'
 $('prev').onclick = () => { play(false); jump(pos - 1) }
 $('next').onclick = () => { play(false); jump(pos + 1) }
 $('play').onclick = () => { play(!timer); $('options').hidePopover() }
-$('range').oninput = (e) => { play(false); jump(+e.target.value) }
 $('only').onchange = reorder
 $('mode').onchange = () => { drawStage(); $('options').hidePopover() }
 $('views').onchange = (e) => { follow = !e.target.value; view = run.views.find((v) => v.id === e.target.value) ?? view; reorder() }
@@ -524,22 +506,12 @@ for (const what of ['keep', 'drop']) $(what).onclick = () => decide(cur(), what)
 $('undo').onclick = undo
 $('todo').onclick = toNext
 $('done').onclick = openFinish
-$('range').onpointermove = (e) => {
-  if (e.pointerType === 'touch') return
-  const r = $('ticks').getBoundingClientRect(), p = Math.max(0, Math.min(order.length - 1, Math.round((e.clientX - r.left) / r.width * (order.length - 1))))
-  const i = order[p], v = viewAt(i), f = v.at[i]
-  $('peek').replaceChildren(...(f >= 0 ? [el('img', { src: v.frames[f].src, alt: '' })] : []), label(steps[i]) + (steps[i].kind === 'start' ? '' : ': ' + steps[i].title))
-  $('peek').style.left = Math.max(110, Math.min(r.width - 86, p / Math.max(1, order.length - 1) * r.width + 12)) + 'px'
-  $('peek').hidden = false
-}
-$('range').onpointerleave = () => { $('peek').hidden = true }
 addEventListener('resize', () => {
   drawTicks()
   const frame = view.frames[view.at[cur() || (hasNow(view) ? newest : 0)]], root = $('stage')
   if (frame && root.querySelector(root.two ? 'figure + figure .old' : '.divider') && roomForTwo(frame) !== root.two) drawStage()
 })
 // On a phone Back and Forward sit beside Keep and Drop, under the thumb, and Compare moves into the options.
-const narrow = matchMedia('(max-width:900px)')
 const place = () => {
   if (narrow.matches) { $('pick').prepend($('prev')); $('pick').append($('next')); $('options').prepend($('mode')) }
   else { $('where').before($('prev')); $('where').after($('next')); $('scrub').after($('mode')) }
