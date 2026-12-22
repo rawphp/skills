@@ -9,52 +9,12 @@ const steps = run.steps
 const label = (s) => s.kind === 'start' ? 'Start' : s.kind === 'round' ? 'Round ' + s.n : s.kind === 'merge' ? 'Merge' : s.kind === 'revert' ? 'Taken out' : 'Extra commit'
 
 /*REVIEW*/
-// Whether two pictures differ in a way somebody can see: something new, gone or moved.
-const any = (found) => found.boxes.length + found.gone.length + found.moved.length > 0
-
-// Per view: which step's picture is on screen at each step, and which steps changed it. A picture that only
-// differs in ways nobody can see (no areas) is not a change.
-for (const v of run.views) {
-  let last = -1, seen = -1 // the picture on screen, and the newest one taken
-  v.at = []; v.prev = []; v.areas = []; v.gap = []
-  v.hits = v.frames.map((f, i) => {
-    let hit = false
-    if (f) {
-      const old = v.before?.[i] ?? v.frames[seen]
-      const found = old && run.changes[old.hash + ' ' + f.hash]
-      hit = last < 0 || (f.hash !== v.frames[seen].hash && !(found && !v.own && !any(found)))
-      v.prev[i] = last
-      v.areas[i] = !v.own || v.before?.[i] ? found ?? null : null
-      v.gap[i] = seen >= 0 && steps.slice(seen + 1, i).some((s) => s.kind === 'round')
-      if (hit) last = i
-      seen = i
-    }
-    v.at[i] = last
-    return hit
-  })
-}
-// What changed at each step, most telling first. A fixed view wins over a round's own shot, unless hardly anything
-// moved in the fixed ones or rounds before this one went unshot. Then the round's own shot shows it better.
-const changed = steps.map((s, i) => {
-  if (!i) return []
-  const size = (v) => v.areas[i]?.area ?? 1
-  const own = run.views.filter((v) => v.own && v.hits[i]), all = run.views.filter((v) => !v.own && v.hits[i])
-  // A view shot for the first time has nothing to compare with, so it comes after everything the step really changed.
-  const first = all.filter((v) => v.prev[i] < 0), fixed = all.filter((v) => !first.includes(v))
-  const most = Math.max(0, ...fixed.map(size))
-  // Views are listed in order of importance, so the first with about the biggest change leads.
-  const lead = fixed.find((v) => size(v) >= most / 2)
-  const rest = fixed.filter((v) => v !== lead).sort((a, b) => size(b) - size(a))
-  const list = lead ? [lead, ...rest] : []
-  return [...(most < .004 || lead.gap[i] ? [...own, ...list] : [...list, ...own]), ...first]
-})
-const leads = []
-steps.forEach((_, i) => leads.push(changed[i][0] ?? leads[i - 1] ?? run.views[0]))
+/*PICK*/
 
 let follow = true // show the view each step changed most; picking a view stays on that one
 let view = run.views[0]
 const viewAt = (i) => follow ? leads[i] : view
-const hitAt = (i) => follow ? changed[i].length > 0 : view.hits[i]
+const hitAt = (i) => follow ? changed[i].length > 0 : view.hits[i] && !view.live[i]
 let order = steps.map((_, i) => i)
 let pos = 0
 let timer = null
@@ -214,7 +174,8 @@ function drawStage(flipped = 0) {
   const since = hit && view.gap[i] ? ' since ' + label(steps[view.prev[i]]).toLowerCase() : ''
   const what = !i ? 'Start'
     : !hit ? !view.frames[i] ? 'No screenshot at this step. Showing ' + label(steps[shown]).toLowerCase()
-      : (changed[i].length ? 'This view did not change' : 'No view changed at this step') + '. Same as ' + label(steps[shown]).toLowerCase()
+      : (changed[i].length ? 'This view did not change' : liveAt(i) ? LIVE : 'No view changed at this step') + '. Same as ' + label(steps[shown]).toLowerCase()
+    : view.live[i] ? LIVE
     : found && any(found) ? sayChange(found) + (view.own ? '' : since)
     : view.own ? 'Other rounds may show another screen'
     : view.prev[i] < 0 ? 'First screenshot of this view' : 'Changed' + since
@@ -331,9 +292,9 @@ function drawTicks() {
 
 // The view on show. The first choice follows what each step changed most; any other stays on that view.
 function drawViews() {
-  const i = cur(), list = $('views'), says = (v) => !changed[i].includes(v) ? '' : v.prev[i] < 0 ? ', first screenshot' : ', changed here'
+  const i = cur(), list = $('views'), says = (v) => v.live[i] ? ', only live content' : !changed[i].includes(v) ? '' : v.prev[i] < 0 ? ', first screenshot' : ', changed here'
   const stay = el('optgroup', { label: 'Stay on one view' }, ...run.views.map((v) => el('option', { value: v.id, textContent: v.name + says(v) })))
-  list.replaceChildren(el('option', { value: '', textContent: follow ? view.name + (view === changed[i][0] && view.prev[i] >= 0 ? ', changed most' : '') : 'What each step changed most' }), stay)
+  list.replaceChildren(el('option', { value: '', textContent: follow ? view.name + (view === changed[i][0] && view.prev[i] >= 0 && !view.live[i] ? ', changed most' : '') : 'What each step changed most' }), stay)
   list.value = follow ? '' : view.id
 }
 
@@ -372,7 +333,8 @@ function close(i) {
     box.append(el('span', { className: 'old' }, was))
   }
   box.append(el('span', { className: 'tag', textContent: pair ? 'Before' : 'No picture from before' }))
-  if (pair && !spread(v.areas[i]) && mainPlace(v.areas[i]).gone) box.append(el('span', { className: 'tag away', textContent: 'Something here was taken away' }))
+  if (v.live[i]) box.append(el('span', { className: 'tag away', textContent: 'Maybe only live content' }))
+  else if (pair && !spread(v.areas[i]) && mainPlace(v.areas[i]).gone) box.append(el('span', { className: 'tag away', textContent: 'Something here was taken away' }))
   return box
 }
 // A card's words follow its picture: what is new beside after, the old state beside before. Asides in brackets wait for the step.
@@ -398,7 +360,7 @@ function makeBoard() {
     cards.set(i, card)
     ;(full ? big : small).append(card)
   })
-  $('board').replaceChildren(big, ...(small.childElementCount ? [el('h2', { textContent: 'Commits that changed nothing in the screenshots (' + small.childElementCount + ')' }), small] : []))
+  $('board').replaceChildren(big, ...(small.childElementCount ? [el('h2', { textContent: 'Commits with no change of their own in the screenshots (' + small.childElementCount + ')' }), small] : []))
   if (!cards.size) return $('board').append(el('p', { className: 'none', textContent: 'No rounds yet. They show up here as the loop ships them.' }))
   const rounds = steps.filter((s) => s.kind === 'round').length
   $('boardsum').textContent = rounds + (rounds === 1 ? ' round' : ' rounds') + ', each shown where it changed most'
