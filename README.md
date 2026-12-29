@@ -81,6 +81,7 @@ Installer template: [`skills-hub/references/install-template.sh`](./skills-hub/r
 |-------|---------|
 | [`skills-hub`](./skills-hub/SKILL.md) | Source / hub / client layout, install, import from GitHub |
 | [`factory-issue`](./factory-issue/SKILL.md) | File GitHub or Linear issues the software factory can build |
+| [`foundry-watch`](./foundry-watch/SKILL.md) | Watch a live Foundry fleet on a recurring loop, audit subsystems against `origin/main`, and file `factory:ready` issues |
 | [`maintainability-review`](./maintainability-review/SKILL.md) | Maintainability review of a branch or PR (light / medium / deep) |
 | [`release-safe`](./release-safe/SKILL.md) | Release gate for breaking changes and client-visible risk |
 | [`branch-ship-loop`](./branch-ship-loop/SKILL.md) | Loop maintainability-review and release-safe until a branch is ship-ready |
