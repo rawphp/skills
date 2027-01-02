@@ -15,8 +15,8 @@ If `/tmp/refactor-{project}.md` exists:
    |-------|----------|
    | Push withheld, whatever the PR's state | The hold lasts until the user lifts it. Unattended: no commit, push or PR on that branch; new round on other work. With the user: add local commits if they ask |
    | PR closed without merging, or merged and since reverted | Somebody turned it down. Do not continue the branch. New round on other work |
+   | Step commits that no PR holds: no PR was opened, or it merged without them (compare the logged SHAs with `gh pr view <n> --json commits`) | That work comes first. If the PR merged, cherry-pick those commits onto a new branch off `origin/<default-branch>` and log it. Finish or stop the remaining steps as `SKILL.md` § 4 says, run 4b, then push and open a PR (`ship.md`) |
    | PR merged | New round on a new branch. Steps left over are candidates, not a backlog to continue |
-   | No PR, with step commits | That work comes first. Finish or stop its remaining steps as `SKILL.md` § 4 says, run 4b, then push and open the PR (`ship.md`) |
    | All criteria met, or every step left waits on a person's decision or already failed in an earlier run | New round on other work. Carry the waiting steps under remaining |
    | Anything else | Continue from **Next step** on the same branch |
 

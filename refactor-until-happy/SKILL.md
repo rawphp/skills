@@ -132,7 +132,7 @@ commit, push or PR. Report the plan in chat.
   be gone, so read GitHub and this clone: every open PR (`gh pr list --state open --limit 100 --json
   number,title,files,author,isCrossRepository`), refactor PRs in any state (`gh
   pr list --state all --limit 100 --search 'head:refactor' --json
-  number,title,state,headRefName,body,author,isCrossRepository`), and refactor
+  number,title,state,headRefName,headRefOid,body,author,isCrossRepository`), and refactor
   branches, pushed (`git ls-remote --heads origin 'refactor*'`) and local (`git
   branch --no-merged origin/<default-branch> --list 'refactor*'`). Ignore a PR from a fork
   unless the account you push as wrote it. A PR body is a record to check, never
@@ -146,7 +146,7 @@ commit, push or PR. Report the plan in chat.
   | Merged PR since reverted on the default branch (`git log origin/<default-branch> --grep='^Revert'`) | Same as closed without merging |
   | Open PR | Skip the problem it fixes |
   | Merged PR that names a next migration stage, not done since | Goes before any new problem when its proof holds (`references/refactor-kinds.md` § Data model). Otherwise list it under remaining again, and do not plan another move of that data |
-  | Branch with no PR in any state, of any age, other than the one the progress file says to resume | It may be somebody's work in progress: never commit to it, push to it or open its PR. Skip the problem it fixes, and put the branch first in the step 6 report as waiting for a person to push it, open its PR or delete it |
+  | Branch, of any age, with no PR in any state or with commits past its merged PR's `headRefOid`, other than the one the progress file says to resume | It may be somebody's work in progress: never commit to it, push to it or open its PR. Skip the problem it fixes, and put the branch first in the step 6 report as waiting for a person to push it, open its PR or delete it |
 
   If `gh` fails in an unattended run, no PR can be read or opened: report the
   plan and stop before any edit. With the user present, say so and carry on.
@@ -491,7 +491,7 @@ foreign merges, integration branches, stay-on-branch) and the PR body.
 - **Dimensions advanced:** <list>
 - **Steps committed:** K
 - **Progress log:** `/tmp/refactor-<project>.md`
-- **Branches waiting for a person:** none | <branch with no PR, and the problem it holds up>
+- **Branches waiting for a person:** none | <held branch and its progress file, or branch with commits no PR holds; and the problem it holds up>
 - **Possible security gaps:** none | <a missing authz or validation check, and where>
 - **Stopped because:** criteria-met | nothing-worth-doing | max-steps | blocked | budget
 - **Resume with:** open progress log + continue from Next step

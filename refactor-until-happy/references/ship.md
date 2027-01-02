@@ -28,6 +28,11 @@ Read at step 5 of `SKILL.md`, before push or `gh pr create`.
   pushed only if they allowed that, and hand them the exact `gh pr create`
   command; finish the progress log either way.
 
+If this branch already has an open PR (`gh pr list --head <branch>`), push, then
+rewrite its whole body from the template below with `gh pr edit <n> --body-file
+<file>`, so Behavior changes, Criteria, Steps, Remaining and Risk cover every
+commit on the branch. Run `gh pr create` only when there is none.
+
 ```bash
 git push -u origin HEAD
 gh pr create --title "refactor: <design goal in ~6 words>" --body "$(cat <<'EOF'
