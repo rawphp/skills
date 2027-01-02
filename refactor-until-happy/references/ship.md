@@ -58,6 +58,7 @@ None. <or, for each bug fixed:>
 
 ## Deferred / remaining
 - ...
+<for a data move: this stage, the shape reads trust, the next stage and the proof it needs (`refactor-kinds.md` § Data model)>
 
 ## Testing
 - Live-test: `<commands>` (pass)
@@ -77,4 +78,5 @@ EOF
 ```
 
 If `gh`/push fails: leave commits on the branch, print exact push/PR commands,
-and still finish the progress file.
+and still finish the progress file. The next run finds a pushed branch with no PR
+and opens it (`SKILL.md` step 0).

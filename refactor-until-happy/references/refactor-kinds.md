@@ -38,17 +38,21 @@ Old code keeps running while a deploy rolls out, and a revert must not lose
 data. So moving a fact to a new shape takes four PRs, each started only once
 the one before is live everywhere:
 
-1. Add the new shape and write both. Backfill with a job that can run again and
-   copies each row's current old value under that row's lock. Reads stay on the
-   old shape.
-2. Run the backfill again, compare old and new for every row, then switch reads.
-   Keep writing both.
+1. Add the new shape and write both. Reads stay on the old shape. The PR also
+   holds two commands: a backfill that can run again and copies each row's
+   current old value under that row's lock, and a check that counts the rows
+   where old and new differ. Neither runs as part of the deploy.
+2. Switch reads, and keep writing both. Open this PR only with proof from
+   production: the backfill started after stage 1 was live everywhere, it
+   finished, and the check then counted zero.
 3. Stop writing the old shape.
 4. Drop it.
 
-A run ships one stage, writes its criteria for that stage, and lists the next
-under remaining. If you cannot show that the stage before is live, do not start
-the next. Stage 4, like any drop of stored data, is the user's call: list it,
+A run ships one stage and writes its criteria for that stage. The PR's remaining
+section names the stage it ships, which shape reads trust, the next stage, and
+the exact proof the next stage needs, so a later run can carry on from the PR
+alone. No proof, no next stage: list it again with the commands somebody has to
+run. Stage 4, like any drop of stored data, is the user's call: list it,
 never ship it unasked.
 
 **Hot paths.** Same rows, order, totals, errors and freshness, from less work.
