@@ -141,6 +141,7 @@ commit, push or PR. Report the plan in chat.
 
   | Found | In 1a |
   |-------|-------|
+  | Progress file for this repo, live or moved aside (`/tmp/refactor-{project}*.md`), that marks push as withheld | The user is holding that branch, whatever its PR says. Skip the problem and every step left in the file, and list the branch and the file first in the step 6 report as waiting for a person |
   | PR closed without merging | Somebody turned it down. Skip that problem unless the user asks for it |
   | Merged PR since reverted on the default branch (`git log origin/<default-branch> --grep='^Revert'`) | Same as closed without merging |
   | Open PR | Skip the problem it fixes |

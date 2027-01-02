@@ -13,19 +13,21 @@ If `/tmp/refactor-{project}.md` exists:
 
    | State | This run |
    |-------|----------|
+   | Push withheld, whatever the PR's state | The hold lasts until the user lifts it. Unattended: no commit, push or PR on that branch; new round on other work. With the user: add local commits if they ask |
    | PR closed without merging, or merged and since reverted | Somebody turned it down. Do not continue the branch. New round on other work |
    | PR merged | New round on a new branch. Steps left over are candidates, not a backlog to continue |
-   | Push withheld, whether or not a PR is open | The hold lasts until the user lifts it. Unattended: no commit, push or PR on that branch; list it as waiting for a person; new round on other work. With the user: add local commits if they ask |
    | No PR, with step commits | That work comes first. Finish or stop its remaining steps as `SKILL.md` § 4 says, run 4b, then push and open the PR (`ship.md`) |
    | All criteria met, or every step left waits on a person's decision or already failed in an earlier run | New round on other work. Carry the waiting steps under remaining |
    | Anything else | Continue from **Next step** on the same branch |
 
-5. A **new round** (N+1) runs `SKILL.md` from step 0: re-map intended-vs-implemented
-   against current AGENTS/docs debt and draft a **new** criteria set for work
-   step 0's table leaves open. Step 1d moves the old progress file aside; log its
-   new path beside the branch it belongs to, and resume that branch from it. Then
-   the same gate sequence. If nothing clears the bar in `refactor-kinds.md`, stop
-   with no PR.
+5. A **new round** (N+1) runs `SKILL.md` from step 0, with the same gate
+   sequence: re-map intended-vs-implemented against current AGENTS/docs debt and
+   draft a **new** criteria set for work step 0's table leaves open. If nothing
+   clears the bar in `refactor-kinds.md`, stop with no PR.
+
+   Step 1d moves the old progress file aside, and step 0 of every later run reads
+   it there. To go back to that branch, such as when the user lifts a hold, move
+   the live file aside and that one back, then apply item 4.
 6. On re-baseline, rank what remains by the evidence in `refactor-kinds.md`, not by
    the kind the last round worked on.
    Slimming a test pyramid is a criterion only when domain law still exists *only*

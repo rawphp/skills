@@ -11,7 +11,6 @@
 | **Live-test command** | |
 | **Critical paths** | |
 | **Push / PR** | allowed \| withheld by the user |
-| **Earlier runs waiting for a person** | <branch, and the path its progress file moved to> |
 | **Review mode** | subagent \| in-session |
 | **Fan-out** | auto (max 4 judgment workers) |
 
