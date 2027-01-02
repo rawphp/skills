@@ -53,7 +53,7 @@ Read all of it before judging any of it.
 - **Earlier reports.** The five newest issues labelled `retro-report` on `rawphp/softfac` (`--state all --limit 5`, with their bodies).
 - **Skill commits.** The log of the skill repo for the window: `git -C <directory this skill was loaded from> log --since=<from> --until=<to> --format='%h %cI %s'`. If that directory is not a git checkout, read `gh api 'repos/rawphp/factory/commits?since=<from>&until=<to>'`.
 - **softfac commits.** `commits[]` in the report's JSON, with each `started_at`. Read the subject of each with `gh api repos/rawphp/softfac/commits/<commit>`.
-- **Lessons.** The `## Lessons` section of each receipt, and `references/field-lessons.md`, so that a lesson the skill already holds is not proposed again.
+- **Lessons.** The `## Lessons` section of each receipt, and the skill's own files with `references/field-lessons.md`, so that a lesson the skill already holds is not proposed again.
 
 A pull request or issue that cannot be read is a line under Observations in the report. `gh` failing on every call is a stop.
 
@@ -89,7 +89,7 @@ A finding is one cause with the runs that show it. Sources: the report's numbers
 
 **The floor.** A proposal needs two or more runs behind it, or one run with the outcome `stuck`. Anything weaker is an observation.
 
-**Lessons.** A lesson seen on the receipts of two runs, or one that the report's numbers back, becomes a finding for `rawphp/factory`. A lesson seen once with no number behind it is an observation. A lesson already in `references/field-lessons.md` is neither.
+**Lessons.** A lesson seen on the receipts of two runs, or one that the report's numbers back, becomes a finding for `rawphp/factory`. A lesson seen once with no number behind it is an observation. A lesson already in the skill's files or `references/field-lessons.md` is neither.
 
 **Which repo owns it.**
 

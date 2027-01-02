@@ -33,6 +33,8 @@ A `test:` commit is expected to be red. Say in the commit body what fails. Befor
 
 From the worktree. Named files only. Never `git add -A` or `git add .`. Never co-author trailers. Never a `Generated with Claude Code` byline or `claude.com/claude-code` link in the message, the PR body, or the files. Never amend a commit that was pushed. A trailer or that byline on an unpushed tip: `git reset --soft HEAD~1` and recommit the same tree before review or push.
 
+"Author identity unknown": never write git config. Pass the run's login on the command: `git -c user.name=<login> -c user.email=<id>+<login>@users.noreply.github.com commit ...`, with the id from `gh api user --jq .id`. After `git mv`, add only the new path: the old one is already staged.
+
 ```bash
 cd <worktree> && git status && git diff && git log -5 --oneline
 git add -- <named files from this slice only>
