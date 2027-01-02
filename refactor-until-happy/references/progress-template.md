@@ -5,6 +5,7 @@
 | **Project** | |
 | **Repo** | |
 | **Branch** | `refactor/` |
+| **Superseded branches** | <old branch, and the branch that replaced it> |
 | **Started** | YYYY-MM-DD |
 | **Scope** | |
 | **max_steps** | 12 |

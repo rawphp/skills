@@ -83,13 +83,15 @@ EOF
 )"
 ```
 
-Then write the PR number in `Shipped in` for every step it holds. After any
-rebase or cherry-pick, replace the logged SHAs with the new ones first.
+Then update the progress file: `Branch` is the branch the PR was opened from, and
+`Shipped in` holds the PR number for every step in it. After any rebase or
+cherry-pick, replace the logged SHAs with the new ones, and mark a `refactor*`
+branch the steps were moved off as superseded.
 
 If `gh`/push fails: try again a few times over some minutes. Still failing: leave
 commits on the branch, print exact push/PR commands, and still finish the
-progress file. Report the run as blocked, not done. Only a run
-that resumes from this progress file may push the branch and open its PR. Other
-runs that can see the branch skip its problem until a person acts (`SKILL.md`
-step 0). A branch that was never pushed is visible only in this clone: say so,
-because a run on another machine will do the work again.
+progress file. Report the run as blocked, not done. Only a run that resumes from
+this progress file may push the branch and open its PR. Other runs that can see
+the branch skip its problem until a person acts (`resume.md`). A branch that was
+never pushed is visible only in this clone: say so, because a run on another
+machine will do the work again.
