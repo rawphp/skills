@@ -49,7 +49,8 @@ Dimension 1 (product) has no extra lens — always-on + the criterion text.
 
 A surface that already skipped a check before the step is not a must-fix: adding
 the check is a new refusal. List it under remaining, unless it meets `SKILL.md`
-§ Bugs found on the way.
+§ Bugs found on the way. A missing authz or validation check goes in the step 6
+report, not in the PR body, which may be public.
 
 A **contract** step must not accept peel findings as the review. A **structure**
 step must show concepts removed, not files created.
@@ -257,7 +258,7 @@ rg -n "<VendorType>|from '<vendor-pkg>'" --glob '!<owner-package>/**' --glob '!t
 
 **Governance on every entrypoint:** list runtime surfaces from the map, then
 record which mutating paths call the policy helper. Paths that already answer the
-same can share it. A path that skips it goes under remaining.
+same can share it. A path that skips it goes in the step 6 report.
 
 **Guard test:** run the project architecture-guard file or the test this step added.
 

@@ -141,6 +141,7 @@ commit, push or PR. Report the plan in chat.
   |-------|-------|
   | Open PR | Skip the problem it fixes |
   | PR closed without merging | Somebody turned it down. Skip that problem unless the user asks for it |
+  | Merged PR since reverted on the default branch (`git log origin/<default-branch> --grep='^Revert'`) | Same as closed without merging |
   | Merged PR that names a next migration stage, not done since | Goes before any new problem when its proof holds (`references/refactor-kinds.md` § Data model). Otherwise list it under remaining again, and do not plan another move of that data |
   | Branch with no PR in any state, of any age, other than the one the progress file says to resume | It may be somebody's work in progress: never commit to it, push to it or open its PR. Skip the problem it fixes, and put the branch first in the step 6 report as waiting for a person to push it, open its PR or delete it |
 
@@ -486,6 +487,7 @@ foreign merges, integration branches, stay-on-branch) and the PR body.
 - **Steps committed:** K
 - **Progress log:** `/tmp/refactor-<project>.md`
 - **Branches waiting for a person:** none | <branch with no PR, and the problem it holds up>
+- **Possible security gaps:** none | <a missing authz or validation check, and where>
 - **Stopped because:** criteria-met | nothing-worth-doing | max-steps | blocked | budget
 - **Resume with:** open progress log + continue from Next step
 ```

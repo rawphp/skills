@@ -35,36 +35,36 @@ legacy values. A new constraint that refuses a write accepted today is a
 behaviour change. The migration's risk counts in the PR's score (`ship.md`).
 
 Old code keeps running while a deploy rolls out, and a revert must not lose
-data. So moving a fact to a new shape takes four PRs, each started only once
-the one before is live everywhere:
+data. So a run moves a fact to a new shape in two PRs, and both keep writing the
+old shape, so a code revert alone undoes either one:
 
-1. Add the new shape and write both, through one owner. Reads stay on the old
-   shape. List every writer of the old shape (create, update, clear to null,
-   bulk or raw query, job, import, database trigger). Test that each leaves both
-   shapes agreeing, and add a guard test that fails on a write to the old shape
-   outside the owner. The PR also holds two commands: a backfill that can run again and copies each row's
-   current old value under that row's lock, and a check that counts the rows
-   where old and new differ, a null on one side included. Neither runs as part
-   of the deploy. Test both: the check counts a row with only the old value, a
-   row with only the new and a row with two different values, and not a matching
-   row; after the backfill runs twice it counts zero and the old values are
-   unchanged.
-2. Switch reads, and keep writing both. Open this PR only with proof from
-   production: the backfill started after stage 1 was live everywhere, it
-   finished, and the check then counted zero. Delete the backfill in this PR:
-   once the old shape stops being written, it would copy stale values over live
-   ones.
-3. Stop writing the old shape. Reverting this PR leaves the old shape stale, so
-   its "How to revert" says: refill old from new, never new from old, before
-   stage 2 may be reverted too.
-4. Drop it.
+1. **Write both.** Add the new shape and write both, through one owner. Reads
+   stay on the old shape. List every writer of the old shape (create, update,
+   clear to null, bulk or raw query, job, import, database trigger). Test that
+   each leaves both shapes agreeing, and add a guard test that fails on a write
+   to the old shape outside the owner. The PR also holds two commands: a
+   backfill that can run again and copies each row's current old value under
+   that row's lock, and a check that counts the rows where old and new differ, a
+   null on one side included. Neither runs as part of the deploy. Test both: the
+   check counts a row with only the old value, a row with only the new and a row
+   with two different values, and not a matching row; after the backfill runs
+   twice it counts zero and the old values are unchanged.
+2. **Switch reads.** List every reader of the old shape in the repo (query, raw
+   SQL, job, export, report, view). Test that each answers from the new shape,
+   on a row where the two differ, and add a guard test that fails on a read of
+   the old shape outside the owner. Delete the backfill. Open this PR only with
+   proof from production: the backfill started after PR 1 was live everywhere,
+   it finished, and the check then counted zero.
 
-A run ships one stage and writes its criteria for that stage. The PR's remaining
-section names the stage it ships, which shape reads trust, the next stage, and
-the exact proof the next stage needs, so a later run can carry on from the PR
-alone. No proof, no next stage: list it again with the commands somebody has to
-run. Stage 4, like any drop of stored data, is the user's call: list it,
-never ship it unasked.
+Stopping the writes to the old shape and dropping it cannot be undone by a
+revert, and readers outside the repo (dashboards, exports, other services) may
+depend on it. Like any drop of stored data, that is the user's call: list it
+under remaining, never ship it unasked.
+
+Each PR's remaining section names the stage it ships, which shape reads trust,
+what comes next, and the exact proof that needs, so a later run can carry on
+from the PR and the code on the default branch. No proof, no next stage: list it
+again with the commands somebody has to run.
 
 **Hot paths.** Same rows, order, totals, errors and freshness, from less work.
 Record the query count or time before and after. Adding pagination, a cache

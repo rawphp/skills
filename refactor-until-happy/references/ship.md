@@ -58,6 +58,7 @@ None. <or, for each bug fixed:>
 
 ## Deferred / remaining
 - ...
+<never a suspected security gap: that goes in the step 6 report>
 <for a data move: this stage, the shape reads trust, the next stage and the proof it needs (`refactor-kinds.md` § Data model)>
 
 ## Testing
@@ -79,7 +80,8 @@ EOF
 
 If `gh`/push fails: try again a few times over some minutes. Still failing: leave
 commits on the branch, print exact push/PR commands, and still finish the
-progress file. Report the run as blocked, not done. No later run opens this PR.
-Runs that can see the branch skip its problem until a person acts (`SKILL.md`
+progress file. Report the run as blocked, not done. Only a run
+that resumes from this progress file may push the branch and open its PR. Other
+runs that can see the branch skip its problem until a person acts (`SKILL.md`
 step 0). A branch that was never pushed is visible only in this clone: say so,
 because a run on another machine will do the work again.
