@@ -144,9 +144,9 @@ commit, push or PR. Report the plan in chat.
   | Progress file for this repo, live or moved aside (`/tmp/refactor-{project}*.md`), that marks push as withheld | The user is holding that branch, whatever its PR says. Skip the problem and every step left in the file, and list the branch and the file first in the step 6 report as waiting for a person |
   | PR closed without merging | Somebody turned it down. Skip that problem unless the user asks for it |
   | Merged PR since reverted on the default branch (`git log origin/<default-branch> --grep='^Revert'`) | Same as closed without merging |
+  | Branch, of any age, with no PR in any state or with commits past its open or merged PR's `headRefOid`, other than the one the progress file says to resume | It may be somebody's work in progress: never commit to it, push to it or open its PR. Skip the problem it fixes, and put the branch first in the step 6 report as waiting for a person to push it, open its PR or delete it |
   | Open PR | Skip the problem it fixes |
   | Merged PR that names a next migration stage, not done since | Goes before any new problem when its proof holds (`references/refactor-kinds.md` § Data model). Otherwise list it under remaining again, and do not plan another move of that data |
-  | Branch, of any age, with no PR in any state or with commits past its merged PR's `headRefOid`, other than the one the progress file says to resume | It may be somebody's work in progress: never commit to it, push to it or open its PR. Skip the problem it fixes, and put the branch first in the step 6 report as waiting for a person to push it, open its PR or delete it |
 
   If `gh` fails in an unattended run, no PR can be read or opened: report the
   plan and stop before any edit. With the user present, say so and carry on.
@@ -423,7 +423,7 @@ user.email=…` on `commit` and `rebase`), never into the clone's shared config.
 
 Update `/tmp/refactor-{project}.md` immediately:
 
-- Mark step done with commit SHA, **dimension served**, and **lenses** run
+- Mark step done with commit SHA, `Shipped in` empty until step 5 fills it, **dimension served**, and **lenses** run
 - Live-test result (pass/fail summary)
 - Autoreview outcome (clean / fixed N / deferred nits) plus worker count /
   in-session fallback

@@ -83,6 +83,9 @@ EOF
 )"
 ```
 
+Then write the PR number in `Shipped in` for every step it holds. After any
+rebase or cherry-pick, replace the logged SHAs with the new ones first.
+
 If `gh`/push fails: try again a few times over some minutes. Still failing: leave
 commits on the branch, print exact push/PR commands, and still finish the
 progress file. Report the run as blocked, not done. Only a run

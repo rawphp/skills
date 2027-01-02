@@ -102,7 +102,8 @@
 
 | | |
 |--|--|
-| **Commit** | `sha` |
+| **Commit** | `sha` (the new one after a rebase or cherry-pick) |
+| **Shipped in** | PR number, once the commit is pushed to it |
 | **Dimension** | which architecture aspect this moved |
 | **Lenses** | always-on + <selected> |
 | **Fan-out** | N workers collected \| in-session fallback |
