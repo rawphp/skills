@@ -1,11 +1,11 @@
 # Step gotchas
 
-Tested traps from earlier runs. `SKILL.md` points here at the confirm stop
+Tested traps from earlier runs. `SKILL.md` points here before locking criteria
 (step 1e), before each step's edits (3b) and during live-test (3c).
 
-## Confirm stop
+## Before locking
 
-- A confirm option that moves a clock rule (a zone, a day boundary) states its
+- A criterion that moves a clock rule (a zone, a day boundary) states its
   effect on every face that reads it: dates near midnight, times of day, and
   inputs that write instants.
 - Before locking "check X under the row lock", grep the competing writers for
@@ -26,7 +26,8 @@ Tested traps from earlier runs. `SKILL.md` points here at the confirm stop
   of the field first.
 - Before locking "unify the copies", diff the copies' comment-stripped bodies:
   the same name is not the same function. Lock the identical ones and pin the
-  diverged ones by exact count. Converge those only if the user scopes it, in
+  diverged ones by exact count. Converge those only when one is
+  provably a bug (`SKILL.md` § Bugs found on the way), in
   their own commit, with a test per copy that is red on the previous commit's
   files and green on the new.
 
@@ -36,7 +37,8 @@ Tested traps from earlier runs. `SKILL.md` points here at the confirm stop
   moves changed behaviour: break one branch of it, run the focused tests,
   restore. If nothing goes red, write characterisation tests first, on the
   unchanged tree. Assert what the code returns today, quirks and wrong-looking
-  answers included, and list those under remaining instead of fixing them.
+  answers included, and list those under remaining. Fix one only as a
+  proven bug (`SKILL.md` § Bugs found on the way).
   Commit the tests alone (`test: pin <unit> behaviour`) before the step's
   edits, so they are green on the old code by construction.
 - A behavior lock added in this step (exact-body pins for a "wire unchanged"
@@ -45,7 +47,10 @@ Tested traps from earlier runs. `SKILL.md` points here at the confirm stop
   only the test files, run, remove the worktree. Green on both sides is the
   proof; green only after is a snapshot. Prove a new guard's red the same way,
   with only the guard file copied in: a guard that reads source at run time
-  goes green against your half-edited tree.
+  goes green against your half-edited tree. In Rust, a standard-library-only
+  guard that reads source at run time needs no crate build: compile it alone with
+  `CARGO_MANIFEST_DIR=<other tree> rustc --test`, once for the old tree and once
+  for the merge with the base.
 - When the repo can host an import/boundary/guard test, **add or extend it in
   this step** so the success check stays fail-closed (`architecture-lenses.md`).
 - When the step removes or renames a public symbol, grep the whole backend root
@@ -63,7 +68,7 @@ Tested traps from earlier runs. `SKILL.md` points here at the confirm stop
 - Before choosing the folder moved code lands in, list the guards that scan
   that folder and run them with the file copied there. A move can turn a
   pre-existing gap red there, and fixing it changes behaviour: pick an owner outside that scope and list the gap, or
-  plan the fix at the confirm stop.
+  leave that move out.
 - When moving a rule out of its callers, put it inside the owner's public
   verbs, preferably an owner the framework already understands (a named policy
   ability) so existing guards and doc generators keep seeing it. A public check
@@ -141,4 +146,11 @@ Tested traps from earlier runs. `SKILL.md` points here at the confirm stop
 5. Run long suites (the stop-time full suite) in the background with progress
    output and no `timeout` wrapper: a killed end-only reporter leaves an empty
    log. On a large suite a full parallel run can finish before a long serial
-   focused list.
+   focused list. End the background command with the test's own code
+   (`rc=$?; …; exit $rc`), since a trailing `echo` or `tail` reports 0, and
+   require the runner's summary line in the log before calling it a pass.
+6. Before a compile next to other suites, check how much memory one test build
+   of the largest crate or package takes (`ps`, sorted by RSS). Two at once can
+   get the compiler killed (SIGKILL), which reads as a build failure. In cargo
+   nextest a filter expression does not limit what is built: name the targets
+   with `--lib` and `--test`.

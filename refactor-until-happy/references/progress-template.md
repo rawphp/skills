@@ -5,18 +5,23 @@
 | **Project** | |
 | **Repo** | |
 | **Branch** | `refactor/` |
+| **Superseded branches** | <old branch, and the branch that replaced it> |
 | **Started** | YYYY-MM-DD |
 | **Scope** | |
-| **Behavior policy** | preserve |
 | **max_steps** | 12 |
 | **Live-test command** | |
 | **Critical paths** | |
+| **Push / PR** | allowed \| withheld by the user |
 | **Review mode** | subagent \| in-session |
 | **Fan-out** | auto (max 4 judgment workers) |
 
 ## Goal (one paragraph)
 
 <!-- Why this refactor exists; what pain it removes — product/design pain, not "files too big" alone -->
+
+## Why this work
+
+<!-- The problem, its evidence, and the runners-up with why they lost -->
 
 ## Architecture map (baseline)
 
@@ -98,7 +103,8 @@
 
 | | |
 |--|--|
-| **Commit** | `sha` |
+| **Commit** | `sha` (the new one after a rebase or cherry-pick) |
+| **Shipped in** | PR number, once the commit is pushed to it |
 | **Dimension** | which architecture aspect this moved |
 | **Lenses** | always-on + <selected> |
 | **Fan-out** | N workers collected \| in-session fallback |
@@ -111,6 +117,11 @@ Notes:
 -
 
 <!-- Repeat Step N blocks as you go -->
+
+## Behavior changes (bug fixes only)
+
+| Before | After | Reason and evidence | Commit | Test |
+|--------|-------|---------------------|--------|------|
 
 ## Deferred nits / follow-ups
 
@@ -140,6 +151,6 @@ Notes:
 
 | | |
 |--|--|
-| **Reason** | criteria-met \| max-steps \| blocked \| budget \| other |
+| **Reason** | criteria-met \| nothing-worth-doing \| max-steps \| blocked \| budget \| other |
 | **PR** | url |
 | **Criteria met** | N/M (from re-score) |

@@ -1,6 +1,6 @@
 ---
 name: refactor-until-happy
-description: 'Refactor in steps until architecture criteria (domains, flows, contracts) are met, live-testing, reviewing and committing each step, then open a PR. Use for refactor until happy or an architecture refactor loop. ease-of-change peels one hotspot.'
+description: 'Refactor in steps, with behavior unchanged, until architecture criteria (domains, flows, contracts) are met, live-testing, reviewing and committing each step, then open a PR. Use for refactor until happy or an architecture refactor loop. ease-of-change peels one hotspot.'
 argument-hint: "[--project <name>] [--scope <path|module>] [--max-steps 12] [--dry-run]"
 
 ---
@@ -30,7 +30,7 @@ Do not merge.
 
 ## Non-negotiable principles
 
-1. **Happy is multi-dimensional and explicit.** Criteria come from product design,
+1. **Happy is explicit and about the most important work.** Criteria come from product design,
    domains, functional flows, module contracts, integrations, governance, and
    (only secondarily) internal structure. Write falsifiable criteria before the
    first edit.
@@ -38,21 +38,56 @@ Do not merge.
    are optional *tactics* when they serve a design criterion. A run whose backlog
    is only "split file X / Y / Z" is **out of process** — rebuild the architecture
    map first.
-3. **Behavior-preserving by default.** No product features, no silent behavior
-   changes, no schema/API breaks unless the user scoped them in.
+3. **Behavior never changes.** Whatever a user, API caller, other system or
+   reader of stored data can notice stays the same: answers, errors, refusals,
+   side effects, limits, the meaning of stored data. The implementation is free
+   to change: delete dead code, reshape the data model (in the stages
+   `references/refactor-kinds.md` sets), rewrite hot paths.
+   "Better" or "stricter" is not a reason. The only exception is a real bug,
+   under § Bugs found on the way.
 4. **One significant step at a time.** Each step is a coherent seam (boundary,
    contract, ownership, dependency direction, dual-path removal, thin adapter,
    or extract that implements those) — not a repo-wide rewrite.
 5. **Gate sequence is mandatory.** After each significant step:
-   `live-test → autoreview → fix blockers → commit → log`. Before PR: re-score
-   every verify command (`architecture-lenses.md`). Never commit untested
-   or unreviewed significant work. Never skip the log or the re-score.
+   `live-test → autoreview → fix blockers → commit → log`. Before PR: read the
+   whole branch diff for behavior, then re-score every verify command (step
+   4b). Never commit untested or unreviewed significant work. Never skip the log
+   or the re-score.
 6. **Progress file is the source of truth** for this run: `/tmp/refactor-{project}.md`.
 7. **Ship via PR** unless the user forbids push/PR this turn (then commit
-   locally and surface ship options — see `references/ship.md`). Do not merge unless asked.
+   locally, mark push as withheld in the progress file until they lift it, and surface ship options
+   — see `references/ship.md`). Do not merge unless asked.
 8. **Respect host conventions.** Follow the repo's AGENTS.md / patterns. Do not
    impose a foreign architecture for taste alone.
 9. **Never weaken tests** to make a step green. Fix the code or shrink the step.
+10. **Decide, do not ask.** Runs are usually unattended. Choose the most
+    important work yourself, and settle every later choice from the code, the
+    docs and the evidence. When two options are close, run the `council` skill
+    and follow a unanimous answer. If it hands the choice back (a split, or too
+    few seats), this is the hand-over rule: between problems to work on, take
+    the one with the stronger logged evidence; for any other choice, leave that
+    part alone. When only a product owner could know, leave that part alone too.
+    List what you left, with its options, under remaining, and carry on with the
+    steps that do not depend on it. A scope or goal the user gave wins.
+
+## Bugs found on the way
+
+A bug is behavior that contradicts the spec, the docs, a test or the code's
+plain intent, and that you can reproduce. Hardening, a missing feature, a new
+limit, nicer wording, or two copies that disagree with no proof which is right
+are **not** bugs: list them under remaining and leave the behavior alone.
+
+Fix a bug in this PR only when it sits in code a step already touches.
+Otherwise list it under remaining. Every fix needs all of:
+
+1. **Its own commit** (`fix: …`), never mixed into a refactor commit.
+2. **A test** that fails before the fix and passes after.
+3. **A row in the PR's "Behavior changes" table**: before, after, the reason,
+   and the evidence that it was a bug.
+4. **A higher risk score.** Score the refactor alone, then raise it by the rule
+   in the `references/ship.md` template.
+
+Any other behavior change, declared or not, is a defect in the step: revert it.
 
 ## Configure
 
@@ -63,7 +98,6 @@ project:        <short-name>              # used in /tmp/refactor-{project}.md
 branch:         refactor/{slug}           # e.g. refactor/happy-billing-boundaries
 scope:          <paths or modules>        # default: user-stated or whole app
 max_steps:      12                        # hard backstop
-behavior:       preserve                  # preserve | allow-breaks (explicit only)
 
 live_test:
   command:      <inferred>
@@ -78,19 +112,22 @@ review:
 
 If `project` is unset, derive from git root basename (lowercase, hyphens).
 
-`--dry-run`: run steps 0 and 1, skipping 1d so an existing progress file is untouched,
-then stop before any code edit, commit, push or PR. Report the plan in chat.
+`--dry-run`: run steps 0 and 1 without writing the progress file (skip 1d, and
+put 1e's note in chat instead of the log), then stop before any code edit,
+commit, push or PR. Report the plan in chat.
 
 ## Workflow
 
 ### 0. Preconditions
 
 - Confirm git root and remote that can receive a PR.
-- Note dirty worktree. Unrelated WIP → worktree or stop and ask.
+- Note dirty worktree. Unrelated WIP → work in your own worktree off
+  `origin/<default-branch>`. Never stash or commit it.
 - Resolve default branch; never refactor on `main`/`master` without a feature branch.
-- If `/tmp/refactor-{project}.md` exists: resume only if its criteria still match
-  multi-dimensional goals; if the log is peel-only from an old run, **re-baseline**
-  rather than continuing the peel campaign.
+- Read `references/resume.md` on every run. It finds what earlier runs left (open,
+  rejected, reverted and unshipped work, the next stage of a data move), says what
+  1a must skip or take first, and decides whether this run continues an existing
+  `/tmp/refactor-{project}.md` or starts a new round.
 
 ### 1. Baseline — architecture map (no code edits yet)
 
@@ -126,20 +163,17 @@ Map **this scope's** dual-paths. Do not default to HTTP/Capability/Domain extrac
 patterns when the scope is a library (or other non-app) package — typical surfaces
 are façade vs internals, consumer deep-imports, and raw mutators bypassing helpers.
 
-When imports and folders already match the docs, look for one rule decided in
-several places. Grep each rule's distinctive expression (the range check, the
-column it writes, the route literal) across modules. A census of production
-string literals found in 3+ files (env names, URL shapes) lists candidates
-fast. A copy that has already diverged is a product question for the confirm stop, not a refactor criterion.
-Before offering outcomes for it, trace what each copy actually returns (how the
-pipeline maps the thrown exception to a response), not the exception class, so
-every option on offer exists.
+Then read `references/refactor-kinds.md`: gather evidence across its ten kinds
+and pick the strongest problem, sized as 1c says, after applying the earlier-runs table in
+`references/resume.md`.
+Rules written in several places are one kind, not the default. If nothing left
+clears the bar, stop with no PR (step 4).
 
 #### 1b. Draft happiness criteria (checkable)
 
-Criteria must primarily close **intended-vs-implemented** gaps from the map.
-At least **two of** dimensions 1–8 must appear in the criteria set (unless the
-user locked a single-dimension scope). Pure LOC targets alone are invalid.
+Criteria come from the work chosen in 1a and say what will be true once it is
+done. Each serves at least one of dimensions 1–8. Do not add criteria from
+unrelated areas to fill out the set. Pure LOC targets alone are invalid.
 
 Each criterion names a **dimension**, a **lens** from `architecture-lenses.md`,
 and a **verify command** the next session can re-run. A criterion with no
@@ -157,7 +191,7 @@ production paths.
 | Good criteria | Weak / reject |
 |---------------|---------------|
 | Module B depends only on port `X`; no concrete `YService` imports | "cleaner" |
-| Flow F has one write authority; second path removed or documented fail-closed | "more SOLID" |
+| Flow F has one write authority; second path goes through it with the same answers and side effects | "more SOLID" |
 | Integration Z types live only in package P; core has zero vendor imports | "less coupling" |
 | Domain D public façade only; internals unused outside package | "better modularity" |
 | Critical paths A/B still pass live-test after boundary change | "feels good" |
@@ -165,7 +199,13 @@ production paths.
 
 #### 1c. Step backlog
 
-Ordered **3–8** significant steps. Each step names:
+**Size:** usually 3–7 significant steps, and a PR of roughly 600–2,500 changed
+lines with its tests. If the strongest problem is bigger, take the slice that
+stands on its own and list the rest under remaining. If it is smaller, add the
+next strongest problem that clears the bar. Never pad with work that does not:
+a small PR is fine.
+
+Order the steps. Each names:
 
 - **Dimension served** (product / domain / flow / contract / integration / …)
 - **Lens** (from `architecture-lenses.md`, matching the dimension)
@@ -179,31 +219,25 @@ Skip speculative cleanups that do not move a criterion.
 
 ```bash
 PROJECT="<project>"
+# an earlier run's file is the only record of its branch: move it, never overwrite it
+[ -e "/tmp/refactor-${PROJECT}.md" ] && mv "/tmp/refactor-${PROJECT}.md" "/tmp/refactor-${PROJECT}-$(date -u +%Y%m%dT%H%M%SZ).md"
 cp "<skill-dir>/references/progress-template.md" "/tmp/refactor-${PROJECT}.md"
 # fill header + full architecture map + criteria + backlog
 ```
 
-#### 1e. Confirm when vague
+#### 1e. Settle the plan and go
 
-If the user's goal is vague ("make it better", bare `/refactor-until-happy`),
-**stop once** with the architecture map summary + draft criteria (each with
-lens + verify command) + backlog and confirm. If the user already gave clear
-multi-dimensional targets, proceed.
+Do not stop for approval. Log the chosen work, the evidence for it, the
+runners-up and why they lost, then start. The PR carries the same note under
+"Why this work".
 
-If after that stop they say every parked item is in scope, that is permission
-to include intended-vs-implemented gaps, not to mix a new product flow into the
-same PR as dual-path closes. Keep the loop on dual-path, contract, governance,
-and integration-ownership steps. List new product surfaces (new login methods,
-new UX) as remaining on the PR. Do not start a feature implementation mid-loop
-just because the confirm list grew.
+First settle the checks in `references/step-gotchas.md` § Before locking (clock
+rules, row locks, cycle pairs, misplaced callers).
 
-When a confirm choice makes one rule a projection of another (a permission
-follows a policy), list the policy's private predicates (leaver, admin, scope)
-as rows of the matrix you confirm. Every login the policy answers differently
-is then decided at the stop, not in review.
-
-Before the stop, read `references/step-gotchas.md` § Confirm stop: the checks
-to settle there (clock rules, row locks, cycle pairs, misplaced callers).
+When a criterion makes one rule a projection of another (a permission follows a
+policy), list the policy's private predicates (leaver, admin, scope) as rows of
+a matrix. A row the two answer differently is a behavior change: narrow the
+criterion to the rows that agree.
 
 ### 2. Branch
 
@@ -254,8 +288,11 @@ Risk: low|med|high — <one line>
 
 - Smallest change that completes the step.
 - Match host patterns; no drive-by renames outside the seam.
-- Update tests for new seams when needed; keep behavior locks green. Code with
-  no lock gets characterisation tests before its first edit.
+- Code with no behavior lock gets characterisation tests before its first edit.
+- Tests that pin behavior pass before and after with the same inputs and
+  expected results. Only their wiring (imports, renamed symbols) may change. An
+  expected result that has to change means the step changed behavior: revert it,
+  or follow § Bugs found on the way.
 - Read `references/step-gotchas.md` § Implement before the first edit of each
   step: behaviour locks, guard tests, moved code, analyser baselines, mutation
   probes, scripted imports.
@@ -358,14 +395,14 @@ EOF
 Commits carry no co-author trailers. No `--no-verify`.
 
 Check `git config user.email` before the first step commit. If none is set,
-the identity is the user's call; pass it per command (`git -c user.name=… -c
+use the noreply identity of the `gh` account you push as; pass it per command (`git -c user.name=… -c
 user.email=…` on `commit` and `rebase`), never into the clone's shared config.
 
 #### 3f. Log progress
 
 Update `/tmp/refactor-{project}.md` immediately:
 
-- Mark step done with commit SHA, **dimension served**, and **lenses** run
+- Mark step done with commit SHA, `Shipped in` empty until step 5 fills it, **dimension served**, and **lenses** run
 - Live-test result (pass/fail summary)
 - Autoreview outcome (clean / fixed N / deferred nits) plus worker count /
   in-session fallback
@@ -381,12 +418,13 @@ Stop the loop when **any** is true:
 
 | Condition | Action |
 |-----------|--------|
+| No problem clears the bar in 1a once the earlier-runs table in `references/resume.md` is applied | Stop before any edit. No branch, no PR, even when the prompt asks for one. Report what you checked and why none cleared it |
 | All happiness criteria re-score green | Proceed to PR |
 | `max_steps` reached | PR partial + remaining backlog |
 | Two consecutive steps fail live-test or review without progress | PR partial + blockers |
-| Next step needs product/API decision | Stop; do not invent policy. Re-score and open the PR with the met criteria; list this one under remaining with its options (a/b/c). Do not hold met criteria back for the answer |
+| Every remaining step needs a product/API decision | Stop; do not invent policy. Re-score and open the PR with the met criteria; list each blocked step under remaining with its options (a/b/c). Do not hold met criteria back for the answer. With no step committed, report and open no PR. While any other step can proceed, skip the blocked one and do that (principle 10) |
 | Time/budget limits (usage caps) | PR partial; note resume point in progress file |
-| Criteria were wrong/unreachable | Revise criteria with user; do not thrash |
+| Criteria were wrong/unreachable | Revise once from the evidence and log why. Wrong again: stop and PR the met criteria |
 | Backlog collapsed into peel-only work | Stop; re-map dimensions; do not thrash files |
 
 "Happy" means **criteria met**, not "I could refactor forever." Prefer shipping a
@@ -394,8 +432,17 @@ PR that clearly advances architecture dimensions over endless polish.
 
 ### 4b. Stop-time re-score (required before PR)
 
-Before opening the PR (or stopping for max-steps / budget / blockers), re-run
-every criterion's **verify command**. Do not tick boxes from the step log.
+Before opening the PR (or stopping for max-steps / budget / blockers), in this
+order:
+
+1. Read the whole branch diff for behavior only: answers, errors, refusals, side
+   effects, limits, stored data. Each difference is either a bug fix that meets
+   all four conditions or is reverted now, along with any later step that rests
+   on it. The revert goes through the full gate (3c–3f), even past `max_steps`.
+2. Re-run every criterion's **verify command** on the head that leaves. Do not
+   tick boxes from the step log.
+
+Any commit after this starts 4b again: the PR opens only on a head that had both.
 
 Fan out mechanical commands in parallel (parent shell, not agents). Fan out a
 judgment worker only for a criterion that has no runnable command. Fan in, write
@@ -417,11 +464,15 @@ foreign merges, integration branches, stay-on-branch) and the PR body.
 
 - **Branch:** `refactor/...`
 - **PR:** <url>
+- **Behavior changes:** none | <each bug fixed, one line>
+- **Risk:** n/5
 - **Criteria met:** N/M (stop re-score, not step-log ticks)
 - **Dimensions advanced:** <list>
 - **Steps committed:** K
 - **Progress log:** `/tmp/refactor-<project>.md`
-- **Stopped because:** criteria-met | max-steps | blocked | budget
+- **Branches waiting for a person:** none | <held branch and its progress file, or branch with commits no PR holds; and the problem it holds up>
+- **Possible security gaps:** none | <a missing authz or validation check, and where>
+- **Stopped because:** criteria-met | nothing-worth-doing | max-steps | blocked | budget
 - **Resume with:** open progress log + continue from Next step
 ```
 
@@ -438,6 +489,9 @@ A **significant step** is any change that alters:
 - integration ownership / trust boundaries
 - governance application across surfaces
 - public seams
+- the shape of stored data, or who writes it
+- the queries or work on a hot path
+- what code exists: deleting a unit as dead
 
 — even if the diff is small.
 
@@ -480,7 +534,7 @@ When a step, worktree, tool or review worker fails unexpectedly, read
 
 - Greenfield design without an existing codebase
 - Dependency upgrades / framework migrations (unless that *is* the stated criterion)
-- Performance tuning without an architecture seam goal
+- Performance work that changes results, order, freshness or limits
 - Merging the PR
 - Rewriting the progress file into the repo unless the user asks (default stays `/tmp`)
 - "Refactor until all files are small" as the program goal
@@ -499,8 +553,3 @@ When a step, worktree, tool or review worker fails unexpectedly, read
 ## Field lessons
 
 Always read `references/field-lessons.md` before acting when present. Append portable patterns after a run.
-
-## Resume a run
-
-If `/tmp/refactor-{project}.md` exists, read `references/resume.md` before
-anything else.
