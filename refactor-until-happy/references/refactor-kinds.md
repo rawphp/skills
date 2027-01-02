@@ -41,11 +41,16 @@ the one before is live everywhere:
 1. Add the new shape and write both. Reads stay on the old shape. The PR also
    holds two commands: a backfill that can run again and copies each row's
    current old value under that row's lock, and a check that counts the rows
-   where old and new differ. Neither runs as part of the deploy.
+   where old and new differ, a null on one side included. Neither runs as part
+   of the deploy. Test both: the check counts a row with only the old value, a
+   row with only the new and a row with two different values, and not a matching
+   row; after the backfill runs twice it counts zero and the old values are
+   unchanged.
 2. Switch reads, and keep writing both. Open this PR only with proof from
    production: the backfill started after stage 1 was live everywhere, it
    finished, and the check then counted zero.
-3. Stop writing the old shape.
+3. Stop writing the old shape, and delete the backfill in the same PR: run after
+   this, it would copy stale values over live ones.
 4. Drop it.
 
 A run ships one stage and writes its criteria for that stage. The PR's remaining

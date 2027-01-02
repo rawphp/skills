@@ -77,6 +77,7 @@ EOF
 )"
 ```
 
-If `gh`/push fails: leave commits on the branch, print exact push/PR commands,
-and still finish the progress file. The next run finds a pushed branch with no PR
-and opens it (`SKILL.md` step 0).
+If `gh`/push fails: try again a few times over some minutes. Still failing: leave
+commits on the branch, print exact push/PR commands, and still finish the
+progress file. Report the run as blocked, not done: no later run opens this PR,
+and they all skip its problem until a person does (`SKILL.md` step 0).
