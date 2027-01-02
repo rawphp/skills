@@ -55,7 +55,7 @@ Do not merge.
    or the re-score.
 6. **Progress file is the source of truth** for this run: `/tmp/refactor-{project}.md`.
 7. **Ship via PR** unless the user forbids push/PR this turn (then commit
-   locally, mark push as withheld in the progress file, and surface ship options
+   locally, mark push as withheld in the progress file until they lift it, and surface ship options
    — see `references/ship.md`). Do not merge unless asked.
 8. **Respect host conventions.** Follow the repo's AGENTS.md / patterns. Do not
    impose a foreign architecture for taste alone.
@@ -125,12 +125,11 @@ commit, push or PR. Report the plan in chat.
 - Note dirty worktree. Unrelated WIP → work in your own worktree off
   `origin/<default-branch>`. Never stash or commit it.
 - Resolve default branch; never refactor on `main`/`master` without a feature branch.
-- If `/tmp/refactor-{project}.md` exists: `references/resume.md` says what to do for
-  each state of its PR. Resume only if its criteria still match the chosen work; if the log is peel-only from an old run, **re-baseline**
-  rather than continuing the peel campaign.
+- If `/tmp/refactor-{project}.md` exists: `references/resume.md` decides whether
+  this run continues it or starts a new round.
 - Find what earlier runs left. Run `git fetch origin` first (an unattended run
-  stops if it fails): the checks below read `origin/<default-branch>`. `/tmp` may be gone, so read it from GitHub and this clone: every
-  open PR (`gh pr list --state open --limit 100 --json
+  stops if it fails): the checks below read `origin/<default-branch>`. `/tmp` may
+  be gone, so read GitHub and this clone: every open PR (`gh pr list --state open --limit 100 --json
   number,title,files,author,isCrossRepository`), refactor PRs in any state (`gh
   pr list --state all --limit 100 --search 'head:refactor' --json
   number,title,state,headRefName,body,author,isCrossRepository`), and refactor
@@ -240,6 +239,8 @@ Skip speculative cleanups that do not move a criterion.
 
 ```bash
 PROJECT="<project>"
+# an earlier run's file is the only record of its branch: move it, never overwrite it
+[ -e "/tmp/refactor-${PROJECT}.md" ] && mv "/tmp/refactor-${PROJECT}.md" "/tmp/refactor-${PROJECT}-<its branch, / as ->.md"
 cp "<skill-dir>/references/progress-template.md" "/tmp/refactor-${PROJECT}.md"
 # fill header + full architecture map + criteria + backlog
 ```
