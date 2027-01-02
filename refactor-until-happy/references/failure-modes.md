@@ -20,7 +20,7 @@ Read when a step, worktree, tool or review worker fails in a way the loop in
 | User said "nothing is out of scope" | Still refactoring only. New product surfaces stay on the PR as remaining |
 | Prior progress file is peel-only | Re-baseline; do not resume blind |
 | Progress file lost | Rebuild from git log + reopen criteria; do not invent history |
-| Re-invoke after criteria-met / merged PR | Round N+1: re-map + new criteria, or stop with no PR when nothing clears the bar |
+| Re-invoke with an earlier run's progress file | `resume.md` item 4: the state of that run's PR decides |
 | Full suite red outside step files | Record; pass on focused critical-path green; do not fix unrelated debt |
 | Foreign files already staged | Unstage before the step commit |
 | Review worker hung / wandering | Kill; in-session lens on this step's paths |

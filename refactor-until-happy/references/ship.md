@@ -16,7 +16,7 @@ Read at step 5 of `SKILL.md`, before push or `gh pr create`.
   cherry-pick the step SHAs onto `refactor/<slug>` from `origin/<base>`. If the
   tree is dirty, stop and say what is dirty; never stash it.
 - User says **stay on this branch**: commit steps there; do **not** auto-open a
-  PR or push. At ship time, surface the trade-off (a PR from this head dumps the
+  PR or push, and mark push as withheld in the progress file. At ship time, surface the trade-off (a PR from this head dumps the
   stack) and the options: (a) leave commits / push when they choose, or (b)
   cherry-pick step SHAs onto `refactor/<slug>` off `origin/<integration>`. Get
   their call before any push.

@@ -10,6 +10,7 @@
 | **max_steps** | 12 |
 | **Live-test command** | |
 | **Critical paths** | |
+| **Push / PR** | allowed \| withheld by the user |
 | **Review mode** | subagent \| in-session |
 | **Fan-out** | auto (max 4 judgment workers) |
 
