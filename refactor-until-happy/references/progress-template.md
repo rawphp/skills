@@ -7,7 +7,6 @@
 | **Branch** | `refactor/` |
 | **Started** | YYYY-MM-DD |
 | **Scope** | |
-| **Behavior policy** | preserve |
 | **max_steps** | 12 |
 | **Live-test command** | |
 | **Critical paths** | |
@@ -17,6 +16,10 @@
 ## Goal (one paragraph)
 
 <!-- Why this refactor exists; what pain it removes — product/design pain, not "files too big" alone -->
+
+## Why this work
+
+<!-- The problem, its evidence, and the runners-up with why they lost -->
 
 ## Architecture map (baseline)
 
@@ -112,6 +115,11 @@ Notes:
 
 <!-- Repeat Step N blocks as you go -->
 
+## Behavior changes (bug fixes only)
+
+| Before | After | Reason and evidence | Commit | Test |
+|--------|-------|---------------------|--------|------|
+
 ## Deferred nits / follow-ups
 
 -
@@ -140,6 +148,6 @@ Notes:
 
 | | |
 |--|--|
-| **Reason** | criteria-met \| max-steps \| blocked \| budget \| other |
+| **Reason** | criteria-met \| nothing-worth-doing \| max-steps \| blocked \| budget \| other |
 | **PR** | url |
 | **Criteria met** | N/M (from re-score) |

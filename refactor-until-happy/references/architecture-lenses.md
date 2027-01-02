@@ -20,7 +20,7 @@ Run on **this step's diff and named paths only**:
 | Success check still true | The step's verify command or lens proof is red |
 | No new dual-path / contract bypass | A second writer, leaked internal, or skipped choke point appeared |
 | Not peel-only | The diff does not move a named criterion / map dimension |
-| Behavior preserved | Silent API/schema/product change unless `behavior: allow-breaks` |
+| Behavior preserved | Anything a user, API caller or reader of stored data can notice changed, even if declared or better. Only a bug fix that meets `SKILL.md` § Bugs found on the way passes |
 
 Must-fix → fix → re-run focused live-test → re-review only the fix.
 Nits → log as deferred unless they violate a criterion.

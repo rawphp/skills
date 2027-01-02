@@ -21,7 +21,9 @@ Read at step 5 of `SKILL.md`, before push or `gh pr create`.
   cherry-pick step SHAs onto `refactor/<slug>` off `origin/<integration>`. Get
   their call before any push.
 - If the integration branch is **local-only** and `main` is behind: pushing it
-  establishes remote history. Ask first, then `git push -u origin <integration>`
+  establishes remote history. Unattended: do not push it; cherry-pick the steps
+  onto `refactor/<slug>` from a base that exists on origin. With the user present:
+  ask first, then `git push -u origin <integration>`
   and PR `--base <integration>`. If they decline, leave the feature branch
   pushed only if they allowed that, and hand them the exact `gh pr create`
   command; finish the progress log either way.
@@ -35,8 +37,16 @@ gh pr create --title "refactor: <design goal in ~6 words>" --body "$(cat <<'EOF'
 - Project: `<project>`
 - Progress log: `/tmp/refactor-<project>.md` (session artifact; key points below)
 
+## Why this work
+<the problem, its evidence, and the runners-up left for later>
+
 ## Architecture gaps closed
 - …
+
+## Behavior changes
+None. <or, for each bug fixed:>
+| Before | After | Reason, and evidence it was a bug | Commit |
+|--------|-------|-----------------------------------|--------|
 
 ## Criteria
 - [x] / [ ] ...
@@ -55,13 +65,12 @@ gh pr create --title "refactor: <design goal in ~6 words>" --body "$(cat <<'EOF'
 - Stop re-score: `<verify commands + pass/fail>`
 
 ## Risk: n/5
-<0 = no runtime effect, 5 = cannot be taken back; one line why>
+<0 = no runtime effect, 5 = cannot be taken back; one line why. Any bug fix adds at least 1: never below 2/5, at least 3/5 for permissions, money, stored data or a public API. Name the fix here>
 
 ## How to revert
 `git revert <sha range>` (or the squash commit once merged), then any step a revert does not undo.
 
 ## Notes
-- Behavior intended: preserved (or list intentional breaks)
 - Do not merge without human skim of criteria checklist
 EOF
 )"

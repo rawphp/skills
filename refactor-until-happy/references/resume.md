@@ -6,13 +6,15 @@ If `/tmp/refactor-{project}.md` exists:
 
 1. Read it fully.
 2. Verify branch and `git log` match the logged SHAs.
-3. Verify the log includes an **architecture map** and multi-dimensional criteria.
+3. Verify the log includes an **architecture map** and criteria tied to dimensions 1–8.
    If it is peel-only, re-baseline (step 1) before continuing.
 4. If the log shows **all criteria checked off** (and especially if a PR already
    merged) and the user re-invokes: this is **round N+1**. Re-map
    intended-vs-implemented against current AGENTS/docs debt, draft a **new**
-   criteria set, then continue the same gate sequence. Do not idle as done.
-5. On re-baseline, rank remaining **dual-path / contract / observer** gaps first.
+   criteria set, then continue the same gate sequence. If nothing clears the bar
+   in `refactor-kinds.md`, stop with no PR.
+5. On re-baseline, rank what remains by the evidence in `refactor-kinds.md`, not by
+   the kind the last round worked on.
    Slimming a test pyramid is a criterion only when domain law still exists *only*
    behind a surface test layer; otherwise defer it.
 6. Before editing round N+1, run existing architecture-guard tests (or the
