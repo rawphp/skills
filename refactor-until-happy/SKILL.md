@@ -127,7 +127,8 @@ commit, push or PR. Report the plan in chat.
 - If `/tmp/refactor-{project}.md` exists: resume only if its criteria still match
   the chosen work; if the log is peel-only from an old run, **re-baseline**
   rather than continuing the peel campaign.
-- Find what earlier runs left. `/tmp` may be gone, so read it from GitHub and this clone: every
+- Find what earlier runs left. Run `git fetch origin` first (an unattended run
+  stops if it fails): the checks below read `origin/<default-branch>`. `/tmp` may be gone, so read it from GitHub and this clone: every
   open PR (`gh pr list --state open --limit 100 --json
   number,title,files,author,isCrossRepository`), refactor PRs in any state (`gh
   pr list --state all --limit 100 --search 'head:refactor' --json

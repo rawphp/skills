@@ -38,10 +38,11 @@ Old code keeps running while a deploy rolls out, and a revert must not lose
 data. So a run moves a fact to a new shape in two PRs, and both keep writing the
 old shape, so a code revert alone undoes either one:
 
-1. **Write both.** Add the new shape and write both, through one owner. Reads
-   stay on the old shape. List every writer of the old shape (create, update,
+1. **Write both.** Add the new shape and write both, through one owner and in one
+   transaction. Reads stay on the old shape. List every writer of the old shape (create, update,
    clear to null, bulk or raw query, job, import, database trigger). Test that
-   each leaves both shapes agreeing, and add a guard test that fails on a write
+   each leaves both shapes agreeing, and that neither changes when the second
+   write fails, and add a guard test that fails on a write
    to the old shape outside the owner. The PR also holds two commands: a
    backfill that can run again and copies each row's current old value under
    that row's lock, and a check that counts the rows where old and new differ, a
