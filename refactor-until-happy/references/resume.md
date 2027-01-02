@@ -60,7 +60,8 @@ When `/tmp/refactor-{project}.md` exists:
 
    Step 1d moves the old progress file aside, and every later run reads it there.
    To go back to that branch, such as when the user lifts a hold, move the live
-   file aside and that one back, then apply item 4.
+   file aside with the same timestamped `mv`, move that one back, then apply
+   item 4.
 6. On re-baseline, rank what remains by the evidence in `refactor-kinds.md`, not by
    the kind the last round worked on.
    Slimming a test pyramid is a criterion only when domain law still exists *only*

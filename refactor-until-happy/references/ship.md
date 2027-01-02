@@ -28,6 +28,10 @@ Read at step 5 of `SKILL.md`, before push or `gh pr create`.
   pushed only if they allowed that, and hand them the exact `gh pr create`
   command; finish the progress log either way.
 
+After any rebase or cherry-pick above, update the progress file before the push:
+`Branch` is the branch you are about to push, each step has its new SHA, and the
+branch the steps moved off is marked superseded.
+
 If this branch already has an open PR (`gh pr list --head <branch>`), push, then
 rewrite its whole body from the template below with `gh pr edit <n> --body-file
 <file>`, so Behavior changes, Criteria, Steps, Remaining and Risk cover every
@@ -83,10 +87,7 @@ EOF
 )"
 ```
 
-Then update the progress file: `Branch` is the branch the PR was opened from, and
-`Shipped in` holds the PR number for every step in it. After any rebase or
-cherry-pick, replace the logged SHAs with the new ones, and mark a `refactor*`
-branch the steps were moved off as superseded.
+Then write the PR number in `Shipped in` for every step it holds.
 
 If `gh`/push fails: try again a few times over some minutes. Still failing: leave
 commits on the branch, print exact push/PR commands, and still finish the

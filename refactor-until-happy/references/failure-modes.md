@@ -8,7 +8,7 @@ Read when a step, worktree, tool or review worker fails in a way the loop in
 | No clear criteria | Draft from the architecture map and evidence; do not edit until they are logged |
 | Criteria are only LOC/peels | Reject; re-map dimensions 1–8; redraft |
 | Skipped architecture map | Stop; complete baseline before any edit |
-| Dirty unrelated tree | Worktree or stop |
+| Dirty unrelated tree | Your own worktree (`SKILL.md` step 0) |
 | Live-test env won't start | Document blocker; try next-best automated test; if critical paths unverifiable, stop and PR only steps that *were* verified |
 | Review subagent unavailable | In-session lenses from `architecture-lenses.md`; note in log |
 | Worker edited files or searched outside named paths | Discard return; re-run that lens in-session on the step paths |
@@ -19,7 +19,7 @@ Read when a step, worktree, tool or review worker fails in a way the loop in
 | Tempted to add a feature | Out of scope — log as follow-up; do not mix |
 | User said "nothing is out of scope" | Still refactoring only. New product surfaces stay on the PR as remaining |
 | Prior progress file is peel-only | Re-baseline; do not resume blind |
-| Progress file lost | Rebuild from git log + reopen criteria; do not invent history |
+| Progress file lost during this run | Rebuild from git log + reopen criteria; do not invent history. An earlier run's branch with no file is not yours to continue (`resume.md`) |
 | Re-invoke with an earlier run's progress file | `resume.md` item 4: the state of that run's PR decides |
 | Full suite red outside step files | Record; pass on focused critical-path green; do not fix unrelated debt |
 | Foreign files already staged | Unstage before the step commit |

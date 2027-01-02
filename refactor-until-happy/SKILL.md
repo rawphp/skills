@@ -220,7 +220,7 @@ Skip speculative cleanups that do not move a criterion.
 ```bash
 PROJECT="<project>"
 # an earlier run's file is the only record of its branch: move it, never overwrite it
-[ -e "/tmp/refactor-${PROJECT}.md" ] && mv "/tmp/refactor-${PROJECT}.md" "/tmp/refactor-${PROJECT}-<its branch, / as ->.md"
+[ -e "/tmp/refactor-${PROJECT}.md" ] && mv "/tmp/refactor-${PROJECT}.md" "/tmp/refactor-${PROJECT}-$(date -u +%Y%m%dT%H%M%SZ).md"
 cp "<skill-dir>/references/progress-template.md" "/tmp/refactor-${PROJECT}.md"
 # fill header + full architecture map + criteria + backlog
 ```
