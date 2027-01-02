@@ -32,6 +32,7 @@ Classify weight once (`references/weight.md` if uncertain). Default **M**. Load 
 | 5 Check | `references/check.md` then `references/review.md`; after a fix cycle, `references/commits.md` before the next review |
 | 6 Gate | this file § Gate |
 | 7 Ship | `references/ship.md` + `references/commits.md` + `references/receipt.md` |
+| A factory message after `FACTORY-DONE`, or a branch that already has commits | `references/sendback.md` |
 | Models | `references/models.md` before Make and Check |
 
 ## GitHub account
@@ -149,6 +150,8 @@ Unclear WHAT, a real product choice the issue does not settle, or two independen
 After Check is clean, from the worktree, run each `factory.gate` command in order, with its output in `.factory/gate-<k>.log`. Every one must exit 0. A failure goes back to Make and counts toward Make's 3 strikes. Put each command and its exit code on the receipt.
 
 The factory runs the gate again itself. This run is so the PR does not arrive red.
+
+Before acting on any message below, or on a branch an earlier attempt left, load `references/sendback.md`.
 
 **When the factory reviews the pull request.** The launch message may say `The factory's gate session checks the acceptance criteria.` and go on to say the suite and review-gate run outside this session. Read the line from the launch message only, never from the worktree's `.dw/config.yml`. With the line:
 

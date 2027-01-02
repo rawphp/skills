@@ -20,3 +20,9 @@ Then make the scratch directory (`SKILL.md` § Scratch): `mkdir -p .factory && p
 ## Provision
 
 Run each `factory.provision` command in the worktree, in order. A failure → stop `stuck` with the command and its output. Skip a command the factory already ran only if the launch message says so.
+
+## Baseline
+
+Before Make, run each `factory.gate` command once on the untouched tree (with the gate-session line of `SKILL.md` § Gate, only the contract's `test:` command, once Contract has named it). The host's runtime can be newer than the repo's floor and turn the gate red before any change. Fix a red that is already there and fails every time as its own commit, with its reason on the receipt.
+
+An issue that lists a check command bare gets the env prefix the gate lines give the same tool (`APP_ENV`, `DB_*`). Without it a worktree with no env file can boot in the production default and fail before the check starts.

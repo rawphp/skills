@@ -12,6 +12,16 @@ Load at step 4, and again when Check or the gate feeds findings back.
 - 3 failed implement/test attempts on the same issue → stop `stuck`. Do not grind.
 - When a coherent slice is green, commit it (`references/commits.md`). Do not hold the work until Ship.
 
+## Before you edit
+
+- **Deleting a fixture or reference file:** `git grep -n <basename>` over the whole tree, not only the paths the issue names, and fix each reader in the same change.
+- **Adding lines to an instruction or doc file:** grep the tests for its name. When a test caps its length and it is full, make room in the same file by reflowing, and prove the words are unchanged with a word-by-word diff.
+- **A new log line on a shared error path:** list the callers that poll it and read some status as "ask again" (a 404 not yet written, a 409 busy). Those log at debug, with a test that they stay quiet.
+- **Entries added to a table-driven guard:** add a test that pins each new entry, and prove it red by widening one.
+- **A self-test of a committed generated file:** compare the file with the generator's output on the live input, not with a re-sort of itself, and prove it red with one well-formed stale row.
+- **A dependency range that keeps an older major:** run the suite on each kept major. Add the CI job that does so when the issue allows CI changes; otherwise name it on the receipt as owed.
+- **A new runtime in the CI matrix:** run the full suite on it before the first push and again after each merge of the base, since CI tests the merge.
+
 ## Findings from Check
 
 The review cycle's actionable items **are** the next Make contract. Same worktree, same `files` unless a finding names a missed path that is still this issue. Path-limit still holds.

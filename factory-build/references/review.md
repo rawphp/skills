@@ -101,6 +101,9 @@ Once per issue, after the panel's score is 5, on the tip that ships, in a detach
 - **At most 12 mutants**, named in the brief by you: the `testing` seat's "cannot name the edit that fails it" entries first, then the diff's riskiest decisions (a skipped check, a wrong order, a leak into public text).
 - **20 minutes** of wall clock, said in the brief. One mutant per command, filtered tests with a timeout, never the whole suite per mutant, never the gate.
 - A surviving mutant is a `testing` blocker: the test that should have failed, with the mutant as its scenario. Unreached mutants are listed on the receipt, not chased.
+- When a nit says no test pins a design property, add that test before the pass and name its mutant in the brief.
+- **A pure move** has no new logic to mutate. Diff each moved file and extracted block against its base version instead, and put "only import specifiers differ" on the receipt.
+- **Local code removed because a dependency now does the job:** restore the base's manifest and lock in a detached worktree, install, and the kept test must go red. Quote that failure on the receipt; on an S change it stands in for the pass.
 - A fix cycle after this pass re-runs only the surviving mutants, not a new list.
 - When the last fix cycle is a few lines you can read, read the diff and skip the pass; say so on the receipt.
 
