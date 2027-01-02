@@ -38,8 +38,11 @@ Old code keeps running while a deploy rolls out, and a revert must not lose
 data. So moving a fact to a new shape takes four PRs, each started only once
 the one before is live everywhere:
 
-1. Add the new shape and write both. Reads stay on the old shape. The PR also
-   holds two commands: a backfill that can run again and copies each row's
+1. Add the new shape and write both, through one owner. Reads stay on the old
+   shape. List every writer of the old shape (create, update, clear to null,
+   bulk or raw query, job, import, database trigger). Test that each leaves both
+   shapes agreeing, and add a guard test that fails on a write to the old shape
+   outside the owner. The PR also holds two commands: a backfill that can run again and copies each row's
    current old value under that row's lock, and a check that counts the rows
    where old and new differ, a null on one side included. Neither runs as part
    of the deploy. Test both: the check counts a row with only the old value, a
@@ -48,9 +51,12 @@ the one before is live everywhere:
    unchanged.
 2. Switch reads, and keep writing both. Open this PR only with proof from
    production: the backfill started after stage 1 was live everywhere, it
-   finished, and the check then counted zero.
-3. Stop writing the old shape, and delete the backfill in the same PR: run after
-   this, it would copy stale values over live ones.
+   finished, and the check then counted zero. Delete the backfill in this PR:
+   once the old shape stops being written, it would copy stale values over live
+   ones.
+3. Stop writing the old shape. Reverting this PR leaves the old shape stale, so
+   its "How to revert" says: refill old from new, never new from old, before
+   stage 2 may be reverted too.
 4. Drop it.
 
 A run ships one stage and writes its criteria for that stage. The PR's remaining

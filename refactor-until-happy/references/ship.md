@@ -79,5 +79,7 @@ EOF
 
 If `gh`/push fails: try again a few times over some minutes. Still failing: leave
 commits on the branch, print exact push/PR commands, and still finish the
-progress file. Report the run as blocked, not done: no later run opens this PR,
-and they all skip its problem until a person does (`SKILL.md` step 0).
+progress file. Report the run as blocked, not done. No later run opens this PR.
+Runs that can see the branch skip its problem until a person acts (`SKILL.md`
+step 0). A branch that was never pushed is visible only in this clone: say so,
+because a run on another machine will do the work again.
