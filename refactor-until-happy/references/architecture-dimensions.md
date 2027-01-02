@@ -171,6 +171,6 @@ Prefer criteria that close an **intended-vs-implemented** gap:
 | Domain module has one public façade; zero outside imports of internals | “more modular” |
 | All mutating HTTP paths share one controller tree / one pipeline | “cleaner controllers” |
 | Integration X lives only in package Y; core has no vendor types | “less coupling” |
-| Flow F has a single write authority; dual path removed or gated | “SOLID” |
+| Flow F has a single write authority; dual path goes through it with the same answers | “SOLID” |
 
 Peel/extract is allowed **as a step** when it implements a strong criterion — never as the definition of happy.

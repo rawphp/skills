@@ -11,8 +11,8 @@ If `/tmp/refactor-{project}.md` exists:
 4. If the log shows **all criteria checked off** (and especially if a PR already
    merged) and the user re-invokes: this is **round N+1**. Re-map
    intended-vs-implemented against current AGENTS/docs debt, draft a **new**
-   criteria set, then continue the same gate sequence. If nothing clears the bar
-   in `refactor-kinds.md`, stop with no PR.
+   criteria set for work no open PR covers (`SKILL.md` step 0), then continue
+   the same gate sequence. If nothing clears the bar in `refactor-kinds.md`, stop with no PR.
 5. On re-baseline, rank what remains by the evidence in `refactor-kinds.md`, not by
    the kind the last round worked on.
    Slimming a test pyramid is a criterion only when domain law still exists *only*

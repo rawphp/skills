@@ -65,7 +65,7 @@ None. <or, for each bug fixed:>
 - Stop re-score: `<verify commands + pass/fail>`
 
 ## Risk: n/5
-<0 = no runtime effect, 5 = cannot be taken back; one line why. Any bug fix adds at least 1: never below 2/5, at least 3/5 for permissions, money, stored data or a public API. Name the fix here>
+<0 = no runtime effect, 5 = cannot be taken back; one line why. Any bug fix adds at least 1: never below 2/5, at least 3/5 for permissions, money, stored data or a public API. A migration adds at least 1 too: at least 3/5 when it writes or moves stored data. Name the fix or migration here>
 
 ## How to revert
 `git revert <sha range>` (or the squash commit once merged), then any step a revert does not undo.

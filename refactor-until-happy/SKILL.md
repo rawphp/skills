@@ -41,16 +41,18 @@ Do not merge.
 3. **Behavior never changes.** Whatever a user, API caller, other system or
    reader of stored data can notice stays the same: answers, errors, refusals,
    side effects, limits, the meaning of stored data. The implementation is free
-   to change: delete dead code, reshape the data model, rewrite hot paths.
+   to change: delete dead code, reshape the data model (in the stages
+   `references/refactor-kinds.md` sets), rewrite hot paths.
    "Better" or "stricter" is not a reason. The only exception is a real bug,
    under § Bugs found on the way.
 4. **One significant step at a time.** Each step is a coherent seam (boundary,
    contract, ownership, dependency direction, dual-path removal, thin adapter,
    or extract that implements those) — not a repo-wide rewrite.
 5. **Gate sequence is mandatory.** After each significant step:
-   `live-test → autoreview → fix blockers → commit → log`. Before PR: re-score
-   every verify command (`architecture-lenses.md`). Never commit untested
-   or unreviewed significant work. Never skip the log or the re-score.
+   `live-test → autoreview → fix blockers → commit → log`. Before PR: read the
+   whole branch diff for behavior, then re-score every verify command (step
+   4b). Never commit untested or unreviewed significant work. Never skip the log
+   or the re-score.
 6. **Progress file is the source of truth** for this run: `/tmp/refactor-{project}.md`.
 7. **Ship via PR** unless the user forbids push/PR this turn (then commit
    locally and surface ship options — see `references/ship.md`). Do not merge unless asked.
@@ -60,8 +62,12 @@ Do not merge.
 10. **Decide, do not ask.** Runs are usually unattended. Choose the most
     important work yourself, and settle every later choice from the code, the
     docs and the evidence. When two options are close, run the `council` skill
-    and follow it. When only a product owner could know, leave that part alone,
-    list it under remaining, and carry on. A scope or goal the user gave wins.
+    and follow a unanimous answer. If it hands the choice back (a split, or too
+    few seats), this is the hand-over rule: between problems to work on, take
+    the one with the stronger logged evidence; for any other choice, leave that
+    part alone. When only a product owner could know, leave that part alone too.
+    List what you left, with its options, under remaining, and carry on with the
+    steps that do not depend on it. A scope or goal the user gave wins.
 
 ## Bugs found on the way
 
@@ -106,8 +112,9 @@ review:
 
 If `project` is unset, derive from git root basename (lowercase, hyphens).
 
-`--dry-run`: run steps 0 and 1, skipping 1d so an existing progress file is untouched,
-then stop before any code edit, commit, push or PR. Report the plan in chat.
+`--dry-run`: run steps 0 and 1 without writing the progress file (skip 1d, and
+put 1e's note in chat instead of the log), then stop before any code edit,
+commit, push or PR. Report the plan in chat.
 
 ## Workflow
 
@@ -120,6 +127,10 @@ then stop before any code edit, commit, push or PR. Report the plan in chat.
 - If `/tmp/refactor-{project}.md` exists: resume only if its criteria still match
   the chosen work; if the log is peel-only from an old run, **re-baseline**
   rather than continuing the peel campaign.
+- List the work already waiting for review, so this run does not repeat it:
+  `gh pr list --state open --limit 100 --json number,title,headRefName,files`,
+  and `git ls-remote --heads origin 'refactor*'` for refactor branches pushed
+  with no PR. If `gh` fails, use the branches alone and log that.
 
 ### 1. Baseline — architecture map (no code edits yet)
 
@@ -156,8 +167,10 @@ patterns when the scope is a library (or other non-app) package — typical surf
 are façade vs internals, consumer deep-imports, and raw mutators bypassing helpers.
 
 Then read `references/refactor-kinds.md`: gather evidence across its ten kinds
-and pick the strongest problem, sized as 1c says. Rules written in several places are one
-kind, not the default. If nothing clears its bar, stop with no PR (step 4).
+and pick the strongest problem, sized as 1c says. Skip a problem that an open PR
+or unmerged branch from step 0 already fixes, and name that PR in the log. Rules
+written in several places are one kind, not the default. If nothing left clears
+the bar, stop with no PR (step 4).
 
 #### 1b. Draft happiness criteria (checkable)
 
@@ -181,7 +194,7 @@ production paths.
 | Good criteria | Weak / reject |
 |---------------|---------------|
 | Module B depends only on port `X`; no concrete `YService` imports | "cleaner" |
-| Flow F has one write authority; second path removed or documented fail-closed | "more SOLID" |
+| Flow F has one write authority; second path goes through it with the same answers and side effects | "more SOLID" |
 | Integration Z types live only in package P; core has zero vendor imports | "less coupling" |
 | Domain D public façade only; internals unused outside package | "better modularity" |
 | Critical paths A/B still pass live-test after boundary change | "feels good" |
@@ -406,11 +419,11 @@ Stop the loop when **any** is true:
 
 | Condition | Action |
 |-----------|--------|
-| No problem clears the bar in 1a | Stop before any edit. No branch, no PR, even when the prompt asks for one. Report what you checked and why none cleared it |
+| No problem clears the bar in 1a, or an open PR already covers each one that does | Stop before any edit. No branch, no PR, even when the prompt asks for one. Report what you checked and why none cleared it |
 | All happiness criteria re-score green | Proceed to PR |
 | `max_steps` reached | PR partial + remaining backlog |
 | Two consecutive steps fail live-test or review without progress | PR partial + blockers |
-| Next step needs product/API decision | Stop; do not invent policy. Re-score and open the PR with the met criteria; list this one under remaining with its options (a/b/c). Do not hold met criteria back for the answer |
+| Every remaining step needs a product/API decision | Stop; do not invent policy. Re-score and open the PR with the met criteria; list each blocked step under remaining with its options (a/b/c). Do not hold met criteria back for the answer. With no step committed, report and open no PR. While any other step can proceed, skip the blocked one and do that (principle 10) |
 | Time/budget limits (usage caps) | PR partial; note resume point in progress file |
 | Criteria were wrong/unreachable | Revise once from the evidence and log why. Wrong again: stop and PR the met criteria |
 | Backlog collapsed into peel-only work | Stop; re-map dimensions; do not thrash files |
@@ -420,12 +433,17 @@ PR that clearly advances architecture dimensions over endless polish.
 
 ### 4b. Stop-time re-score (required before PR)
 
-Before opening the PR (or stopping for max-steps / budget / blockers), re-run
-every criterion's **verify command**. Do not tick boxes from the step log.
+Before opening the PR (or stopping for max-steps / budget / blockers), in this
+order:
 
-Then read the whole branch diff once for behavior only: answers, errors,
-refusals, side effects, limits, stored data. Each difference is either a bug fix
-that meets all four conditions or is reverted now.
+1. Read the whole branch diff for behavior only: answers, errors, refusals, side
+   effects, limits, stored data. Each difference is either a bug fix that meets
+   all four conditions or is reverted now, along with any later step that rests
+   on it. The revert goes through the full gate (3c–3f), even past `max_steps`.
+2. Re-run every criterion's **verify command** on the head that leaves. Do not
+   tick boxes from the step log.
+
+Any commit after this starts 4b again: the PR opens only on a head that had both.
 
 Fan out mechanical commands in parallel (parent shell, not agents). Fan out a
 judgment worker only for a criterion that has no runnable command. Fan in, write
@@ -470,6 +488,9 @@ A **significant step** is any change that alters:
 - integration ownership / trust boundaries
 - governance application across surfaces
 - public seams
+- the shape of stored data, or who writes it
+- the queries or work on a hot path
+- what code exists: deleting a unit as dead
 
 — even if the diff is small.
 

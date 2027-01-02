@@ -16,25 +16,40 @@ A problem clears the bar when you can name what it costs now: changes that are
 slow or risky, bugs it caused or hides, work it blocks. If nothing clears it,
 stop with no PR (`SKILL.md` step 4).
 
-| Kind | Evidence | Behaviour stays the same when |
-|---|---|---|
-| Delete dead code | No caller, route, job, config or stored value reaches it | It is proven unreachable. A feature or compatibility path somebody can still use is not dead |
-| Split by business area | One module changes for unrelated reasons | Public calls answer as before |
-| Dependency direction | Import cycles, reaches into another module's internals | Only imports and ownership move |
-| Simplify a critical flow | Many hops, hidden side effects, hard to follow end to end | Same side effects, same order, same refusals |
-| Remove needless layers | Pass-through services, one-implementation interfaces, unused config | The caller gets the same answer and errors |
-| Data model | Overloaded columns, flags that contradict, one fact stored twice | See below |
-| Growth points | Each new report, role or integration edits many files | Every existing case answers as before |
-| Hot paths | N+1 queries, repeated reads, needless work | See below |
-| Failure handling structure | The same retry or error code written many ways | Same limits, retries, statuses and messages. A new timeout or retry is a behaviour change |
-| One owner per rule | Copies that could drift into a bug: money, permissions, dates, state | The copies already answer the same for every input |
+| Kind | Dimension and lens | Evidence | Behaviour stays the same when |
+|---|---|---|---|
+| Delete dead code | 6 runtime | No caller, route, job, config or stored value reaches it | It is proven unreachable. A feature or compatibility path somebody can still use is not dead |
+| Split by business area | 2 domain | One module changes for unrelated reasons | Public calls answer as before |
+| Dependency direction | 4 contract | Import cycles, reaches into another module's internals | Only imports and ownership move |
+| Simplify a critical flow | 3 flow | Many hops, hidden side effects, hard to follow end to end | Same side effects, same order, same refusals |
+| Remove needless layers | 4 contract | Pass-through services, one-implementation interfaces, unused config | The caller gets the same answer and errors |
+| Data model | 7 data | Overloaded columns, flags that contradict, one fact stored twice | See below |
+| Growth points | 4 contract | Each new report, role or integration edits many files | Every existing case answers as before |
+| Hot paths | 3 flow | N+1 queries, repeated reads, needless work | See below |
+| Failure handling structure | 3 flow | The same retry or error code written many ways | Same limits, retries, statuses and messages. A new timeout or retry is a behaviour change |
+| One owner per rule | 2 domain; 8 governance for permissions and validation | Copies that could drift into a bug: money, permissions, dates, state | The copies already answer the same for every input |
 
 **Data model.** Every stored fact keeps its meaning and every reader gets the
 same answer. Compare old and new reads over realistic rows, including nulls and
 legacy values. A new constraint that refuses a write accepted today is a
-behaviour change. Write a migration that can be reversed without losing data,
-or split it (add, backfill, switch reads, drop later). Score the PR's risk for
-the migration too.
+behaviour change. The migration's risk counts in the PR's score (`ship.md`).
+
+Old code keeps running while a deploy rolls out, and a revert must not lose
+data. So moving a fact to a new shape takes four PRs, each started only once
+the one before is live everywhere:
+
+1. Add the new shape and write both. Backfill with a job that can run again and
+   copies each row's current old value under that row's lock. Reads stay on the
+   old shape.
+2. Run the backfill again, compare old and new for every row, then switch reads.
+   Keep writing both.
+3. Stop writing the old shape.
+4. Drop it.
+
+A run ships one stage, writes its criteria for that stage, and lists the next
+under remaining. If you cannot show that the stage before is live, do not start
+the next. Stage 4, like any drop of stored data, is the user's call: list it,
+never ship it unasked.
 
 **Hot paths.** Same rows, order, totals, errors and freshness, from less work.
 Record the query count or time before and after. Adding pagination, a cache

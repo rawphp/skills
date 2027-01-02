@@ -37,15 +37,19 @@ lenses). Batch extras. Never select a lens whose domain is absent from the step.
 |-----|------|----------------------------------------------------------|
 | 4 | **contract** | Public façade / routes / exported types are the contract. Internals have zero outside imports. Allowed dependency arrows still hold. Additive vs breaking is explicit. |
 | 2 | **domain** | Owns / must-not-own still true in the import graph. |
-| 3 | **flow** | One write authority. Failure and retry still go through the choke point. |
+| 3 | **flow** | One write authority. Failure and retry still go through the choke point. Hot path: same rows, order and totals as before, from fewer queries or less work, pinned by a count the test asserts. |
 | 5 | **integration** | Vendor / protocol types live only in the owner package. |
-| 6 | **runtime** | HTTP, CLI, jobs, webhooks, MCP/tools all hit the same law. New entrypoints do not skip it. |
-| 7 | **data** | Single writer per business fact. No new store writes from the wrong layer. |
-| 8 | **governance** | Authz, validation, idempotency apply on every surface this step touched. |
+| 6 | **runtime** | HTTP, CLI, jobs, webhooks and MCP/tools that hit the same law before the step still do. Deleted code: no entrypoint, schedule, config or stored value could reach it. |
+| 7 | **data** | Single writer per business fact. No new store writes from the wrong layer. A schema change is one stage of § Data model in `refactor-kinds.md`. |
+| 8 | **governance** | No surface this step touched lost or gained an authz, validation or idempotency check. |
 | 9 | **structure** | Complexity **deleted**, not moved. No new god module. Coupling down. File size is never the criterion. A structure-lens reviewer is forbidden from filing "split this file" unless that split is the named success check. |
 | 10 | **guard** | A fail-closed architecture test (or equivalent import/boundary guard) would fail if this gap reopened. |
 
 Dimension 1 (product) has no extra lens — always-on + the criterion text.
+
+A surface that already skipped a check before the step is not a must-fix: adding
+the check is a new refusal. List it under remaining, unless it meets `SKILL.md`
+§ Bugs found on the way.
 
 A **contract** step must not accept peel findings as the review. A **structure**
 step must show concepts removed, not files created.
@@ -252,13 +256,16 @@ rg -n "<VendorType>|from '<vendor-pkg>'" --glob '!<owner-package>/**' --glob '!t
 ```
 
 **Governance on every entrypoint:** list runtime surfaces from the map, then
-confirm each mutating path calls the same policy helper (or fail-closed equivalent).
+record which mutating paths call the policy helper. Paths that already answer the
+same can share it. A path that skips it goes under remaining.
 
 **Guard test:** run the project architecture-guard file or the test this step added.
 
-When unifying dual-path sibling capabilities, prefer routing the sibling through
-the shared authority over allowlisting both writers; check for missing side
-effects (events, analytics) when unifying.
+When unifying dual-path sibling capabilities, first compare what each path
+refuses and its side effects (events, analytics). Where they match, prefer
+routing the sibling through the shared authority over allowlisting both writers.
+Where they differ, keep the difference explicit at the call or list the pair
+under remaining: routing must not add a refusal or an event.
 
 ---
 
@@ -350,7 +357,8 @@ discard and re-run in-session on the paths.
 ## Stop-time re-score
 
 Before opening the PR (or stopping for max-steps / budget / blockers), **re-run**
-every criterion's verify command. Do not tick boxes from the step log.
+every criterion's verify command. Do not tick boxes from the step log. The
+behavior read in `SKILL.md` 4b comes first, because it can revert code.
 
 1. Fan out mechanical commands (one per criterion).
 2. Fan out a judgment worker only for a criterion whose verify command cannot
